@@ -55,7 +55,7 @@ public class ServoyI18nServer {
 
 	@Tool(name = "i18n_listTables", description = "Lists existing i18n-compatible tables across all configured database servers. "
 			+ "A table is compatible if it has columns 'message_key', 'message_value', and 'message_language'. "
-			+ "Use this when the active solution has no i18nDataSource configured and you need to find or choose an existing i18n table.", type = "object")
+			+ "Use this when the active solution has no i18nDataSource configured and you need to find or choose an existing i18n table.", type = "object", structuredJson = true)
 	public String i18nListTables() {
 		try {
 			String[] serverNames = ApplicationServerRegistry.get().getServerManager().getServerNames(true, true, true,
@@ -112,7 +112,7 @@ public class ServoyI18nServer {
 		}
 	}
 
-	@Tool(name = "i18n_searchMessages", description = "Search all available i18n messages (Servoy platform defaults + solution-specific keys) by value. Returns matching key=value pairs labeled by source. Use this before creating new i18n keys to check if a suitable key already exists.")
+	@Tool(name = "i18n_searchMessages", description = "Search all available i18n messages (Servoy platform defaults + solution-specific keys) by value. Returns matching key=value pairs labeled by source. Use this before creating new i18n keys to check if a suitable key already exists.", structuredJson = true)
 	public String i18nSearchMessages(
 			@ToolParam(name = "searchValue", description = "The text/value to search for (case-insensitive substring match)", required = true) String searchValue) {
 		if (searchValue == null || searchValue.isBlank())
@@ -187,7 +187,7 @@ public class ServoyI18nServer {
 	@Tool(name = "i18n_setTable", description = "Sets the i18n table on the active solution. "
 			+ "If createIfMissing is true, creates the i18n table with the standard schema (message_id, message_key, message_language, message_value) before setting it. "
 			+ "Also creates the initial empty .properties file(s) in the resources project. "
-			+ "Use i18n_listTables first to discover existing compatible tables.", type = "object")
+			+ "Use i18n_listTables first to discover existing compatible tables.", type = "object", structuredJson = true)
 	public String i18nSetTable(
 			@ToolParam(name = "serverName", description = "The database server name where the i18n table exists or should be created.", required = true) String serverName,
 			@ToolParam(name = "tableName", description = "The i18n table name (e.g. 'messages', 'i18n').", required = true) String tableName,

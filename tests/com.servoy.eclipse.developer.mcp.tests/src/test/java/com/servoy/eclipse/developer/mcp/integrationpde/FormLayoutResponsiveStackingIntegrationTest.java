@@ -474,15 +474,15 @@ public class FormLayoutResponsiveStackingIntegrationTest extends AbstractTitaniu
 	 * real JSON envelope to assert against.
 	 */
 	private static String renderPrerequisiteSkipReason(String toolResult) {
-		if (toolResult.startsWith("No browser"))
+		if (toolResult.replaceFirst("^Error: ", "").startsWith("No browser"))
 			return "no embedded browser backend is available on this agent (headless build)";
-		if (toolResult.startsWith("No active"))
+		if (toolResult.replaceFirst("^Error: ", "").startsWith("No active"))
 			return "no active Servoy solution is open";
-		if (toolResult.startsWith("The Servoy web server"))
+		if (toolResult.replaceFirst("^Error: ", "").startsWith("The Servoy web server"))
 			return "the Servoy web server is not running";
-		if (toolResult.startsWith("Form '"))
+		if (toolResult.replaceFirst("^Error: ", "").startsWith("Form '"))
 			return "the form did not render (timeout, no .svy-form root, or not found): " + toolResult;
-		if (toolResult.startsWith("Selector '"))
+		if (toolResult.replaceFirst("^Error: ", "").startsWith("Selector '"))
 			return "the selector matched no element in the rendered form: " + toolResult;
 		if (toolResult.startsWith("Error"))
 			return "getFormLayout reported an error rendering the form: " + toolResult;

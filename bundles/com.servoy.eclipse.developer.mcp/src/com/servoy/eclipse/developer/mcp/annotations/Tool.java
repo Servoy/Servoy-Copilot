@@ -37,4 +37,16 @@ public @interface Tool
 
 	/** JSON Schema root type for the tool's input. */
 	String type() default "object";
+
+	/**
+	 * SVY-21784: when {@code true}, the result is ALSO returned as MCP {@code structuredContent}, next to the
+	 * unchanged text part (the prose stays byte-identical, so a client that reads only the text sees no difference):
+	 * <ul>
+	 * <li>a text that is a single JSON object -> that object;</li>
+	 * <li>a text that starts with {@code "Error"} -> {@code {"status":"error","diagnostic":{code,message,retryable}}};</li>
+	 * <li>anything else (an array, malformed JSON, plain prose) -> text only.</li>
+	 * </ul>
+	 * {@code isError} is NOT set - that is a separate step. Opt-in per tool, default off.
+	 */
+	boolean structuredJson() default false;
 }
