@@ -12,6 +12,10 @@
 	</parent>
 	<artifactId>com.servoy.eclipse.opencode</artifactId>
 	<packaging>eclipse-plugin</packaging>
+	<properties>
+		<!-- pnpm used to build the webui (matches the bundled pnpm in servoy-eclipse) -->
+		<pnpm.version>12.22.0</pnpm.version>
+	</properties>
 	<build>
 		<plugins>
 			<!-- Build the Angular chat UI (webui/) into webui-dist/ at build time.
@@ -37,7 +41,7 @@
 					<installDirectory>target</installDirectory>
 				</configuration>
 				<executions>
-					<!-- 1. Install node and npm locally into target/ -->
+					<!-- 1. Install node and npm locally (npm only used to fetch pnpm via npx) into target/ -->
 					<execution>
 						<id>install node and npm</id>
 						<phase>generate-resources</phase>
@@ -45,21 +49,21 @@
 							<goal>install-node-and-npm</goal>
 						</goals>
 						<configuration>
-							<!-- Node 24 LTS. Must satisfy the Angular devkit engine
-							     requirement (>= ^24.15.0); v24.11.1 was too old. -->
-							<nodeVersion>v24.21.0</nodeVersion>
+							<!-- Node 26 LTS (same as the servoy-eclipse Angular builds). Must
+							     satisfy the Angular devkit engine requirement. -->
+							<nodeVersion>v26.13.1</nodeVersion>
 						</configuration>
 					</execution>
 
-					<!-- 2. npm ci -->
+					<!-- 2. pnpm install (frozen lockfile, like npm ci) -->
 					<execution>
-						<id>npm ci</id>
+						<id>pnpm install</id>
 						<phase>generate-resources</phase>
 						<goals>
-							<goal>npm</goal>
+							<goal>npx</goal>
 						</goals>
 						<configuration>
-							<arguments>ci</arguments>
+							<arguments>pnpm@${pnpm.version} install --frozen-lockfile</arguments>
 						</configuration>
 					</execution>
 
@@ -68,10 +72,10 @@
 						<id>ng build</id>
 						<phase>generate-resources</phase>
 						<goals>
-							<goal>npm</goal>
+							<goal>npx</goal>
 						</goals>
 						<configuration>
-							<arguments>run build</arguments>
+							<arguments>pnpm@${pnpm.version} run build</arguments>
 						</configuration>
 					</execution>
 
@@ -87,12 +91,12 @@
 						<id>webui vitest coverage</id>
 						<phase>test</phase>
 						<goals>
-							<goal>npm</goal>
+							<goal>npx</goal>
 						</goals>
 						<configuration>
 							<skip>${maven.test.skip}</skip>
 							<testFailureIgnore>true</testFailureIgnore>
-							<arguments>run test:coverage</arguments>
+							<arguments>pnpm@${pnpm.version} run test:coverage</arguments>
 						</configuration>
 					</execution>
 				</executions>

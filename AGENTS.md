@@ -48,6 +48,7 @@ This Git repository contains the following core projects/plugins:
 The chat UI is a standalone **Angular application** living inside the opencode bundle. It is **not** part of the Eclipse/JDT/OSGi world — treat it as an ordinary Angular project.
 
 - **Stack:** Angular 22, standalone components, **zoneless** change detection (`provideZonelessChangeDetection`), **signals** everywhere, `ChangeDetectionStrategy.OnPush`, SCSS, `marked` + `DOMPurify` + `highlight.js` for markdown, **Vitest** for unit tests.
+- **Package manager:** pnpm (lockfile `pnpm-lock.yaml`, no `package-lock.json`). The Maven build installs a pinned node, then runs `npx pnpm@${pnpm.version}` (property `pnpm.version` in the bundle pom; keep it in step with servoy-eclipse's bundled pnpm). frontend-maven-plugin's `install-node-and-pnpm` goal does not work with pnpm 12 (it cannot find the executable), hence npx.
 - **Build output:** `ng build` writes to `../webui-dist` (the folder `OpencodeChatServlet` serves). `baseHref` is `/servoy_ai/`; all API calls are relative (`rest_api/...`) so the app is location-independent. `webui-dist`, `.angular`, and `node_modules` are **not** committed / not indexed.
 - **Key structure (`webui/src/app/`):**
   - `services/chat-store.service.ts` — central signal store: active session, messages, streaming state, session tree (with nested subagent children), live updates from the `/event` bus, and `exportSession` (JSON export).
@@ -59,7 +60,7 @@ The chat UI is a standalone **Angular application** living inside the opencode b
   - `services/theme.service.ts` — reads the `darkmode` query param and applies the light/dark palette before first render.
   - `components/` — `message-list`, `message-item` (flowing transcript), `session-list` (sidebar tree + context menu), `composer`, `status-panel`, `markdown-renderer`.
 - **Theme:** `OpenCodeView.resolveChatUiUrl()` appends `?darkmode=<true|false>` from the IDE theme; the app mirrors it. No light-to-dark flash because the theme is applied in `main.ts` before bootstrap.
-- **Tools to use in this subtree:** the Eclipse JDT/PDE MCP tools are Java-only and do **not** apply here. For `webui/` use the **Angular CLI MCP tools** (`angular-cli_*`), the generic `read`/`write`/`edit`/`grep`/`glob` file tools, and `npm`/`vitest` via `bash`.
+- **Tools to use in this subtree:** the Eclipse JDT/PDE MCP tools are Java-only and do **not** apply here. For `webui/` use the **Angular CLI MCP tools** (`angular-cli_*`), the generic `read`/`write`/`edit`/`grep`/`glob` file tools, and `pnpm`/`vitest` via `bash`.
 
 #### Quick debugging of the Angular frontend
 
@@ -69,15 +70,15 @@ Fastest inner loop when iterating on the chat UI:
    ```
    ng build --watch --configuration development
    ```
-   (run from `bundles/com.servoy.eclipse.opencode/webui`; output lands in `../webui-dist`). Each save rebuilds in ~1 s; the watch log shows compile errors without a full `npm run build`.
+   (run from `bundles/com.servoy.eclipse.opencode/webui`; output lands in `../webui-dist`). Each save rebuilds in ~1 s; the watch log shows compile errors without a full `pnpm run build`.
 2. Make sure **Servoy Developer is running** and the **Servoy AI view/part is open** (this starts the embedded Tomcat + opencode server on their ports).
 3. In OpenChamber, open the browser to the live app:
    ```
    http://127.0.0.1:8183/servoy_ai/
    ```
    (Port `8183` is the Servoy web server / Tomcat port shown for that instance — confirm the actual port if it differs.) Reload after each rebuild to see changes; use `browser.snapshot` / `browser.inspect` to read the DOM and computed styles when debugging layout or state.
-4. Run unit tests with `npm test` (Vitest) from the `webui/` folder.
-5. **Before committing**, replace the dev watch output with a clean production build: stop the watch and run `npm run build` (production, hashed, optimized) so `webui-dist` isn't left as a dev bundle. Note `webui-dist` is not committed, but the production build is what ships in the packaged plugin.
+4. Run unit tests with `pnpm test` (Vitest) from the `webui/` folder.
+5. **Before committing**, replace the dev watch output with a clean production build: stop the watch and run `pnpm run build` (production, hashed, optimized) so `webui-dist` isn't left as a dev bundle. Note `webui-dist` is not committed, but the production build is what ships in the packaged plugin.
 
 #### Debug view / SSE timing overlay (`?debug_view=true`)
 
@@ -363,10 +364,10 @@ The chat UI (`bundles/com.servoy.eclipse.opencode/webui/`) has its own coverage,
 
 - **`webui/vitest.config.ts`** — referenced from `angular.json` → `test.options.runnerConfig`. It only sets `coverage.reportsDirectory: '../target/coverage'` and `coverage.reporter: ['text-summary','json-summary','lcov','cobertura']`, so the `@angular/build:unit-test` builder keeps providing its own TestBed environment. `reportsDirectory` lands under the **Maven bundle's** `target/` so the build and Jenkins can find `target/coverage/cobertura-coverage.xml`.
 - **`webui/package.json`** — a `test:coverage` script: `ng test --no-watch --coverage --coverage-include "src/**/*.ts" --coverage-exclude "**/*.spec.ts" --coverage-exclude "**/*.d.ts" --coverage-exclude "**/main.ts" --coverage-exclude "**/environments/**"`. The include/exclude go on the **CLI**, not in the vitest config — the Angular unit-test builder does not read them from the config file.
-- **`bundles/com.servoy.eclipse.opencode/pom.xml`** — a 4th `frontend-maven-plugin` execution (`webui vitest coverage`, `npm run test:coverage`) bound to the `test` phase, `<skip>${maven.test.skip}</skip>`. So a normal `mvn clean install`/`verify` runs the 287 webui tests with coverage; `-Dmaven.test.skip=true` skips them. It also sets `<testFailureIgnore>true</testFailureIgnore>` — the webui equivalent of the Java side's `-Dmaven.test.failure.ignore`: a webui test problem (including `ng test` exiting non-zero on stray unhandled async errors even when every test passes, as seen on CI but not locally) must not fail the whole product build, so the coverage is still produced and the Coverage Report stage still publishes it.
+- **`bundles/com.servoy.eclipse.opencode/pom.xml`** — a 4th `frontend-maven-plugin` execution (`webui vitest coverage`, `pnpm run test:coverage` run through `npx pnpm@${pnpm.version}`) bound to the `test` phase, `<skip>${maven.test.skip}</skip>`. So a normal `mvn clean install`/`verify` runs the 287 webui tests with coverage; `-Dmaven.test.skip=true` skips them. It also sets `<testFailureIgnore>true</testFailureIgnore>` — the webui equivalent of the Java side's `-Dmaven.test.failure.ignore`: a webui test problem (including `ng test` exiting non-zero on stray unhandled async errors even when every test passes, as seen on CI but not locally) must not fail the whole product build, so the coverage is still produced and the Coverage Report stage still publishes it.
 - **`Jenkinsfile`** — a **second** `recordCoverage` in the `Coverage Report` stage's `post`, `parser: 'COBERTURA'`, its **own** `id`/`name` (`vitest-webui`), `ignoreParsingErrors: true`, `sourceCodeRetention: 'EVERY_BUILD'`. It is a separate `recordCoverage` call from the JaCoCo one on purpose: one `recordCoverage` listing mixed/duplicate reports makes the last-parsed one overwrite the others (a lesson from servoy-eclipse), so each project gets its own call with a unique id. `ignoreParsingErrors` guards against istanbul's cobertura reporter emitting duplicate `<method>` elements the parser rejects.
 
-Run it locally from `webui/`: `npm run test:coverage` (writes `../target/coverage/`), or through Maven: `mvn test -pl bundles/com.servoy.eclipse.opencode -am -Dtycho.localArtifacts=ignore`. Current coverage is ~72% statements / ~72% lines over the 12 spec files.
+Run it locally from `webui/`: `pnpm run test:coverage` (writes `../target/coverage/`), or through Maven: `mvn test -pl bundles/com.servoy.eclipse.opencode -am -Dtycho.localArtifacts=ignore`. Current coverage is ~72% statements / ~72% lines over the 12 spec files.
 
 ### Test-project shape: fragment vs plain bundle (and a known ergonomics wart)
 
@@ -525,7 +526,7 @@ Notes:
 
 Since this workspace is a complex, multi-project Eclipse environment, **always prioritize Eclipse-specific MCP/PDE tools** over standard, general-purpose command-line or filesystem tools. This ensures that the Eclipse index, builder, and classpath are kept in sync.
 
-> **Exception — the Angular frontend (`com.servoy.eclipse.opencode/webui/`):** this subtree is a standalone Angular project, not Java/JDT/OSGi. The Eclipse tools below do **not** apply there. Use the `angular-cli_*` MCP tools, the generic `read`/`write`/`edit`/`grep`/`glob` file tools, and `npm`/`vitest`/`ng` via `bash` instead. Everything in this section is about the Java bundles.
+> **Exception — the Angular frontend (`com.servoy.eclipse.opencode/webui/`):** this subtree is a standalone Angular project, not Java/JDT/OSGi. The Eclipse tools below do **not** apply there. Use the `angular-cli_*` MCP tools, the generic `read`/`write`/`edit`/`grep`/`glob` file tools, and `pnpm`/`vitest`/`ng` via `bash` instead. Everything in this section is about the Java bundles.
 
 > **Writing an MCP tool that returns an image (not just text):** `@Tool` methods normally return a `String`, which `McpServerFactory` wraps in a single `TextContent`. To also attach an image, return an `com.servoy.eclipse.developer.mcp.McpToolResult` (`{ text, imageData(base64), imageMimeType }`, via `McpToolResult.withImage(...)`) — the factory expands it into a `TextContent` **plus** an `ImageContent`. Any other return type keeps the original single-`TextContent` path, so this is backward-compatible. The `servoy-form_getFormLayout` tool uses this to attach a rendered-form screenshot (captured via `IBrowser.captureScreenshot()` — which, unlike `IBrowser.evaluate()`, must run **off** the SWT display thread). Whether the model receives the image depends on the MCP client forwarding `ImageContent`; the custom Angular chat UI does not yet render image tool-parts inline.
 
