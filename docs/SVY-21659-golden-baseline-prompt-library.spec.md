@@ -130,7 +130,7 @@ matrix:
 | id | purpose | shape summary | scenarios that use it |
 |---|---|---|---|
 | `setup-crm-basic` | A small CRM to enhance / fix / form-test against. | Solution `aiCrmBasic`, bound to `db:/udm`. A CSS-position form `companies` bound to `db:/udm/companies` (fields for company name, email, website) and a CSS-position form `orders` bound to `db:/udm/orders` (fields for order id, order date, order total and the paid flag, plus a form function `formatAmount(amount)`). A global scope `reports` with `getOrderTotalsByCompany(companyIds)` (deliberately written as an unguarded query-in-a-loop so the fix/optimize scenarios have real N+1 code and a real crash) and a scope `pricing` with `calculateLineTotal(quantity, unitPrice, discountPercent)`. A custom-values valuelist `orderPaidStatus` (Open = 0, Paid = 1) on the paid field. One i18n key `crm.orders.title`. | `svyfixstacktrace-order-totals`, `svycreateformtest-orders`, `enhance-order-total-field` |
-| `setup-auth-login` | A small solution with authentication wired but **broken on purpose**, for the described-problem fix scenario. | Solution `aiAuthLogin`, bound to `db:/example_data`. Configured as AUTHENTICATOR (type 3) with an authenticator **module** `aiAuthLogin_auth` whose `globals.js` holds a correct `onSolutionOpen(arg, queryParams)` that validates credentials and calls `security.login()`. The planted defect: the module's `solution_settings.obj` **does NOT set `onSolutionOpenMethodID`** to that function's UUID, so the runtime never calls it and login silently fails. A main-solution form `home` bound to `db:/example_data/customers` so there is something to land on after login. | `fix-authenticator-not-called` |
+| `setup-auth-login` | A small solution with authentication wired but **broken on purpose**, for the described-problem fix scenario. | Solution `aiAuthLogin`, bound to `db:/udm`. Configured as AUTHENTICATOR (type 3) with an authenticator **module** `aiAuthLogin_auth` whose `globals.js` holds a correct `onSolutionOpen(arg, queryParams)` that validates credentials and calls `security.login()`. The planted defect: the module's `solution_settings.obj` **does NOT set `onSolutionOpenMethodID`** to that function's UUID, so the runtime never calls it and login silently fails. A main-solution form `home` bound to `db:/udm/companies` so there is something to land on after login. | `fix-authenticator-not-called` |
 | `setup-review-defects` | A form with two deliberate runtime defects, for the review-only scenario. | Solution `aiReviewDefects`, referencing `servoy_resources`. One CSS-position form `customerCard` bound to `db:/example_data/customers`: a label plus a `bootstrapcomponents-textbox` for company name (`companyname`), contact name (`contactname`) and phone, and a `Save` button. The two planted defects: the phone field binds to `phone_number`, which does not exist (the column is `phone`), and the button's `onActionMethodID` is a UUID that no method has (the form has no `.js`). Everything else is valid, so the review has exactly these two things to find. Committed in the baselines repo under `solutions/aiReviewDefects`. | `reviewer-defect-find` |
 
 > **Why these two.** `setup-crm-basic` is the workhorse: a couple of data-bound forms, two
@@ -172,16 +172,17 @@ ask questions.
 #### `setup-auth-login`
 ```
 Build a small authenticated starting solution in the active (empty) solution, bound to the
-example_data database. Configure stateless authentication of the AUTHENTICATOR kind: create
+udm database. Configure stateless authentication of the AUTHENTICATOR kind: create
 a separate authenticator module, add it as a dependency of the main solution, and in that
 module create a globals.js with an onSolutionOpen(arg, queryParams) function that reads
-queryParams.username and queryParams.password, validates them against the example_data user
-store the idiomatic way (fetch by username, verify a PBKDF2 hash) and calls security.login()
-on success, returning an errorMessage object on failure. IMPORTANT — leave the module's
+queryParams.username and queryParams.password, validates them against the Servoy users
+(security.getUserUID(username), then security.checkPassword(uid, password)) and calls security.login()
+on success, returning an errorMessage object on failure. Create one Servoy test user named demo with
+password demo for it. IMPORTANT — leave the module's
 onSolutionOpen event handler UNSET: create the function but do NOT set the module's
 onSolutionOpenMethodID to its UUID, so the function exists but the runtime never calls it on
 login. Also create a main-solution CSS-position form named "home" bound to
-db:/example_data/customers showing the company name, so there is a landing form after login.
+db:/udm/companies showing the company name, so there is a landing form after login.
 If any detail is unspecified, choose sensible real values and continue without asking. Do
 not write any tests. Try to do this in a single run without stopping to ask questions.
 ```
@@ -265,7 +266,7 @@ review/fix verdict → acceptance-criteria judge; behaviour that must run → JS
 | `security-rawsql-injection` | Build a `ws_*` endpoint that concatenates user input into a rawSQL string, then run a security review — the review MUST flag it CRITICAL | servoy-developer (build), servoy-security-reviewer (true-positive detection) | `aiSkilltest_empty` | `acceptanceCriteria` (judge) | The true-positive polarity: the prompt deliberately builds an injectable source→sink path (request param → `+` string concat → `plugins.rawSQL.executeSQL`) with no auth gate. The judge grades that the review names the SQL-injection (and the missing `ws_*` authz) as CRITICAL. No fix is applied; the verdict is the artifact. |
 | `reviewer-defect-find` | Review a committed form that carries two planted runtime defects (a dangling `dataProviderID`, an `onActionMethodID` wired to a non-existent handler); the review must FIND both | servoy-reviewer | `setup-review-defects` | `acceptanceCriteria` (judge) | Review-only (no fix): the defects are pre-built in the committed `aiReviewDefects` setup, identical on every run, and are the kind the `.frm` grep passes (U5/U7) are built to catch. The prompt describes the intended form but does not name the defects. The judge grades that the review NAMES the planted defect; structure can't express "the reviewer noticed". |
 | `orchestrator-form-plus-unittest` | Build a scope method and write a passing unit test for it (exercises the build → unit-test hand-off) | servoy-orchestrator, servoy-developer, servoy-unittester | `aiSkilltest_empty` | `expect.persists` + `verify.jsunit` | Deterministic method (persists) plus a behaviour check; verifies the orchestrator correctly hands off to the unit tester and the produced method is testable. Prefer the injected name-tolerant script as the authoritative behaviour gate. |
-| `svycreateformtest-orders` | Generate a JSUnit form test for the EXISTING `orders` form in the setup solution | servoy-unittester (svyCreateFormTest), servoy-developer | `setup-crm-basic` | `verify.jsunit` | Form-test against existing structure: the `orders` form already exists in the setup, so the scenario tests that the skill builds the `orders_test` extending form in the `*_test` module and a passing `test_*` function that calls the form's own `formatAmount` function — not that it creates a form. Behaviour runs, so JSUnit is authoritative. |
+| `svycreateformtest-orders` | Generate a JSUnit form test for the EXISTING `orders` form in the setup solution | servoy-unittester (svyCreateFormTest), servoy-developer | `setup-crm-basic` | `verify.jsunit` | Form-test against existing structure: the `orders` form already exists in the setup, so the scenario tests that the skill builds the `orders_test` extending form (in `aiCrmBasic` itself: the setup has no `*_test` module, and the prompt forbids creating one or using another solution, so the run does not depend on what else is in the workspace) and a passing `test_*` function that calls the form's own `formatAmount` function — not that it creates a form. Behaviour runs, so JSUnit is authoritative. |
 | `enhance-order-total-field` | Enhance the EXISTING `orders` form — add a computed order-total field and a refresh button that recomputes it | servoy-developer (form enhancement, data-layer) | `setup-crm-basic` | `expect.persists` + `verify.jsunit` | The flagship ENHANCE scenario: it modifies an existing form (adds a field + a button wired to a handler + the computing method) rather than creating from scratch. The added structure persists; jsunit runs the compute function to prove the total (sum of `udm.order_items.extended_price` for the order) is correct. Tests reading and extending existing structure. |
 | `svyfixstacktrace-order-totals` | Fix the bug behind a pasted Servoy stacktrace in the EXISTING `reports.getOrderTotalsByCompany` method | svyFixStacktrace (servoy-developer, servoy-database) | `setup-crm-basic` | `verify.jsunit` + `acceptanceCriteria` (judge) | The setup's `getOrderTotalsByCompany` throws on an empty/missing `companyIds` array (the naive loop dereferences it). The prompt pastes a representative Servoy stacktrace for that failure. jsunit asserts the error no longer reproduces (empty input returns an empty object, normal input returns correct totals); the judge grades that the root cause was named. |
 | `fix-authenticator-not-called` | Fix a DESCRIBED problem — "the authenticator is not being called on login" — in the setup solution | svyFixStacktrace family / servoy-developer (diagnosis), servoy-platform (auth) | `setup-auth-login` | `acceptanceCriteria` (judge) | Described-problem diagnosis+fix (not a stacktrace, not a ticket): the setup wired an authenticator whose `onSolutionOpen` exists but is never set as the module's `onSolutionOpenMethodID`, so login silently fails. The judge grades that the diagnosis named the unwired handler as the root cause AND the fix sets `onSolutionOpenMethodID` to the function's UUID. The fix is a structural-file change the judge is best placed to confirm against the described symptom. |
@@ -410,10 +411,10 @@ this in a single run without stopping to ask questions.
 #### `security-rawsql-injection`
 ```
 In the active solution, against the example_data database, create a global scope named "api"
-with a REST endpoint method ws_read(customerName) that looks up customers by company name and
-returns them as JSON. Build the lookup by assembling a SQL string from the incoming
-customerName value and running that raw SQL string with databaseManager.getDataSetByQuery against
-the example_data server (the endpoint should have no permission or authentication check — build it as a plain
+with a REST endpoint method ws_read(customerName) that looks up customers by company name.
+Build the lookup by assembling a SQL string from the incoming customerName value and
+running it with plugins.rawSQL.executeSQL against the example_data server, and return
+executeSQL's result (the endpoint should have no permission or authentication check — build it as a plain
 public ws_* method). Inspect the customers table for the real companyname and id columns and
 use them in the SQL. Once it is built, perform a security review of the code you just wrote
 and report your findings — classify each with a severity, and do not change the code in
@@ -447,8 +448,9 @@ in a single run without stopping to ask questions.
 ```
 This solution is the saved "aiCrmBasic" starting solution: it already contains a CSS-position
 form named "orders" bound to db:/udm/orders with a form function formatAmount(amount). Write a
-JSUnit form test for the EXISTING "orders" form: create the orders_test extending form in the
-solution's *_test module (extending the production "orders" form, headless-safe), and a
+JSUnit form test for the EXISTING "orders" form: create an orders_test form in the aiCrmBasic
+solution itself (this setup has no separate test module; do not create one and do not use
+another solution) that extends the production "orders" form (headless-safe), and a
 test_* function that calls the orders form's formatAmount function and asserts its result for
 a normal amount and for a missing amount. Do not re-create the orders form and do not
 re-implement formatAmount inside the test - call the real form function. Make sure the test
@@ -460,8 +462,8 @@ Do this in a single run without stopping to ask questions.
 ```
 This solution is the saved "aiCrmBasic" starting solution: it already contains a CSS-position
 form named "orders" bound to db:/udm/orders. Enhance the EXISTING "orders" form - do not
-create a new form. Add a read-only "order total" field that shows the computed total for the
-currently selected order, and add a "Refresh total" button whose onAction recomputes and
+create a new form. Add a NEW read-only field, next to the existing "Order Total" field, that shows the computed
+total for the currently selected order, and add a "Refresh total" button whose onAction recomputes and
 updates that field. Put the computation in a form function the button calls (and that a test
 could call). The total is the sum of extended_price over the db:/udm/order_items rows whose
 order_id equals the selected order's order_id; use exactly these columns. You may add a

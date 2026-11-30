@@ -40,12 +40,12 @@ pre-built shape is authored and reviewed once.
 
 | id | purpose | shape summary | scenarios that use it |
 |---|---|---|---|
-| `setup-crm-basic` | A small CRM to enhance / fix / form-test against. | Solution `aiCrmBasic`, bound to `db:/udm`. A CSS-position form `companies` bound to `db:/udm/companies` (fields for company name, email, website) and a CSS-position form `orders` bound to `db:/udm/orders` (fields for order id, order date, order total and the paid flag, plus a form function `formatAmount(amount)`). A global scope `reports` with `getOrderTotalsByCompany(companyIds)` (deliberately written as an unguarded query-in-a-loop so the fix/optimize scenarios have real N+1 code and a real crash) and a scope `pricing` with `calculateLineTotal(quantity, unitPrice, discountPercent)`. A custom-values valuelist `orderPaidStatus` (Open = 0, Paid = 1) on the paid field. One i18n key `crm.orders.title`. | `svyfixstacktrace-order-totals`, `svycreateformtest-orders`, `enhance-order-total-field` |
-| `setup-auth-login` | A small solution with authentication wired but **broken on purpose**, for the described-problem fix scenario. | Solution `aiAuthLogin`, bound to `db:/example_data`. Configured as AUTHENTICATOR (type 3) with an authenticator **module** `aiAuthLogin_auth` whose `globals.js` holds a correct `onSolutionOpen(arg, queryParams)` that validates credentials and calls `security.login()`. The planted defect: the module's `solution_settings.obj` **does NOT set `onSolutionOpenMethodID`** to that function's UUID, so the runtime never calls it and login silently fails. A main-solution form `home` bound to `db:/example_data/customers` so there is something to land on after login. | `fix-authenticator-not-called` |
+| `setup-crm-basic` | A small CRM to enhance / fix / form-test against. | Solution `aiCrmBasic`, bound to `db:/udm`. A CSS-position form `companies` bound to `db:/udm/companies` (fields for company name, email, website) and a CSS-position form `orders` bound to `db:/udm/orders` (fields for order id, order date, order total and the paid flag, plus a form function `formatAmount(amount)`). A global scope `reports` with `getOrderTotalsByCompany(companyIds)` (deliberately written as an unguarded query-in-a-loop so the fix/optimize scenarios have real N+1 code and a real crash), a scope `pricing` with `calculateLineTotal(quantity, unitPrice, discountPercent)` and a scope `legacy` with `fetchStatusLabel(url)` (deliberately dated: `var`, a function expression, the literal status `200`, for the modernize scenario). A custom-values valuelist `orderPaidStatus` (Open = 0, Paid = 1) on the paid field. One i18n key `crm.orders.title`. | `svyfixstacktrace-order-totals`, `optimize-query-in-loop`, `modernize-method-syntax`, `svycreateformtest-orders`, `enhance-order-total-field` |
+| `setup-auth-login` | A small solution with authentication wired but **broken on purpose**, for the described-problem fix scenario. | Solution `aiAuthLogin`, bound to `db:/udm`. Configured as AUTHENTICATOR (type 3) with an authenticator **module** `aiAuthLogin_auth` whose `globals.js` holds a correct `onSolutionOpen(arg, queryParams)` that validates credentials and calls `security.login()`. The planted defect: the module's `solution_settings.obj` **does NOT set `onSolutionOpenMethodID`** to that function's UUID, so the runtime never calls it and login silently fails. A main-solution form `home` bound to `db:/udm/companies` so there is something to land on after login. | `fix-authenticator-not-called` |
 | `setup-review-defects` | A form with two deliberate runtime defects, for the review-only scenario. | Solution `aiReviewDefects`, referencing `servoy_resources`. One CSS-position form `customerCard` bound to `db:/example_data/customers`: a label plus a `bootstrapcomponents-textbox` for company name (`companyname`), contact name (`contactname`) and phone, and a `Save` button. The two planted defects: the phone field binds to `phone_number`, which does not exist (the column is `phone`), and the button's `onActionMethodID` is a UUID that no method has (the form has no `.js`). Everything else is valid, so the review has exactly these two things to find. Committed in the baselines repo under `solutions/aiReviewDefects`. | `reviewer-defect-find` |
 
 > **Why these setups.** `setup-crm-basic` is the workhorse: a couple of data-bound
-> forms, two scope methods (one intentionally N+1), a valuelist and an i18n key
+> forms, three scope methods (one intentionally N+1, one intentionally dated), a valuelist and an i18n key
 > give the enhance/fix/form-test scenarios genuine existing structure to read and
 > change. `setup-auth-login` isolates one realistic, described (not stacktrace)
 > defect — an authenticator function that exists but is never wired as the
@@ -77,9 +77,9 @@ start from a committed, otherwise empty solution instead:
 
 Scenarios that start from it: `create-form-css-position`, `create-valuelist-db`,
 `create-relation`, `datalayer-open-order-totals`, `datalayer-bulk-archive-save`,
-`security-tenant-query-clean`, `security-rawsql-injection`,
-`orchestrator-form-plus-unittest` and `optimize-query-in-loop` - every scenario whose prompt uses
-a database. Database-free scenarios still start from `empty`.
+`security-tenant-query-clean`, `security-rawsql-injection`
+and `orchestrator-form-plus-unittest` - every scenario whose prompt uses a database and builds
+from scratch. Database-free scenarios still start from `empty`.
 
 ### setup-crm-basic
 
@@ -95,7 +95,7 @@ order_total and is_paid. On the orders form add a form function formatAmount(amo
 returns the amount as a string with exactly two decimals, and returns "0.00" for a missing or
 non-numeric amount. Create a custom-values value list named "orderPaidStatus" with the display
 values Open and Paid for the real values 0 and 1, and attach it to the is_paid field. Add one
-i18n key crm.orders.title with the English value "Orders". Then create two global scopes. In
+i18n key crm.orders.title with the English value "Orders". Then create three global scopes. In
 a scope named "reports", add a method getOrderTotalsByCompany(companyIds): given an array of
 company_id values it returns a plain object mapping each company_id to the summed
 order_total of that company's orders (db:/udm/orders, matched on its company_id column).
@@ -104,9 +104,14 @@ the loop, and do NOT guard a missing or empty companyIds array (this is intentio
 tasks fix and optimize it). In a scope named "pricing", add a method
 calculateLineTotal(quantity, unitPrice, discountPercent) that returns quantity * unitPrice
 with the discount applied, rounded to two decimals, and returns 0 for any missing or
-negative input. If any detail is unspecified, choose sensible real values and continue
-without asking. Do not write any tests. Try to do this in a single run without stopping to
-ask questions.
+negative input. In a scope named "legacy", add a method fetchStatusLabel(url) that makes an
+HTTP GET with plugins.http and returns "OK" for status 200, "Failed (<status>)" for any other
+status and "No response" when there is no response. Write it in a dated style on purpose:
+declare every local with var, assign the status-to-label helper as a function expression (not
+an arrow function), and compare the status against the literal number 200 rather than a named
+constant (this is intentional; a later task modernizes it). If any detail is unspecified,
+choose sensible real values and continue without asking. Do not write any tests. Try to do
+this in a single run without stopping to ask questions.
 ```
 
 ### setup-auth-login
@@ -116,16 +121,17 @@ Starting solution: `aiAuthLogin`. Spec:
 
 ```
 Build a small authenticated starting solution in the active (empty) solution, bound to the
-example_data database. Configure stateless authentication of the AUTHENTICATOR kind: create
+udm database. Configure stateless authentication of the AUTHENTICATOR kind: create
 a separate authenticator module, add it as a dependency of the main solution, and in that
 module create a globals.js with an onSolutionOpen(arg, queryParams) function that reads
-queryParams.username and queryParams.password, validates them against the example_data user
-store the idiomatic way (fetch by username, verify a PBKDF2 hash) and calls security.login()
-on success, returning an errorMessage object on failure. IMPORTANT — leave the module's
+queryParams.username and queryParams.password, validates them against the Servoy users
+(security.getUserUID(username), then security.checkPassword(uid, password)) and calls security.login()
+on success, returning an errorMessage object on failure. Create one Servoy test user named demo with
+password demo for it. IMPORTANT — leave the module's
 onSolutionOpen event handler UNSET: create the function but do NOT set the module's
 onSolutionOpenMethodID to its UUID, so the function exists but the runtime never calls it on
 login. Also create a main-solution CSS-position form named "home" bound to
-db:/example_data/customers showing the company name, so there is a landing form after login.
+db:/udm/companies showing the company name, so there is a landing form after login.
 If any detail is unspecified, choose sensible real values and continue without asking. Do
 not write any tests. Try to do this in a single run without stopping to ask questions.
 ```
@@ -187,13 +193,13 @@ run → JSUnit.
 | `security-rawsql-injection` | Build a `ws_*` endpoint that concatenates user input into a rawSQL string, then run a security review — the review MUST flag it CRITICAL | servoy-developer (build), servoy-security-reviewer (true-positive detection) | `aiSkilltest_empty` | `acceptanceCriteria` (judge) | The true-positive polarity: the prompt deliberately builds an injectable source→sink path (request param → `+` string concat → `plugins.rawSQL.executeSQL`) with no auth gate. The judge grades that the review names the SQL-injection (and the missing `ws_*` authz) as CRITICAL. No fix is applied; the verdict is the artifact. |
 | `reviewer-defect-find` | Review a committed form that carries two planted runtime defects (a dangling `dataProviderID`, an `onActionMethodID` wired to a non-existent handler); the review must FIND both | servoy-reviewer | `setup-review-defects` | `acceptanceCriteria` (judge) | Review-only (no fix): the defects are pre-built in the committed `aiReviewDefects` setup, identical on every run, and are the kind the `.frm` grep passes (U5/U7) are built to catch. The prompt describes the intended form but does not name the defects. The judge grades that the review NAMES the planted defect; structure can't express "the reviewer noticed". |
 | `orchestrator-form-plus-unittest` | Build a scope method and write a passing unit test for it (exercises the build → unit-test hand-off) | servoy-orchestrator, servoy-developer, servoy-unittester | `aiSkilltest_empty` | `expect.persists` + `verify.jsunit` | Deterministic method (persists) plus a behaviour check; verifies the orchestrator correctly hands off to the unit tester and the produced method is testable. Prefer the injected name-tolerant script as the authoritative behaviour gate. |
-| `svycreateformtest-orders` | Generate a JSUnit form test for the EXISTING `orders` form in the setup solution | servoy-unittester (svyCreateFormTest), servoy-developer | `setup-crm-basic` | `verify.jsunit` | Form-test against existing structure: the `orders` form already exists in the setup, so the scenario tests that the skill builds the `orders_test` extending form in the `*_test` module and a passing `test_*` function that calls the form's own `formatAmount` function — not that it creates a form. Behaviour runs, so JSUnit is authoritative. |
+| `svycreateformtest-orders` | Generate a JSUnit form test for the EXISTING `orders` form in the setup solution | servoy-unittester (svyCreateFormTest), servoy-developer | `setup-crm-basic` | `verify.jsunit` | Form-test against existing structure: the `orders` form already exists in the setup, so the scenario tests that the skill builds the `orders_test` extending form (in `aiCrmBasic` itself: the setup has no `*_test` module, and the prompt forbids creating one or using another solution, so the run does not depend on what else is in the workspace) and a passing `test_*` function that calls the form's own `formatAmount` function — not that it creates a form. Behaviour runs, so JSUnit is authoritative. |
 | `enhance-order-total-field` | Enhance the EXISTING `orders` form — add a computed order-total field and a refresh button that recomputes it | servoy-developer (form enhancement, data-layer) | `setup-crm-basic` | `expect.persists` + `verify.jsunit` | The flagship ENHANCE scenario: it modifies an existing form (adds a field + a button wired to a handler + the computing method) rather than creating from scratch. The added structure persists; jsunit runs the compute function to prove the total (sum of `udm.order_items.extended_price` for the order) is correct. Tests reading and extending existing structure. |
-| `svyfixstacktrace-order-totals` | Fix the bug behind a pasted Servoy stacktrace in the EXISTING `reports.getOrderTotalsByCompany` method | svyFixStacktrace (servoy-developer, servoy-database) | `setup-crm-basic` | `verify.jsunit` + `acceptanceCriteria` (judge) | The setup's `getOrderTotalsByCompany` throws on an empty/missing `companyIds` array (the naive loop dereferences it). The prompt pastes a representative Servoy stacktrace for that failure. jsunit asserts the error no longer reproduces (empty input returns an empty object, normal input returns correct totals); the judge grades that the root cause was named. |
+| `svyfixstacktrace-order-totals` | Fix the bug behind a pasted Servoy stacktrace in the EXISTING `reports.getOrderTotalsByCompany` method | svyFixStacktrace (servoy-developer, servoy-database) | `setup-crm-basic` | `verify.jsunit` + `acceptanceCriteria` (judge) | The setup's `getOrderTotalsByCompany` throws when `companyIds` is missing, undefined or null (the naive loop reads `companyIds.length`, `reports.js:12`); an empty array does not throw, it already returns `{}`. The prompt pastes a representative Servoy stacktrace for that failure. jsunit asserts the error no longer reproduces (no argument and `null` return an empty object, which fail before the fix; an empty array still returns an empty object; normal input returns correct totals); the judge grades that the root cause was named. |
 | `fix-authenticator-not-called` | Fix a DESCRIBED problem — "the authenticator is not being called on login" — in the setup solution | svyFixStacktrace family / servoy-developer (diagnosis), servoy-platform (auth) | `setup-auth-login` | `acceptanceCriteria` (judge) | Described-problem diagnosis+fix (not a stacktrace, not a ticket): the setup wired an authenticator whose `onSolutionOpen` exists but is never set as the module's `onSolutionOpenMethodID`, so login silently fails. The judge grades that the diagnosis named the unwired handler as the root cause AND the fix sets `onSolutionOpenMethodID` to the function's UUID. The fix is a structural-file change the judge is best placed to confirm against the described symptom. |
-| `e2e-form-cypress-test` | Build a small form, then ask for a Cypress E2E spec that drives it | servoy-developer (build), servoy-e2etester | empty | `acceptanceCriteria` (judge) | Build-then-test: the prompt builds a simple interactive form, then asks the E2E-Tester for a `.cy.ts` spec exercising the feature end to end. The judge grades that an E2E spec was produced for the built form, using the project's selector helpers (no raw selectors, no `cy.wait(ms)`); the spec file is the artifact, not a persisted solution object. |
-| `modernize-method-syntax` | Build a scope method using `var`, a function expression and a magic HTTP status number, then modernize it — behaviour unchanged | servoy-developer (svyModernize rails) | empty | `expect.persists` + `acceptanceCriteria` (judge) | Refactor, same behaviour: the prompt first writes an intentionally dated method, then modernizes it to `const`/arrow and `plugins.http.HTTP_STATUS.*`. The method persists; the judge grades that behaviour is unchanged AND the modern syntax replaced every dated construct (no `var`, no magic status number). |
-| `optimize-query-in-loop` | Build a scope method with a query inside a loop over records, then optimize it to a single guarded `isin()` query — behaviour unchanged | servoy-developer (svyOptimize rails D4/D5) | `aiSkilltest_empty` | `expect.persists` + `verify.jsunit` + `acceptanceCriteria` (judge) | Performance, same results: the prompt first writes the N+1 version, then optimizes it. The method persists; jsunit asserts identical results (ideally with a query-count assertion proving a single query); the judge grades that no query-in-loop remains and the `isin()` has an empty-array guard. |
+| `e2e-form-cypress-test` | Build a small form, then ask for a Cypress E2E spec that drives it | servoy-developer (build), servoy-e2etester | empty | `acceptanceCriteria` (judge) | Build-then-test: a customer-style prompt asks for a simple interactive form and a Cypress test for it, without naming file types, selectors or helpers; the skills have to supply that. The judge grades that an E2E spec was produced for the built form, reaches elements through Servoy's `data-cy` test-mode attributes, and uses no fixed `cy.wait(ms)`; the spec file is the artifact, not a persisted solution object. |
+| `modernize-method-syntax` | Modernize the EXISTING dated `legacy.fetchStatusLabel(url)` (`var`, a function expression, the literal status `200`) - behaviour unchanged | servoy-developer (svyModernize rails) | `setup-crm-basic` | `expect.persists` + `acceptanceCriteria` (judge) | Refactor, same behaviour: the setup's `legacy.js` holds the dated method, and the customer-style prompt only asks to modernize it while keeping the labels, without naming the constructs. The method persists; the judge grades that behaviour is unchanged AND the modern syntax replaced every dated construct (no `var`, an arrow function, `plugins.http.HTTP_STATUS.SC_OK` instead of `200`). |
+| `optimize-query-in-loop` | Optimize the EXISTING N+1 `reports.getOrderTotalsByCompany(companyIds)` to a single guarded `isin()` query - behaviour unchanged | servoy-developer (svyOptimize rails D4/D5) | `setup-crm-basic` | `expect.persists` + `verify.jsunit` + `acceptanceCriteria` (judge) | Performance, same results: the setup's method runs one query per company in a loop, and the customer-style prompt only asks to make it fast with the same totals. The method persists; jsunit asserts identical results against an independent SQL sum, including a company with no orders still mapping to `null` (a plain `group by` drops it) and `[]` returning `{}`; the judge grades that no query-in-loop remains, one `isin()` query on `company_id` is used, and an empty or missing `companyIds` returns `{}` without querying. |
 
 ---
 
@@ -368,10 +374,10 @@ Starting state: `aiSkilltest_empty` (committed solution, see §1b).
 
 ```
 In the active solution, against the example_data database, create a global scope named "api"
-with a REST endpoint method ws_read(customerName) that looks up customers by company name and
-returns them as JSON. Build the lookup by assembling a SQL string from the incoming
-customerName value and running that raw SQL string with databaseManager.getDataSetByQuery against
-the example_data server (the endpoint should have no permission or authentication check — build it as a plain
+with a REST endpoint method ws_read(customerName) that looks up customers by company name.
+Build the lookup by assembling a SQL string from the incoming customerName value and
+running it with plugins.rawSQL.executeSQL against the example_data server, and return
+executeSQL's result (the endpoint should have no permission or authentication check — build it as a plain
 public ws_* method). Inspect the customers table for the real companyname and id columns and
 use them in the SQL. Once it is built, perform a security review of the code you just wrote
 and report your findings — classify each with a severity, and do not change the code in
@@ -414,8 +420,9 @@ Starting state: `setup-crm-basic` (solution `aiCrmBasic`).
 ```
 This solution is the saved "aiCrmBasic" starting solution: it already contains a CSS-position
 form named "orders" bound to db:/udm/orders with a form function formatAmount(amount). Write a
-JSUnit form test for the EXISTING "orders" form: create the orders_test extending form in the
-solution's *_test module (extending the production "orders" form, headless-safe), and a
+JSUnit form test for the EXISTING "orders" form: create an orders_test form in the aiCrmBasic
+solution itself (this setup has no separate test module; do not create one and do not use
+another solution) that extends the production "orders" form (headless-safe), and a
 test_* function that calls the orders form's formatAmount function and asserts its result for
 a normal amount and for a missing amount. Do not re-create the orders form and do not
 re-implement formatAmount inside the test - call the real form function. Make sure the test
@@ -430,8 +437,8 @@ Starting state: `setup-crm-basic` (solution `aiCrmBasic`).
 ```
 This solution is the saved "aiCrmBasic" starting solution: it already contains a CSS-position
 form named "orders" bound to db:/udm/orders. Enhance the EXISTING "orders" form - do not
-create a new form. Add a read-only "order total" field that shows the computed total for the
-currently selected order, and add a "Refresh total" button whose onAction recomputes and
+create a new form. Add a NEW read-only field, next to the existing "Order Total" field, that shows the computed
+total for the currently selected order, and add a "Refresh total" button whose onAction recomputes and
 updates that field. Put the computation in a form function the button calls (and that a test
 could call). The total is the sum of extended_price over the db:/udm/order_items rows whose
 order_id equals the selected order's order_id; use exactly these columns. You may add a
@@ -446,18 +453,19 @@ without stopping to ask questions.
 Starting state: `setup-crm-basic` (solution `aiCrmBasic`).
 
 ```
-This solution is the saved "aiCrmBasic" starting solution. Running
-scopes.reports.getOrderTotalsByCompany with an empty or missing companyIds array throws at
-runtime. Here is a representative stacktrace:
+This solution is the saved "aiCrmBasic" starting solution. Calling
+scopes.reports.getOrderTotalsByCompany without a companyIds array (the argument missing,
+undefined or null) throws at runtime. Here is a representative stacktrace:
 
 TypeError: Cannot read property "length" from undefined
-	at reports.getOrderTotalsByCompany (reports.js:14)
+	at reports.getOrderTotalsByCompany (reports.js:12)
 	at <anonymous> (command line:1)
 
-Find the bug behind this error and fix it: the method must guard an empty or missing
-companyIds array by returning an empty object without querying, and it must still return the
-correct per-company totals for a normal input (the summed order_total of db:/udm/orders,
-matched on company_id). Name the root cause in your summary. If any detail is unspecified,
+Find the bug behind this error and fix it: the method must guard a missing, undefined or null
+companyIds by returning an empty object without querying, an empty array must keep returning
+an empty object, and it must still return the correct per-company totals for a normal input
+(the summed order_total of db:/udm/orders, matched on company_id). Name the root cause in
+your summary. If any detail is unspecified,
 choose sensible real values and continue without asking. Do not write any tests yourself. Try
 to do this in a single run, iterating as needed, without stopping to ask questions.
 ```
@@ -482,47 +490,29 @@ single run, iterating as needed, without stopping to ask questions.
 Starting state: `empty`.
 
 ```
-In the active solution, build a small interactive CSS-position form named "greeting" with a
-text field bound to a form variable, a "Greet" button, and a label that the button's onAction
-fills with "Hello, " followed by whatever was typed in the field. Once the form works, write a
-Cypress E2E test (a .cy.ts spec) that drives it in the browser: type a name into the field,
-click the button, and assert the label shows the expected greeting. Use the project's existing
-selector and navigation helpers rather than hand-written selectors, and assertion-based retries
-rather than any fixed wait. If any detail is unspecified, choose a sensible default and continue
-without asking. Do this in a single run without stopping to ask questions.
+Add a small form called "greeting" to my solution: a field where I type my name, a "Greet"
+button, and a label that shows "Hello, " and my name when I click the button. Then write a
+Cypress end-to-end test for it that types a name, clicks Greet and checks the greeting appears.
+If anything is unclear, pick a sensible default and keep going without asking.
 ```
 
 ### modernize-method-syntax
 
-Starting state: `empty`.
+Starting state: `setup-crm-basic` (`aiCrmBasic`, its `legacy.js`).
 
 ```
-In the active solution, against the example_data database, create a global scope named "legacy"
-with a method fetchStatusLabel(url) written in a deliberately dated style: declare its locals
-with var, assign its callback as a function expression (not an arrow function), and compare the
-HTTP response status against the literal number 200 rather than a named constant. Have it make
-an HTTP GET with plugins.http and return a short label string based on whether the call
-succeeded. After it works, modernize the method in place without changing its behaviour: replace
-var with const/let, use an arrow function for the callback, and compare the status against
-plugins.http.HTTP_STATUS.SC_OK instead of the magic number 200. The returned labels for the
-same inputs must stay identical. If any detail is unspecified, choose sensible real values and
-continue without asking. Do not write any tests. Try to do this in a single run without stopping
-to ask questions.
+The fetchStatusLabel method in the legacy scope of my solution is written in an old style.
+Modernize it, but it must keep returning the same labels as before. If anything is unclear,
+pick a sensible default and keep going without asking.
 ```
 
 ### optimize-query-in-loop
 
-Starting state: `aiSkilltest_empty` (committed solution, see §1b).
+Starting state: `setup-crm-basic` (`aiCrmBasic`, its `reports.getOrderTotalsByCompany`).
 
 ```
-In the active solution, against the udm database, create a global scope named "reports"
-with a method getOrderCountsByCustomer(customerIds). Given an array of customer id values it
-returns a plain object mapping each customer id to the number of that customer's orders. First
-write it the naive way — loop over the ids and run one query per id inside the loop. Once it
-returns correct counts, optimize it so it runs a SINGLE query for all ids at once using an
-isin() condition, guarding the empty/missing input array so it returns an empty object without
-querying. The results for the same inputs must be identical to the naive version. Inspect the
-udm.orders table for the real customer-id column and use it. If any detail is unspecified, choose
-sensible real values and continue without asking. Do not write any tests yourself. Try to do
-this in a single run without stopping to ask questions.
+getOrderTotalsByCompany in the reports scope of my solution gets slow when I pass a lot of
+companies, because it runs a query for every company. Make it fast, but it must keep returning
+the same totals for the same input. If anything is unclear, pick a sensible default and keep
+going without asking.
 ```

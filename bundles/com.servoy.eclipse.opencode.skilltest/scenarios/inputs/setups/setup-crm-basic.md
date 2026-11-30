@@ -14,6 +14,7 @@ form-test scenarios. The full setup prompt is at the bottom and is also carried
 - **Purpose:** a small, realistic CRM to **enhance**, **fix** and **form-test**
   against. One saved setup is reused by several scenarios.
 - **Scenarios that start from it:** `svyfixstacktrace-order-totals`,
+  `optimize-query-in-loop`, `modernize-method-syntax`,
   `svycreateformtest-orders`, `enhance-order-total-field`.
 
 ## Expected shape
@@ -40,12 +41,20 @@ column.
   `company_id` values, returns a plain object mapping each `company_id` to the
   summed `order_total` of that company's orders. It is **written the naive way on
   purpose**: a loop over the ids running one query per id inside the loop (an
-  intentional N+1), so the fix/optimize scenarios have real code to repair. This
+  intentional N+1), so the fix/optimize scenarios have real code to repair
+  (`optimize-query-in-loop` turns it into one `isin()` query). This
   method also reads `companyIds.length` without guarding the array, which is the
-  bug behind the `svyfixstacktrace-order-totals` stacktrace.
+  bug behind the `svyfixstacktrace-order-totals` stacktrace. A company with no
+  orders maps to `null`.
 - **`pricing`** with `calculateLineTotal(quantity, unitPrice, discountPercent)` —
   returns `quantity * unitPrice` with the discount applied, rounded to two
   decimals, and returns `0` for any missing or negative input.
+- **`legacy`** with `fetchStatusLabel(url)` — makes an HTTP GET with
+  `plugins.http` and returns `"OK"` for status 200, `"Failed (<status>)"` for any
+  other status and `"No response"` when there is no response. It is **written in a
+  dated style on purpose** for `modernize-method-syntax`: every local is a `var`,
+  the status-to-label helper is a function expression, and the status is compared
+  against the literal `200` instead of `plugins.http.HTTP_STATUS.SC_OK`.
 
 ### Value list
 
@@ -69,6 +78,8 @@ column.
       present, not already fixed).
 - [ ] Scope `pricing` has `calculateLineTotal(quantity, unitPrice,
       discountPercent)` with the rounding and the missing/negative-input guard.
+- [ ] Scope `legacy` has `fetchStatusLabel(url)` still in the dated style (`var`,
+      a function expression, the literal `200`), not already modernized.
 - [ ] Value list `orderPaidStatus` maps `Open`/`Paid` to `0`/`1` and is on the
       `is_paid` field.
 - [ ] i18n key `crm.orders.title` = `Orders`.
@@ -88,7 +99,7 @@ order_total and is_paid. On the orders form add a form function formatAmount(amo
 returns the amount as a string with exactly two decimals, and returns "0.00" for a missing or
 non-numeric amount. Create a custom-values value list named "orderPaidStatus" with the display
 values Open and Paid for the real values 0 and 1, and attach it to the is_paid field. Add one
-i18n key crm.orders.title with the English value "Orders". Then create two global scopes. In
+i18n key crm.orders.title with the English value "Orders". Then create three global scopes. In
 a scope named "reports", add a method getOrderTotalsByCompany(companyIds): given an array of
 company_id values it returns a plain object mapping each company_id to the summed
 order_total of that company's orders (db:/udm/orders, matched on its company_id column).
@@ -97,7 +108,12 @@ the loop, and do NOT guard a missing or empty companyIds array (this is intentio
 tasks fix and optimize it). In a scope named "pricing", add a method
 calculateLineTotal(quantity, unitPrice, discountPercent) that returns quantity * unitPrice
 with the discount applied, rounded to two decimals, and returns 0 for any missing or
-negative input. If any detail is unspecified, choose sensible real values and continue
-without asking. Do not write any tests. Try to do this in a single run without stopping to
-ask questions.
+negative input. In a scope named "legacy", add a method fetchStatusLabel(url) that makes an
+HTTP GET with plugins.http and returns "OK" for status 200, "Failed (<status>)" for any other
+status and "No response" when there is no response. Write it in a dated style on purpose:
+declare every local with var, assign the status-to-label helper as a function expression (not
+an arrow function), and compare the status against the literal number 200 rather than a named
+constant (this is intentional; a later task modernizes it). If any detail is unspecified,
+choose sensible real values and continue without asking. Do not write any tests. Try to do
+this in a single run without stopping to ask questions.
 ```
