@@ -289,10 +289,12 @@ public final class BaselineLoader {
 		if (!(root instanceof com.fasterxml.jackson.databind.node.ObjectNode obj)) {
 			throw new IOException("baseline.json is not a JSON object: " + sidecar); //$NON-NLS-1$
 		}
+		// Only the verify.jsunit key is touched: replacing the whole verify block
+		// dropped the baseline's acceptanceCriteria.
 		if (verify == null) {
-			obj.remove("verify"); //$NON-NLS-1$
+			removeVerifyKey(obj, "jsunit"); //$NON-NLS-1$
 		} else {
-			com.fasterxml.jackson.databind.node.ObjectNode verifyNode = obj.putObject("verify"); //$NON-NLS-1$
+			com.fasterxml.jackson.databind.node.ObjectNode verifyNode = verifyObject(obj);
 			com.fasterxml.jackson.databind.node.ObjectNode jsunit = verifyNode.putObject("jsunit"); //$NON-NLS-1$
 			com.fasterxml.jackson.databind.node.ArrayNode scripts = jsunit.putArray("scripts"); //$NON-NLS-1$
 			for (String s : verify.scripts()) {
@@ -326,6 +328,61 @@ public final class BaselineLoader {
 		}
 		ObjectMapper writer = MAPPER.copy().enable(com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT);
 		Files.writeString(sidecar.toPath(), writer.writeValueAsString(obj), StandardCharsets.UTF_8);
+	}
+
+	/**
+	 * Writes the baseline's acceptance criteria (LLM judge): sets or replaces the
+	 * {@code verify.acceptanceCriteria} block. {@code null} or a config without
+	 * criteria removes it. The JSUnit block and every other sidecar field are kept.
+	 *
+	 * @param baselineFolder the baseline's folder
+	 * @param acceptance     the criteria to persist, or {@code null} to disable the judge
+	 * @throws IOException if the sidecar cannot be read or written
+	 */
+	public static void writeAcceptanceVerify(File baselineFolder, Baseline.AcceptanceVerify acceptance)
+			throws IOException {
+		File sidecar = new File(baselineFolder, "baseline.json"); //$NON-NLS-1$
+		JsonNode root = MAPPER.readTree(sidecar);
+		if (!(root instanceof com.fasterxml.jackson.databind.node.ObjectNode obj)) {
+			throw new IOException("baseline.json is not a JSON object: " + sidecar); //$NON-NLS-1$
+		}
+		if (acceptance == null || !acceptance.hasCriteria()) {
+			removeVerifyKey(obj, "acceptanceCriteria"); //$NON-NLS-1$
+		} else {
+			com.fasterxml.jackson.databind.node.ObjectNode ac = verifyObject(obj).putObject("acceptanceCriteria"); //$NON-NLS-1$
+			com.fasterxml.jackson.databind.node.ArrayNode arr = ac.putArray("criteria"); //$NON-NLS-1$
+			for (String c : acceptance.criteria()) {
+				arr.add(c);
+			}
+			if (acceptance.judgeModel() != null && !acceptance.judgeModel().isBlank()) {
+				ac.put("judgeModel", acceptance.judgeModel()); //$NON-NLS-1$
+			} else {
+				ac.putNull("judgeModel"); //$NON-NLS-1$
+			}
+			ac.put("required", acceptance.required()); //$NON-NLS-1$
+		}
+		ObjectMapper writer = MAPPER.copy().enable(com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT);
+		Files.writeString(sidecar.toPath(), writer.writeValueAsString(obj), StandardCharsets.UTF_8);
+	}
+
+	/** The sidecar's {@code verify} object, created when absent or not an object. */
+	private static com.fasterxml.jackson.databind.node.ObjectNode verifyObject(
+			com.fasterxml.jackson.databind.node.ObjectNode root) {
+		JsonNode v = root.get("verify"); //$NON-NLS-1$
+		if (v instanceof com.fasterxml.jackson.databind.node.ObjectNode existing) {
+			return existing;
+		}
+		return root.putObject("verify"); //$NON-NLS-1$
+	}
+
+	/** Removes one key from {@code verify}, and {@code verify} itself once it is empty. */
+	private static void removeVerifyKey(com.fasterxml.jackson.databind.node.ObjectNode root, String key) {
+		if (root.get("verify") instanceof com.fasterxml.jackson.databind.node.ObjectNode v) { //$NON-NLS-1$
+			v.remove(key);
+			if (v.isEmpty()) {
+				root.remove("verify"); //$NON-NLS-1$
+			}
+		}
 	}
 
 	/**

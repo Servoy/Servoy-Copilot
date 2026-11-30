@@ -821,6 +821,15 @@ public class SkillTestView extends ViewPart {
 			editJsUnit.setEnabled(entry != null);
 			manager.add(editJsUnit);
 
+			Action editAcceptance = new Action("Edit acceptance criteria…") { //$NON-NLS-1$
+				@Override
+				public void run() {
+					editAcceptanceCriteria();
+				}
+			};
+			editAcceptance.setEnabled(entry != null);
+			manager.add(editAcceptance);
+
 			Action editBudget = new Action("Edit budget…") { //$NON-NLS-1$
 				@Override
 				public void run() {
@@ -907,6 +916,33 @@ public class SkillTestView extends ViewPart {
 		} catch (IOException e) {
 			MessageDialog.openError(getSite().getShell(), "Edit failed", e.getMessage()); //$NON-NLS-1$
 			log("Edit JSUnit verification failed: " + e.getMessage()); //$NON-NLS-1$
+		}
+	}
+
+	/**
+	 * Opens the acceptance-criteria editor for the selected baseline and, on OK,
+	 * writes the {@code verify.acceptanceCriteria} block (or removes it when disabled).
+	 */
+	private void editAcceptanceCriteria() {
+		BaselineLoader.Entry entry = selectedEntry();
+		if (entry == null) {
+			MessageDialog.openInformation(getSite().getShell(), "Edit acceptance criteria", //$NON-NLS-1$
+					"Select a baseline in the table first."); //$NON-NLS-1$
+			return;
+		}
+		AcceptanceCriteriaEditorDialog dialog = new AcceptanceCriteriaEditorDialog(getSite().getShell(),
+				entry.baseline().id(), entry.baseline().acceptanceVerify());
+		if (dialog.open() != Window.OK) {
+			return;
+		}
+		try {
+			BaselineLoader.writeAcceptanceVerify(entry.folder(), dialog.getAcceptance());
+			log((dialog.isEnabled() ? "Updated" : "Removed") + " acceptance criteria for baseline '" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+					+ entry.baseline().id() + "'"); //$NON-NLS-1$
+			refresh();
+		} catch (IOException e) {
+			MessageDialog.openError(getSite().getShell(), "Edit failed", e.getMessage()); //$NON-NLS-1$
+			log("Edit acceptance criteria failed: " + e.getMessage()); //$NON-NLS-1$
 		}
 	}
 
