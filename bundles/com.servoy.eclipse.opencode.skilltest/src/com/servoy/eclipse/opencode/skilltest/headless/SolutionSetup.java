@@ -439,15 +439,16 @@ public final class SolutionSetup {
 			throw new IOException("cannot create clone base dir: " + base); //$NON-NLS-1$
 		}
 
-		// Already checked out: just revert it to a pristine ref state (reset --hard
-		// + clean -df) rather than re-cloning. This discards all local changes the
-		// previous attempt made, including newly added/untracked files.
+		// Already checked out: fetch the ref and revert the checkout to the remote's
+		// state (reset --hard + clean -df) rather than re-cloning. This discards all
+		// local changes the previous attempt made, including newly added/untracked
+		// files, and picks up commits pushed since the clone (new solutions/modules).
 		if (new File(dest, ".git").isDirectory()) { //$NON-NLS-1$
-			logger.log("[skilltest] reusing checkout " + dest + " - reverting local changes ..."); //$NON-NLS-1$ //$NON-NLS-2$
+			logger.log("[skilltest] reusing checkout " + dest + " - fetching and reverting local changes ..."); //$NON-NLS-1$ //$NON-NLS-2$
 			try (org.eclipse.jgit.api.Git git = org.eclipse.jgit.api.Git.open(dest)) {
-				// reset --hard brings all TRACKED files back to the ref; this already undoes
-				// the bulk of the agent's changes and never touches ignored files.
-				git.reset().setMode(org.eclipse.jgit.api.ResetCommand.ResetType.HARD).call();
+				// reset --hard brings all TRACKED files back to the fetched remote ref (or the
+				// local HEAD when the fetch fails); it never touches ignored files.
+				resetToRemote(git, ref, resolveCredentialsProvider(), logger);
 				// clean removes untracked files (the agent's newly-added solution content).
 				// setIgnore(true): do NOT clean gitignored files. The opencode codebase-index
 				// plugin writes a live .opencode/index/ (with codebase.db) into the checkout
@@ -496,6 +497,52 @@ public final class SolutionSetup {
 		} catch (org.eclipse.jgit.api.errors.GitAPIException e) {
 			throw new IOException("git clone failed: " + e.getMessage(), e); //$NON-NLS-1$
 		}
+	}
+
+	/**
+	 * Fetches {@code ref} (or the checkout's current branch when blank) from
+	 * {@code origin} and hard-resets the working copy to the fetched commit, so a
+	 * reused checkout follows the remote instead of staying at the commit it was
+	 * first cloned at. Without the fetch, solutions or baselines pushed after the
+	 * first clone never appear ("declared solution ... not found under the source").
+	 * <p>
+	 * When the fetch fails (offline, auth problem) the checkout is still reset to
+	 * its local {@code HEAD} and setup continues on the cached state, with a warning.
+	 * </p>
+	 *
+	 * @param git    the opened checkout
+	 * @param ref    the branch the baseline declares (may be blank)
+	 * @param cp     credentials for the fetch (may be {@code null})
+	 * @param logger progress sink
+	 * @return {@code true} when the checkout was reset to the fetched remote ref,
+	 *         {@code false} when it fell back to the local {@code HEAD}
+	 * @throws org.eclipse.jgit.api.errors.GitAPIException when the reset itself fails
+	 * @throws IOException                                 when the repository cannot be read
+	 */
+	static boolean resetToRemote(org.eclipse.jgit.api.Git git, String ref,
+			org.eclipse.jgit.transport.CredentialsProvider cp, SetupLogger logger)
+			throws org.eclipse.jgit.api.errors.GitAPIException, IOException {
+		String branch = ref != null && !ref.isBlank() ? ref : git.getRepository().getBranch();
+		String tracking = "refs/remotes/origin/" + branch; //$NON-NLS-1$
+		try {
+			git.fetch()
+					.setRemote("origin") //$NON-NLS-1$
+					.setRefSpecs(new org.eclipse.jgit.transport.RefSpec("+refs/heads/" + branch + ":" + tracking)) //$NON-NLS-1$ //$NON-NLS-2$
+					.setCredentialsProvider(cp)
+					.call();
+		} catch (org.eclipse.jgit.api.errors.GitAPIException | org.eclipse.jgit.api.errors.JGitInternalException e) {
+			logger.log("[skilltest] WARN: fetch of '" + branch + "' failed (" + e.getMessage() //$NON-NLS-1$ //$NON-NLS-2$
+					+ "); using the cached checkout, which may be behind the remote"); //$NON-NLS-1$
+			git.reset().setMode(org.eclipse.jgit.api.ResetCommand.ResetType.HARD).call();
+			return false;
+		}
+		if (git.getRepository().resolve(tracking) == null) {
+			logger.log("[skilltest] WARN: fetched no '" + tracking + "'; using the cached checkout"); //$NON-NLS-1$ //$NON-NLS-2$
+			git.reset().setMode(org.eclipse.jgit.api.ResetCommand.ResetType.HARD).call();
+			return false;
+		}
+		git.reset().setMode(org.eclipse.jgit.api.ResetCommand.ResetType.HARD).setRef(tracking).call();
+		return true;
 	}
 
 	/**
