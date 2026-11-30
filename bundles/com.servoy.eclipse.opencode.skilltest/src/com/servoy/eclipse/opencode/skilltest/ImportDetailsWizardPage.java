@@ -53,6 +53,13 @@ public class ImportDetailsWizardPage extends WizardPage {
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
+	private static final String DEFAULT_MESSAGE = "Pick an opencode export.json to register as a new skill-test baseline. " //$NON-NLS-1$
+			+ "Next, an AI agent analyzes it and proposes the verification checks to configure " //$NON-NLS-1$
+			+ "(expected persists, acceptance criteria and/or a JSUnit script)."; //$NON-NLS-1$
+
+	/** Set by {@link #applyExport} when the picked export looks cut off at the start. */
+	private String exportWarning;
+
 	private final ImportBaselineWizard wizard;
 
 	private Text fileText;
@@ -74,9 +81,7 @@ public class ImportDetailsWizardPage extends WizardPage {
 		super("importDetails"); //$NON-NLS-1$
 		this.wizard = wizard;
 		setTitle("Import an opencode session export"); //$NON-NLS-1$
-		setMessage("Pick an opencode export.json to register as a new skill-test baseline. " //$NON-NLS-1$
-				+ "Next, an AI agent analyzes it and proposes the verification checks to configure " //$NON-NLS-1$
-				+ "(expected persists, acceptance criteria and/or a JSUnit script)."); //$NON-NLS-1$
+		setMessage(DEFAULT_MESSAGE);
 	}
 
 	@Override
@@ -330,8 +335,13 @@ public class ImportDetailsWizardPage extends WizardPage {
 			}
 			SessionTranscript transcript = SessionTranscript.fromExport(node);
 			previewBody = buildPreview(transcript);
+			exportWarning = BaselineLoader.exportStartWarning(node);
 		} catch (Exception ex) {
 			previewBody = "Could not read export: " + ex.getMessage(); //$NON-NLS-1$
+			exportWarning = null;
+		}
+		if (exportWarning != null) {
+			previewBody = "WARNING: " + exportWarning + "\n" + previewBody; //$NON-NLS-1$ //$NON-NLS-2$
 		}
 		String seedTitle = derivedTitle != null ? derivedTitle : stripExtension(file.getName());
 		if (titleText.getText().isBlank()) {
@@ -407,6 +417,13 @@ public class ImportDetailsWizardPage extends WizardPage {
 	private void validate() {
 		String error = firstError();
 		setErrorMessage(error);
+		// A cut-off export is a warning, not an error: the user may still import it and
+		// set the prompt by hand.
+		if (error == null && exportWarning != null) {
+			setMessage(exportWarning, WARNING);
+		} else {
+			setMessage(DEFAULT_MESSAGE);
+		}
 		setPageComplete(error == null);
 	}
 

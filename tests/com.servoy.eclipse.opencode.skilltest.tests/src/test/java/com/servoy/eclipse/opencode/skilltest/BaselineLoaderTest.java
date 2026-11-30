@@ -458,6 +458,57 @@ class BaselineLoaderTest {
 	}
 
 	@Nested
+	class ExportStartWarning {
+
+		private com.fasterxml.jackson.databind.JsonNode json(String s) throws IOException {
+			return new com.fasterxml.jackson.databind.ObjectMapper().readTree(s);
+		}
+
+		@Test
+		@DisplayName("an export that starts with the user's prompt gives no warning")
+		void userFirstNoWarning() throws IOException {
+			assertNull(BaselineLoader.exportStartWarning(json(GOLDEN_EXPORT)));
+		}
+
+		@Test
+		@DisplayName("a v2 export whose first message is a user message (info.type) gives no warning")
+		void v2UserFirstNoWarning() throws IOException {
+			assertNull(BaselineLoader.exportStartWarning(json("{\"messages\":["
+					+ "{\"info\":{\"type\":\"user\",\"text\":\"build a form\"},\"parts\":[]},"
+					+ "{\"info\":{\"type\":\"assistant\"},\"parts\":[]}]}")));
+		}
+
+		@Test
+		@DisplayName("a cut-off export that starts with an assistant reply warns and names the role")
+		void assistantFirstWarns() throws IOException {
+			String w = BaselineLoader.exportStartWarning(json("{\"messages\":["
+					+ "{\"info\":{\"type\":\"assistant\",\"agent\":\"Orchestrator\"},\"parts\":[]},"
+					+ "{\"info\":{\"type\":\"idle\",\"role\":\"idle\"},\"parts\":[]},"
+					+ "{\"info\":{\"type\":\"user\",\"role\":\"user\",\"text\":\"go\"},\"parts\":[]}]}"));
+			assertNotNull(w);
+			assertTrue(w.contains("does not start with a user message"), w);
+			assertTrue(w.contains("assistant"), w);
+		}
+
+		@Test
+		@DisplayName("leading idle markers are skipped before the first real message")
+		void idleSkipped() throws IOException {
+			assertNull(BaselineLoader.exportStartWarning(json("{\"messages\":["
+					+ "{\"info\":{\"type\":\"idle\",\"role\":\"idle\"},\"parts\":[]},"
+					+ "{\"role\":\"user\",\"parts\":[]}]}")));
+		}
+
+		@Test
+		@DisplayName("an export with no messages or no user message warns")
+		void noMessagesOrNoUserWarns() throws IOException {
+			assertTrue(BaselineLoader.exportStartWarning(json("{\"messages\":[]}")).contains("no messages"));
+			assertTrue(BaselineLoader.exportStartWarning(json("{}")).contains("no messages"));
+			assertTrue(BaselineLoader.exportStartWarning(json("{\"messages\":[{\"parts\":[]}]}"))
+					.contains("no user message"));
+		}
+	}
+
+	@Nested
 	class ImportWithPlan {
 
 		private static File writeExport(Path root) throws IOException {

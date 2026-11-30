@@ -1050,6 +1050,54 @@ public final class BaselineLoader {
 	}
 
 	/**
+	 * Checks that an export starts with the user's prompt. An export that was cut
+	 * off at the front (e.g. a chat-UI export that fetched only the newest page of
+	 * messages) starts with an assistant reply, and the importer would then take a
+	 * later user message, such as a "go" reply, as the baseline's prompt.
+	 *
+	 * @param exportRoot the parsed export ({@code { info, messages }})
+	 * @return a warning to show the user, or {@code null} when the first message
+	 *         with a role is a user message
+	 */
+	public static String exportStartWarning(JsonNode exportRoot) {
+
+		JsonNode messages = exportRoot != null ? exportRoot.get("messages") : null; //$NON-NLS-1$
+		if (messages == null || !messages.isArray() || messages.isEmpty()) {
+			return "The export has no messages, so it has no prompt to replay."; //$NON-NLS-1$
+		}
+		for (JsonNode message : messages) {
+			String role = messageRole(message);
+			if (role == null || "idle".equalsIgnoreCase(role)) { //$NON-NLS-1$
+				continue;
+			}
+			if ("user".equalsIgnoreCase(role)) { //$NON-NLS-1$
+				return null;
+			}
+			return "The export does not start with a user message (its first message is from the " + role //$NON-NLS-1$
+					+ "), so it is probably cut off at the start and the prompt shown may be a later reply. " //$NON-NLS-1$
+					+ "Re-export the whole session, or set the prompt by hand."; //$NON-NLS-1$
+		}
+		return "The export has no user message, so it has no prompt to replay."; //$NON-NLS-1$
+	}
+
+	/** The role of an export message across the v1 ({@code role}) and v2 ({@code type}, {@code info}) shapes. */
+	private static String messageRole(JsonNode message) {
+		JsonNode info = message.get("info"); //$NON-NLS-1$
+		for (JsonNode holder : new JsonNode[] { message, info }) {
+			if (holder == null) {
+				continue;
+			}
+			for (String key : new String[] { "role", "type" }) { //$NON-NLS-1$ //$NON-NLS-2$
+				JsonNode v = holder.get(key);
+				if (v != null && v.isTextual() && !v.asText().isBlank()) {
+					return v.asText();
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Strips a leading non-JSON line if present (opencode #12130: {@code opencode
 	 * export} may prefix a status line to stdout, producing invalid JSON).
 	 *
