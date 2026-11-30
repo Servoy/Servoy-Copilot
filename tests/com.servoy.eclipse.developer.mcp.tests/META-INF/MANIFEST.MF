@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: Tests for com.servoy.eclipse.developer.mcp
 Bundle-SymbolicName: com.servoy.eclipse.developer.mcp.tests
-Bundle-Version: 2026.3.1.qualifier
+Bundle-Version: 2026.3.2.qualifier
 Bundle-Vendor: Servoy
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Require-Bundle: com.servoy.eclipse.developer.mcp,

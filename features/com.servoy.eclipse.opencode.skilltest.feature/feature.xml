@@ -2,7 +2,7 @@
 <feature
       id="com.servoy.eclipse.opencode.skilltest.feature"
       label="Servoy AI Skill Tests (internal)"
-      version="2026.3.1.qualifier"
+      version="2026.3.2.qualifier"
       provider-name="Servoy"
       os="linux,macosx,win32"
       arch="aarch64,x86_64">
@@ -28,7 +28,7 @@
          id="com.servoy.eclipse.opencode.skilltest"
          download-size="0"
          install-size="0"
-         version="2026.3.1.qualifier"
+         version="2026.3.2.qualifier"
          unpack="false"/>
 
    <!-- Provides the org.sqlite package imported by the skilltest bundle (KiroCreditReader).

@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: Servoy Opencode Skill Tests (internal)
 Bundle-SymbolicName: com.servoy.eclipse.opencode.skilltest;singleton:=true
-Bundle-Version: 2026.3.1.qualifier
+Bundle-Version: 2026.3.2.qualifier
 Bundle-Vendor: Servoy
 Bundle-ActivationPolicy: lazy
 Require-Bundle: org.eclipse.ui,
