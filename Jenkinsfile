@@ -65,6 +65,8 @@ pipeline {
     }
     
     parameters {
+        // Manual toggle for wiping the workspace (same as servoy-eclipse)
+        booleanParam(name: 'WIPE_WORKSPACE', defaultValue: false, description: 'Check this box to completely wipe the workspace BEFORE running the build.')
         // Standaard goals voor dit specifieke project overgenomen uit de oude config
         string(name: 'goals', defaultValue: 'clean install', trim: false)
         string(name: 'Dproperties', defaultValue: '-Dtycho.localArtifacts=ignore -Dservoy.url=file:///data/www/latest/servoy_lts_2026/update_site/ ', trim: false)
@@ -82,7 +84,26 @@ pipeline {
     }
     
     stages {
+        // Clean workspace if requested, then automatically re-trigger without wipe
+        stage('Manual UI Workspace Wipe') {
+            when {
+                expression { params.WIPE_WORKSPACE }
+            }
+            steps {
+                echo "Manual workspace wipe requested via UI toggle. Cleaning up..."
+                cleanWs()
+
+                echo "Re-triggering ${env.JOB_NAME} with WIPE_WORKSPACE = false..."
+                build job: env.JOB_NAME, wait: false, parameters: [
+                    booleanParam(name: 'WIPE_WORKSPACE', value: false),
+                    string(name: 'goals', value: params.goals),
+                    string(name: 'Dproperties', value: params.Dproperties)
+                ]
+            }
+        }
+
         stage('Checkout') {
+            when { expression { !params.WIPE_WORKSPACE } }
             steps {
                 checkout scm
                 // Decide whether this push is "skilltest-only" - i.e. every changed file is
@@ -113,7 +134,7 @@ pipeline {
         }
         
         stage('Build with Tycho 5') {
-            when { expression { env.SKILLTEST_ONLY != 'true' } }
+            when { expression { !params.WIPE_WORKSPACE && env.SKILLTEST_ONLY != 'true' } }
             steps {
                 wrap([$class: 'Xvfb', installationName: 'xvfb', autoDisplayName: true]) {
                     configFileProvider([
@@ -127,7 +148,7 @@ pipeline {
             }
         }
         stage('Deploy Plugin Site') {
-            when { expression { env.SKILLTEST_ONLY != 'true' } }
+            when { expression { !params.WIPE_WORKSPACE && env.SKILLTEST_ONLY != 'true' } }
             steps {
                 sh '''
                 rm -rf /data/www/latest/servoy_ai/
@@ -140,7 +161,7 @@ pipeline {
             }
         }
         stage('Integration Tests') {
-            when { expression { env.SKILLTEST_ONLY != 'true' } }
+            when { expression { !params.WIPE_WORKSPACE && env.SKILLTEST_ONLY != 'true' } }
             steps {
                 wrap([$class: 'Xvfb', installationName: 'xvfb', autoDisplayName: true]) {
                     configFileProvider([
@@ -171,7 +192,7 @@ pipeline {
             // into target/jacoco-merged.exec ('merge' goal) and then reports this bundle's own
             // classes against the merged data ('report' goal). So the published number reflects
             // unit + integration coverage. See AGENTS.md "JaCoCo code coverage".
-            when { expression { env.SKILLTEST_ONLY != 'true' } }
+            when { expression { !params.WIPE_WORKSPACE && env.SKILLTEST_ONLY != 'true' } }
             steps {
                 configFileProvider([
                     configFile(fileId: 'ba7b9372-76e5-4898-a2be-1dde60a0d6e3', variable: 'MAVEN_SETTINGS'),
@@ -234,15 +255,15 @@ pipeline {
     
     post {
        failure {
-            office365ConnectorSend webhookUrl: TEAMS_WEBHOOK, status: 'Failed', adaptiveCards: true
+            script { if (!params.WIPE_WORKSPACE) { office365ConnectorSend webhookUrl: TEAMS_WEBHOOK, status: 'Failed', adaptiveCards: true } }
         }
         
         unstable {
-            office365ConnectorSend webhookUrl: TEAMS_WEBHOOK, status: 'Unstable', adaptiveCards: true
+            script { if (!params.WIPE_WORKSPACE) { office365ConnectorSend webhookUrl: TEAMS_WEBHOOK, status: 'Unstable', adaptiveCards: true } }
         }
         
         fixed {
-            office365ConnectorSend webhookUrl: TEAMS_WEBHOOK, status: 'Back to Normal', adaptiveCards: true
+            script { if (!params.WIPE_WORKSPACE) { office365ConnectorSend webhookUrl: TEAMS_WEBHOOK, status: 'Back to Normal', adaptiveCards: true } }
         }
     }
 }
