@@ -118,6 +118,7 @@ public final class SkillTestHtml {
 					for (PersistOutcomeChecker.Node node : t.outcomeNodes()) {
 						sb.append(outcomeNode(node));
 					}
+					sb.append(judgeSection(null, null, t.diff()));
 				} else if (t.diff() != null && !t.diff().isBlank()) {
 					sb.append("<div class=\"bubble outcome-fail\">").append(esc(t.diff())).append("</div>"); //$NON-NLS-1$ //$NON-NLS-2$
 				}
@@ -146,17 +147,24 @@ public final class SkillTestHtml {
 				sb.append(outcomeNode(node));
 			}
 			sb.append("</details>"); //$NON-NLS-1$
+			// The persist nodes do not carry the judge's verdict, so show it separately:
+			// without this a run decided by the judge showed only the persist nodes.
+			sb.append(judgeSection(r.getJudgeReport(), r.getJudgePass(), r.getDiff()));
 		} else {
 			// No structured nodes (transcript-only baseline, or reconstructed result):
 			// fall back to the flat diff / a pass confirmation.
 			sb.append("<div class=\"section-title\">Outcome checks</div>"); //$NON-NLS-1$
 			String diff = r.getDiff();
 			if (diff != null && !diff.isBlank()) {
+				// A failed verdict is already part of this diff text.
 				sb.append("<div class=\"bubble outcome-fail\">").append(esc(diff)).append("</div>"); //$NON-NLS-1$ //$NON-NLS-2$
-			} else if (r.getStatus() == SkillTestResult.Status.PASS) {
-				sb.append("<div class=\"bubble outcome-pass\">All expected outcomes were produced.</div>"); //$NON-NLS-1$
 			} else {
-				sb.append("<div class=\"muted\">(no outcome detail captured)</div>"); //$NON-NLS-1$
+				if (r.getStatus() == SkillTestResult.Status.PASS) {
+					sb.append("<div class=\"bubble outcome-pass\">All expected outcomes were produced.</div>"); //$NON-NLS-1$
+				} else {
+					sb.append("<div class=\"muted\">(no outcome detail captured)</div>"); //$NON-NLS-1$
+				}
+				sb.append(judgeSection(r.getJudgeReport(), r.getJudgePass(), null));
 			}
 		}
 
@@ -258,6 +266,50 @@ public final class SkillTestHtml {
 		return "<div class=\"muted\">Metrics \u2014 tool calls: " + m.toolCalls() //$NON-NLS-1$
 				+ ", tokens: " + esc(m.tokensLabel()) + ", Kiro: " + esc(m.kiroLabel()) //$NON-NLS-1$ //$NON-NLS-2$
 				+ ", account (info only): " + esc(m.creditsLabel()) + "</div>"; //$NON-NLS-1$ //$NON-NLS-2$
+	}
+
+	/** The header {@code SkillTestRunner} puts in front of a failed judge verdict in the diff. */
+	static final String JUDGE_FAILED_MARKER = "--- Acceptance criteria (LLM judge) FAILED ---"; //$NON-NLS-1$
+
+	/**
+	 * Extracts the failed judge verdict from a run's diff: the text after
+	 * {@link #JUDGE_FAILED_MARKER}, up to the next {@code ---} section or the end.
+	 *
+	 * @param diff the run's or trial's diff (may be {@code null})
+	 * @return the verdict text, or {@code null} when the diff holds no failed verdict
+	 */
+	static String judgeFailure(String diff) {
+		if (diff == null) {
+			return null;
+		}
+		int start = diff.indexOf(JUDGE_FAILED_MARKER);
+		if (start < 0) {
+			return null;
+		}
+		String rest = diff.substring(start + JUDGE_FAILED_MARKER.length());
+		int next = rest.indexOf("\n--- "); //$NON-NLS-1$
+		String verdict = (next >= 0 ? rest.substring(0, next) : rest).strip();
+		return verdict.isEmpty() ? null : verdict;
+	}
+
+	/**
+	 * Renders the judge verdict like the JSUnit section: collapsed on PASS, open on
+	 * FAIL. Uses the stored verdict when there is one; otherwise (a trial, or a result
+	 * saved before the verdict was stored) falls back to the failed verdict in the diff.
+	 */
+	private static String judgeSection(String report, Boolean pass, String diff) {
+		String verdict = report;
+		boolean ok = Boolean.TRUE.equals(pass);
+		if (verdict == null || verdict.isBlank()) {
+			verdict = judgeFailure(diff);
+			ok = false;
+		}
+		if (verdict == null || verdict.isBlank()) {
+			return ""; //$NON-NLS-1$
+		}
+		return "<details" + (ok ? "" : " open") + "><summary class=\"section-summary\">Acceptance criteria (LLM judge) \u2014 " //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+				+ (ok ? "PASS" : "FAIL") + "</summary><div class=\"bubble " + (ok ? "outcome-pass" : "outcome-fail") //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$
+				+ "\"><pre>" + esc(verdict.strip()) + "</pre></div></details>"; //$NON-NLS-1$ //$NON-NLS-2$
 	}
 
 	private static String toolCallsSection(SkillTestResult r) {

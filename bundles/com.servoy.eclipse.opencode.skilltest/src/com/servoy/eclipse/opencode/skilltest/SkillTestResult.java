@@ -217,6 +217,36 @@ public final class SkillTestResult {
 		return this;
 	}
 
+	/** The LLM judge's per-criterion verdict text, or {@code null} when no judge ran. */
+	private String judgeReport;
+
+	/** {@code TRUE}/{@code FALSE} judge verdict, or {@code null} when no judge ran. */
+	private Boolean judgePass;
+
+	/**
+	 * Attaches the acceptance-criteria (LLM judge) verdict, passed or failed, so the
+	 * view can show the judge's reasons for a passing run too.
+	 *
+	 * @param report the rendered verdict (summary + one line per criterion), may be {@code null}
+	 * @param pass   the verdict, or {@code null} when no judge ran
+	 * @return this result
+	 */
+	public SkillTestResult withJudge(String report, Boolean pass) {
+		this.judgeReport = report;
+		this.judgePass = pass;
+		return this;
+	}
+
+	/** @return the judge's verdict text, or {@code null} when no judge ran */
+	public String getJudgeReport() {
+		return judgeReport;
+	}
+
+	/** @return the judge's pass flag, or {@code null} when no judge ran */
+	public Boolean getJudgePass() {
+		return judgePass;
+	}
+
 	/** @return the JSUnit verification report, or {@code null} when none was run */
 	public String getJsUnitReport() {
 		return jsUnitReport;

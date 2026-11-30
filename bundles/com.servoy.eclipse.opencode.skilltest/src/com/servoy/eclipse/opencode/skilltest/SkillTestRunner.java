@@ -220,6 +220,11 @@ public final class SkillTestRunner {
 		List<SkillTestResult.Trial> trials = new ArrayList<>();
 		List<PersistOutcomeChecker.Node> keptOutcomeNodes = null;
 		JsUnitVerifier.Result keptJsUnit = null;
+		// The judge verdict to show, chosen like the JSUnit detail (kept trial, else last).
+		String keptJudgeReport = null;
+		Boolean keptJudgePass = null;
+		String lastJudgeReport = null;
+		Boolean lastJudgePass = null;
 		String keptDiff = null;
 		boolean keptIsFailure = false;
 		// Cost/efficiency metrics (SVY-21660): a reader for the local Kiro usage
@@ -381,6 +386,8 @@ public final class SkillTestRunner {
 				// against the baseline's natural-language criteria. A run passes only if
 				// the (required) judge also passes. Robust to layout variation the
 				// structural check cannot tolerate.
+				String judgeReport = null;
+				Boolean judgePass = null;
 				if (baseline.hasAcceptanceVerify()) {
 					Baseline.AcceptanceVerify av = baseline.acceptanceVerify();
 					// The judge reads the solution's files, but what a run REPORTED (a
@@ -393,10 +400,14 @@ public final class SkillTestRunner {
 									av.judgeModel(), effectiveModel, finalAnswer, cancel)
 							: com.servoy.eclipse.opencode.skilltest.outcome.AcceptanceJudge.Verdict
 									.error("acceptance judge unavailable (opencode server not ready)", null); //$NON-NLS-1$
+					// Kept for the view whether it passed or failed, so a passing run also
+					// shows the judge's per-criterion reasons.
+					judgeReport = renderVerdict(verdict);
+					judgePass = Boolean.valueOf(verdict.pass());
 					if (av.required() && !verdict.pass()) {
 						match = false;
 						diff = (diff == null ? "" : diff) //$NON-NLS-1$
-								+ "\n--- Acceptance criteria (LLM judge) FAILED ---\n" //$NON-NLS-1$
+								+ "\n" + SkillTestHtml.JUDGE_FAILED_MARKER + "\n" //$NON-NLS-1$ //$NON-NLS-2$
 								+ renderVerdict(verdict);
 					}
 				}
@@ -414,6 +425,8 @@ public final class SkillTestRunner {
 					if (!keptIsFailure) {
 						keptOutcomeNodes = outcomeNodes;
 						keptJsUnit = jsUnit;
+						keptJudgeReport = judgeReport;
+						keptJudgePass = judgePass;
 						keptDiff = "";
 						keptMetrics = trialMetrics;
 						keptRequestTokens = requestTokens;
@@ -422,12 +435,16 @@ public final class SkillTestRunner {
 					lastOutcomeNodes = outcomeNodes;
 					lastDiff = diff;
 					lastJsUnit = jsUnit;
+					lastJudgeReport = judgeReport;
+					lastJudgePass = judgePass;
 					logger.log("[skilltest] " + baseline.id() + " trial " + attempt + "/" + maxAttempts //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 							+ " diverged:\n" + diff); //$NON-NLS-1$
 					// The first failure's detail wins and is not overwritten by later trials.
 					if (!keptIsFailure) {
 						keptOutcomeNodes = outcomeNodes;
 						keptJsUnit = jsUnit;
+						keptJudgeReport = judgeReport;
+						keptJudgePass = judgePass;
 						keptDiff = diff;
 						keptMetrics = trialMetrics;
 						keptRequestTokens = requestTokens;
@@ -495,17 +512,21 @@ public final class SkillTestRunner {
 		RunMetrics headlineMetrics = withScenarioCost(keptMetrics, creditsDelta, keptRequestTokens, beforeVal, afterVal,
 				limitVal);
 
+		String judgeReportOut = keptJudgeReport != null ? keptJudgeReport : lastJudgeReport;
+		Boolean judgePassOut = keptJudgeReport != null ? keptJudgePass : lastJudgePass;
+
 		if (passCount == maxAttempts) {
 			return SkillTestResult.pass(baseline.id(), attempts).withTranscript(prompt, expectedCalls, lastActualCalls)
-					.withOutcomeNodes(keptOutcomeNodes).withJsUnit(jsUnitReport, jsUnitPass).withTrials(trials)
+					.withOutcomeNodes(keptOutcomeNodes).withJsUnit(jsUnitReport, jsUnitPass)
+					.withJudge(judgeReportOut, judgePassOut).withTrials(trials)
 					.withAgent(effectiveAgent).withMetrics(headlineMetrics);
 		}
 		String failDiff = distribution + (keptDiff != null && !keptDiff.isBlank() ? "\n" + keptDiff : ""); //$NON-NLS-1$ //$NON-NLS-2$
 		return SkillTestResult.fail(baseline.id(), attempts, failDiff)
 				.withTranscript(prompt, expectedCalls, lastActualCalls)
 				.withOutcomeNodes(keptOutcomeNodes != null ? keptOutcomeNodes : lastOutcomeNodes)
-				.withJsUnit(jsUnitReport, jsUnitPass).withTrials(trials).withAgent(effectiveAgent)
-				.withMetrics(headlineMetrics);
+				.withJsUnit(jsUnitReport, jsUnitPass).withJudge(judgeReportOut, judgePassOut).withTrials(trials)
+				.withAgent(effectiveAgent).withMetrics(headlineMetrics);
 	}
 
 	/**

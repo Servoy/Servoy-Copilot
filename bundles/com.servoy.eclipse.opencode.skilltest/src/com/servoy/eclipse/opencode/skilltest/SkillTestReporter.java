@@ -121,6 +121,12 @@ public final class SkillTestReporter {
 				if (r.getJsUnitPass() != null) {
 					node.put("jsUnitPass", r.getJsUnitPass().booleanValue()); //$NON-NLS-1$
 				}
+				if (r.getJudgeReport() != null) {
+					node.put("judgeReport", r.getJudgeReport()); //$NON-NLS-1$
+				}
+				if (r.getJudgePass() != null) {
+					node.put("judgePass", r.getJudgePass().booleanValue()); //$NON-NLS-1$
+				}
 				// Cost/efficiency metrics (SVY-21660): written additively. tokens/kiro
 				// objects are omitted entirely when unknown so a reader distinguishes
 				// "unknown" from a real zero.
@@ -363,9 +369,18 @@ public final class SkillTestReporter {
 	 * @return baseline id → result (empty if the file is absent or unreadable)
 	 */
 	public static Map<String, SkillTestResult> loadLastResults() {
+		return readLastResults(SkillTestPaths.lastResultsFile());
+	}
+
+	/**
+	 * Reads a {@code last-results.json} file into a map keyed by baseline id.
+	 *
+	 * @param file the results file
+	 * @return baseline id → result (empty if the file is absent or unreadable)
+	 */
+	static Map<String, SkillTestResult> readLastResults(File file) {
 		Map<String, SkillTestResult> map = new LinkedHashMap<>();
-		File file = SkillTestPaths.lastResultsFile();
-		if (!file.isFile()) {
+		if (file == null || !file.isFile()) {
 			return map;
 		}
 		try {
@@ -393,6 +408,11 @@ public final class SkillTestReporter {
 				Boolean jsPass = node.has("jsUnitPass") ? Boolean.valueOf(node.get("jsUnitPass").asBoolean()) : null; //$NON-NLS-1$ //$NON-NLS-2$
 				if (jsReport != null || jsPass != null) {
 					result.withJsUnit(jsReport, jsPass);
+				}
+				String judgeReport = text(node, "judgeReport"); //$NON-NLS-1$
+				Boolean judgePass = node.has("judgePass") ? Boolean.valueOf(node.get("judgePass").asBoolean()) : null; //$NON-NLS-1$ //$NON-NLS-2$
+				if (judgeReport != null || judgePass != null) {
+					result.withJudge(judgeReport, judgePass);
 				}
 				result.withTrials(readTrials(node.get("trials"))); //$NON-NLS-1$
 				result.withAgent(text(node, "agent")); //$NON-NLS-1$
