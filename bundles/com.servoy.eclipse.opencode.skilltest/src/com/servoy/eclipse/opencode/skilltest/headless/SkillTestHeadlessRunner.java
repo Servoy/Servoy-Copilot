@@ -116,11 +116,11 @@ public class SkillTestHeadlessRunner implements IApplication {
 	/**
 	 * Time budget for the whole run, counted from JVM start. Baselines that no
 	 * longer fit are SKIPPED, so the report, history and trend are still written
-	 * before the forked-process timeout (tests pom, 3600s) kills the JVM. Must stay
+	 * before the forked-process timeout (tests pom, 5400s) kills the JVM. Must stay
 	 * below that timeout. Overridable with
-	 * {@code -Dservoy.skilltest.runBudgetSeconds}; defaults to 2900s.
+	 * {@code -Dservoy.skilltest.runBudgetSeconds}; defaults to 4800s.
 	 */
-	private static final long RUN_BUDGET_MS = Long.getLong("servoy.skilltest.runBudgetSeconds", 2_900L) * 1_000L; //$NON-NLS-1$
+	private static final long RUN_BUDGET_MS = Long.getLong("servoy.skilltest.runBudgetSeconds", 4_800L) * 1_000L; //$NON-NLS-1$
 
 	/**
 	 * A baseline is not started when less than this is left of the run budget; it is
