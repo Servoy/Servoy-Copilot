@@ -81,6 +81,36 @@ public class RunExecutableCommand implements IRunNPMCommand {
 	 */
 	private static final long PROCESS_EXIT_WAIT_MS = 5000L;
 
+	/** Effective bounded-wait; only tests shorten it (see {@link #setProcessExitWaitMs}). */
+	private volatile long processExitWaitMs = PROCESS_EXIT_WAIT_MS;
+
+	/** Root of the proc filesystem; replaced only by tests so the /proc logic runs on every OS. */
+	private static volatile java.nio.file.Path procRoot = java.nio.file.Path.of("/proc");
+
+	/** Test seam: shortens the bounded wait for a child that survives its closed output stream. */
+	void setProcessExitWaitMs(long millis) {
+		this.processExitWaitMs = millis;
+	}
+
+	/** Test seam: points the /proc readers at a fake tree (pass {@code null} to restore {@code /proc}). */
+	static void setProcRoot(java.nio.file.Path newRoot) {
+		procRoot = newRoot != null ? newRoot : java.nio.file.Path.of("/proc");
+	}
+
+	/**
+	 * Builds the OS command line: the executable and its arguments, optionally
+	 * prefixed with {@code setsid} so the child gets its own session (POSIX).
+	 */
+	static List<String> buildLaunchCommand(File executable, List<String> arguments, boolean useSetsid) {
+		List<String> command = new ArrayList<>();
+		if (useSetsid) {
+			command.add("setsid");
+		}
+		command.add(executable.getAbsolutePath());
+		command.addAll(arguments);
+		return command;
+	}
+
 	/**
 	 * On POSIX, set when the launch wrapped the executable in {@code setsid} and the
 	 * child was verified to lead its own process group. Only informational now:
@@ -142,13 +172,10 @@ public class RunExecutableCommand implements IRunNPMCommand {
 			// which became kill(-1). Shutdown now signals exact pids via ProcessHandle
 			// (terminateGracefully()), so no group signal is sent at all; the setsid
 			// launch stays only to give opencode its own session.
-			command.add("setsid");
-			command.add(executable.getAbsolutePath());
-			command.addAll(arguments);
+			command.addAll(buildLaunchCommand(executable, arguments, true));
 			newProcessGroupLeader = true;
 		} else {
-			command.add(executable.getAbsolutePath());
-			command.addAll(arguments);
+			command.addAll(buildLaunchCommand(executable, arguments, false));
 			newProcessGroupLeader = false;
 		}
 
@@ -205,8 +232,8 @@ public class RunExecutableCommand implements IRunNPMCommand {
 		// thread - and therefore the forked workbench JVM - open forever, which hung the
 		// headless skilltest build for hours (build #76). Once cancelled, force-kill the
 		// whole tree and stop waiting so the thread returns and the JVM can exit.
-		if (!process.waitFor(PROCESS_EXIT_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
-			ServoyLog.logInfo("OpenCode: process did not exit within " + PROCESS_EXIT_WAIT_MS
+		if (!process.waitFor(processExitWaitMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+			ServoyLog.logInfo("OpenCode: process did not exit within " + processExitWaitMs
 					+ " ms of its output stream closing - force-killing the tree");
 			forceKillTree();
 			// Give the force-kill a brief moment; do not wait unbounded again.
@@ -405,7 +432,7 @@ public class RunExecutableCommand implements IRunNPMCommand {
 	 *         own process group. Any read failure or ambiguity yields {@code false},
 	 *         so a group-targeted kill is only ever issued when it is provably safe.
 	 */
-	private static boolean isSafeOwnGroupLeader(long pid) {
+	static boolean isSafeOwnGroupLeader(long pid) {
 		Long childPgid = readPgid(pid);
 		if (childPgid == null || childPgid.longValue() != pid) {
 			return false; // unknown, or not a group leader -> unsafe
@@ -425,7 +452,7 @@ public class RunExecutableCommand implements IRunNPMCommand {
 	 * {@code null} when the file is missing/unreadable or cannot be parsed.
 	 */
 	private static Long readPgid(long pid) {
-		java.nio.file.Path stat = java.nio.file.Path.of("/proc", String.valueOf(pid), "stat");
+		java.nio.file.Path stat = procRoot.resolve(String.valueOf(pid)).resolve("stat");
 		if (!java.nio.file.Files.isReadable(stat)) {
 			return null;
 		}
