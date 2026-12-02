@@ -7,3 +7,4 @@ bundles/application_server/
 **/.angular/
 *.openchamber.backup
 docs/reviews/.work/
+/.openchamber/screenshots/
