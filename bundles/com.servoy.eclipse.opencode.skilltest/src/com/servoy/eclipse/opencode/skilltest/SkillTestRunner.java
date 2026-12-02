@@ -22,6 +22,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.eclipse.model.nature.ServoyProject;
@@ -439,6 +441,7 @@ public final class SkillTestRunner {
 					lastJudgePass = judgePass;
 					logger.log("[skilltest] " + baseline.id() + " trial " + attempt + "/" + maxAttempts //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 							+ " diverged:\n" + diff); //$NON-NLS-1$
+					saveFailedTrialScopes(baseline, attempt);
 					// The first failure's detail wins and is not overwritten by later trials.
 					if (!keptIsFailure) {
 						keptOutcomeNodes = outcomeNodes;
@@ -463,6 +466,11 @@ public final class SkillTestRunner {
 				// Cancellation (Stop) or a real interrupt: don't set the thread's
 				// interrupt flag on a user Stop, just report and let runAll halt.
 				String reason = cancel.getAsBoolean() ? "cancelled" : "interrupted"; //$NON-NLS-1$ //$NON-NLS-2$
+				if (cancel.getAsBoolean()) {
+					// Stopped (CI watchdog timeout or a user Stop): record what the agent was
+					// doing, since a stopped replay never reaches the export/verify path.
+					logStoppedSession(client, baseline.id(), sessionId);
+				}
 				if (!cancel.getAsBoolean()) {
 					Thread.currentThread().interrupt();
 				}
@@ -783,6 +791,80 @@ public final class SkillTestRunner {
 		} catch (IOException | RuntimeException ex) {
 			logger.log("[skilltest] could not read the run's final answer for the judge: " + ex.getMessage()); //$NON-NLS-1$
 			return null;
+		}
+	}
+
+	/**
+	 * Saves the active solution's global scope files for a failed trial
+	 * (SVY-21659), before the next trial or baseline resets the workspace, so the
+	 * code the agent wrote can be inspected from the CI artifacts. Best effort: a
+	 * failure is logged and never changes the trial's result.
+	 */
+	private void saveFailedTrialScopes(Baseline baseline, int attempt) {
+		try {
+			IServoyModel model = ServoyModelFinder.getServoyModel();
+			ServoyProject active = model != null ? model.getActiveProject() : null;
+			org.eclipse.core.runtime.IPath location = active != null ? active.getProject().getLocation() : null;
+			if (location == null) {
+				logger.log("[skilltest] " + baseline.id() + " failed trial: no active solution folder to save scopes from"); //$NON-NLS-1$ //$NON-NLS-2$
+				return;
+			}
+			java.nio.file.Path target = FailedTrialArtifacts.targetDir(FailedTrialArtifacts.configuredOutputDir(),
+					baseline.id(), attempt);
+			List<String> copied = FailedTrialArtifacts.copyScopes(location.toFile().toPath(),
+					FailedTrialArtifacts.injectedVerifyScopes(baseline), target);
+			logger.log("[skilltest] " + baseline.id() + " failed trial: saved " //$NON-NLS-1$ //$NON-NLS-2$
+					+ (copied.isEmpty() ? "no scope files (none in '" + active.getProject().getName() + "')" //$NON-NLS-1$ //$NON-NLS-2$
+							: copied.size() + " scope file(s) " + copied + " to " + target)); //$NON-NLS-1$ //$NON-NLS-2$
+		} catch (IOException | RuntimeException ex) {
+			logger.log("[skilltest] " + baseline.id() + " failed trial: could not save scope files: " + ex.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+	}
+
+	/** Per-request timeout of the stopped-session snapshot; stays well inside the watchdog's stop grace. */
+	private static final Duration STOPPED_SNAPSHOT_TIMEOUT = Duration.ofSeconds(5);
+
+	/** How many of the most recent subagent sessions the stopped-session snapshot also summarises. */
+	private static final int STOPPED_SNAPSHOT_SUBAGENTS = 2;
+
+	/**
+	 * Logs what a stopped replay was doing (SVY-21659): the last tool calls of the
+	 * root session and of its most recent subagent sessions, with status, the
+	 * agent, and how long a still-running call had been running. Best effort and
+	 * bounded (a few short requests), so it never keeps the watchdog from stopping
+	 * the baseline; any failure is logged and ignored.
+	 */
+	private void logStoppedSession(OpencodeHttpClient client, String baselineId, String sessionId) {
+		if (sessionId == null) {
+			logger.log("[skilltest] " + baselineId + " stopped before an agent session was created"); //$NON-NLS-1$ //$NON-NLS-2$
+			return;
+		}
+		// The watchdog's interrupt may still be pending; clear it so the snapshot
+		// requests are not refused at once. The cancel path does not restore it.
+		Thread.interrupted();
+		long now = System.currentTimeMillis();
+		try {
+			JsonNode root = client.getExport(sessionId, STOPPED_SNAPSHOT_TIMEOUT);
+			logger.log("[skilltest] " + baselineId + " stopped; agent session state:"); //$NON-NLS-1$ //$NON-NLS-2$
+			for (String line : StoppedSessionSnapshot.summarize(root, now, StoppedSessionSnapshot.MAX_CALLS)) {
+				logger.log("  " + line); //$NON-NLS-1$
+			}
+			for (StoppedSessionSnapshot.SubagentRef sub : StoppedSessionSnapshot.recentSubagents(root,
+					STOPPED_SNAPSHOT_SUBAGENTS)) {
+				logger.log("  subagent " + (sub.agent() != null ? sub.agent() : "?") + " (" + sub.sessionId() + "):"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+				try {
+					for (String line : StoppedSessionSnapshot.summarize(
+							client.getExport(sub.sessionId(), STOPPED_SNAPSHOT_TIMEOUT), now, StoppedSessionSnapshot.MAX_CALLS)) {
+						logger.log("    " + line); //$NON-NLS-1$
+					}
+				} catch (IOException ex) {
+					logger.log("    (could not read: " + ex.getMessage() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
+				}
+			}
+		} catch (IOException | RuntimeException ex) {
+			logger.log("[skilltest] " + baselineId + " stopped; could not read the agent session: " + ex.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$
+		} catch (InterruptedException ex) {
+			logger.log("[skilltest] " + baselineId + " stopped; agent session snapshot interrupted"); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 	}
 

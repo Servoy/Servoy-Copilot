@@ -326,7 +326,10 @@ bundles/com.servoy.eclipse.opencode.skilltest/.*''',
                     // SVY-21661: also archive the run-history snapshot, the trend report + its
                     // stylesheet (skilltest-report.css must sit next to trend.html/coverage.html
                     // so their relative <link> resolves) and alerts.json.
-                    archiveArtifacts artifacts: 'skilltest-logs/workbench.log, skilltest-reports/TEST-skilltest.xml, skilltest-reports/coverage.html, skilltest-reports/opencode-server.log, skilltest-reports/run-history.jsonl, skilltest-reports/trend.html, skilltest-reports/skilltest-report.css, skilltest-reports/alerts.json',
+                    // SVY-21659: plus the global scope files the agent wrote in each FAILED trial
+                    // (skilltest-reports/failed-trials/<baseline>/trial-<n>/*.js), so a JSUnit
+                    // failure can be traced to the actual code. Absent when every trial passed.
+                    archiveArtifacts artifacts: 'skilltest-logs/workbench.log, skilltest-reports/TEST-skilltest.xml, skilltest-reports/coverage.html, skilltest-reports/opencode-server.log, skilltest-reports/run-history.jsonl, skilltest-reports/trend.html, skilltest-reports/skilltest-report.css, skilltest-reports/alerts.json, skilltest-reports/failed-trials/**',
                                      allowEmptyArchive: true, fingerprint: false
                     script {
                         def junitSummary = junit allowEmptyResults: false,

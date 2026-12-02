@@ -673,8 +673,22 @@ public final class OpencodeHttpClient {
 	 * @throws InterruptedException if interrupted while waiting
 	 */
 	public JsonNode getExport(String sessionId) throws IOException, InterruptedException {
+		return getExport(sessionId, Duration.ofSeconds(30));
+	}
+
+	/**
+	 * {@link #getExport(String)} with a caller-chosen timeout, for the quick
+	 * best-effort snapshot taken when a replay is stopped (SVY-21659).
+	 *
+	 * @param sessionId the session id
+	 * @param timeout   the request timeout
+	 * @return the export root JSON
+	 * @throws IOException          on transport or protocol failure
+	 * @throws InterruptedException if interrupted while waiting
+	 */
+	public JsonNode getExport(String sessionId, Duration timeout) throws IOException, InterruptedException {
 		HttpRequest request = request(API + "/experimental/session/" + enc(sessionId) + "/export", //$NON-NLS-1$ //$NON-NLS-2$
-				Duration.ofSeconds(30)).GET().build();
+				timeout).GET().build();
 		HttpResponse<String> response = httpClient.send(request, BodyHandlers.ofString());
 		if (response.statusCode() < 200 || response.statusCode() >= 300) {
 			throw new IOException("getExport failed: HTTP " + response.statusCode() + " " + response.body()); //$NON-NLS-1$ //$NON-NLS-2$
