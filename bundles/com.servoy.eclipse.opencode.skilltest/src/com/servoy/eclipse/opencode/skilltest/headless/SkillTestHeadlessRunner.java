@@ -122,8 +122,14 @@ public class SkillTestHeadlessRunner implements IApplication {
 	 */
 	private static final long RUN_BUDGET_MS = Long.getLong("servoy.skilltest.runBudgetSeconds", 2_900L) * 1_000L; //$NON-NLS-1$
 
-	/** A baseline is not started when less than this is left of the run budget. */
-	private static final long MIN_BASELINE_MS = 120_000L;
+	/**
+	 * A baseline is not started when less than this is left of the run budget; it is
+	 * SKIPPED instead of being started with a window it cannot finish in (builds 101/102:
+	 * greeting-form-and-cypress-test got 679s / 328s and was cut off mid-work, which is an
+	 * ERROR with no usable result). Overridable with
+	 * {@code -Dservoy.skilltest.minBaselineSeconds}; defaults to 600s.
+	 */
+	private static final long MIN_BASELINE_MS = Long.getLong("servoy.skilltest.minBaselineSeconds", 600L) * 1_000L; //$NON-NLS-1$
 
 	/** How long a timed-out baseline gets to stop after being cancelled/interrupted. */
 	private static final long STOP_GRACE_MS = 30_000L;
