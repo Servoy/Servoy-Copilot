@@ -51,7 +51,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * least {@code passRateDropPoints} (20) percentage points below the N runs
  * before them; both windows must be full.</li>
  * <li>{@value #RULE_FLAKY}: at least {@code flakyFlips} (3) pass/non-pass flips
- * within the last N runs.</li>
+ * within the last N runs. A streak of {@value #FLAKY_CLEAR_RUNS} consecutive passes
+ * clears it: only flips from the start of the latest such streak are counted, so a
+ * baseline that has passed 3 times in a row is no longer flaky, and a single later
+ * failure is a {@value #RULE_REGRESSION}, not FLAKY again.</li>
  * <li>{@value #RULE_COST_RISE}: the latest run exceeds the baseline's own
  * budget for a metric (same semantics as {@link BudgetEvaluator}, with a
  * default tolerance of 30% when a {@code baselineValue} has no
@@ -71,6 +74,9 @@ public final class TrendAlerts {
 	public static final String RULE_PASS_RATE_DROP = "PASS_RATE_DROP"; //$NON-NLS-1$
 	public static final String RULE_FLAKY = "FLAKY"; //$NON-NLS-1$
 	public static final String RULE_COST_RISE = "COST_RISE"; //$NON-NLS-1$
+
+	/** Consecutive passes that clear a FLAKY baseline (flips before the streak are forgotten). */
+	public static final int FLAKY_CLEAR_RUNS = 3;
 
 	/** Minimum number of prior values the median fallback needs. */
 	public static final int MEDIAN_MIN_VALUES = 3;
@@ -321,6 +327,18 @@ public final class TrendAlerts {
 	static Optional<String> flaky(List<RunHistory.Entry> hist, AlertConfig c) {
 		int n = c.window();
 		List<RunHistory.Entry> last = hist.subList(Math.max(0, hist.size() - n), hist.size());
+		// Forget everything before the latest streak of FLAKY_CLEAR_RUNS consecutive passes.
+		int streakStart = -1;
+		int streak = 0;
+		for (int i = 0; i < last.size(); i++) {
+			streak = isPass(last.get(i)) ? streak + 1 : 0;
+			if (streak >= FLAKY_CLEAR_RUNS) {
+				streakStart = i - streak + 1;
+			}
+		}
+		if (streakStart > 0) {
+			last = last.subList(streakStart, last.size());
+		}
 		int flips = 0;
 		for (int i = 1; i < last.size(); i++) {
 			if (isPass(last.get(i)) != isPass(last.get(i - 1))) {

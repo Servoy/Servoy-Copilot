@@ -298,6 +298,37 @@ class TrendAlertsTest {
 		}
 
 		@Test
+		@DisplayName("3 consecutive passes clear it (build 101: F P F P P P P P)")
+		void clearedByThreePasses() {
+			assertTrue(rule(eval(runs(Status.FAIL, Status.PASS, Status.FAIL, Status.PASS, Status.PASS, Status.PASS,
+					Status.PASS, Status.PASS)), TrendAlerts.RULE_FLAKY).isEmpty());
+		}
+
+		@Test
+		@DisplayName("a failure after a cleared streak is a regression, not flaky (build 102)")
+		void failureAfterClearIsRegression() {
+			List<Alert> all = eval(runs(Status.FAIL, Status.PASS, Status.FAIL, Status.PASS, Status.PASS, Status.PASS,
+					Status.PASS, Status.PASS, Status.FAIL));
+			assertAll(() -> assertTrue(rule(all, TrendAlerts.RULE_FLAKY).isEmpty()),
+					() -> assertEquals(1, rule(all, TrendAlerts.RULE_REGRESSION).size()));
+		}
+
+		@Test
+		@DisplayName("2 consecutive passes do not clear it")
+		void twoPassesDoNotClear() {
+			assertEquals(1, rule(eval(runs(Status.PASS, Status.FAIL, Status.PASS, Status.FAIL, Status.PASS,
+					Status.PASS)), TrendAlerts.RULE_FLAKY).size());
+		}
+
+		@Test
+		@DisplayName("flips after the clearing streak count again")
+		void flipsAfterStreakCount() {
+			// P P P F P F P: streak cleared, then 4 flips
+			assertEquals(1, rule(eval(runs(Status.PASS, Status.PASS, Status.PASS, Status.FAIL, Status.PASS,
+					Status.FAIL, Status.PASS)), TrendAlerts.RULE_FLAKY).size());
+		}
+
+		@Test
 		@DisplayName("the flakyFlips override applies")
 		void override() {
 			AlertConfig cfg = AlertConfig.from(Map.of(AlertConfig.PROP_FLAKY_FLIPS, "2")::get);
