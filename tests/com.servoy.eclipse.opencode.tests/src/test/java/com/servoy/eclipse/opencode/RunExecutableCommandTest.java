@@ -96,6 +96,8 @@ class RunExecutableCommandTest {
 		List<String> args = new ArrayList<>(List.of("-cp", childClassPath(), ChildProcessMain.class.getName()));
 		args.addAll(List.of(childArgs));
 		RunExecutableCommand cmd = new RunExecutableCommand(javaExecutable(), args, workingDirectory);
+		// deterministic launch on every OS and however the test JVM was started (see setUseSetsid)
+		cmd.setUseSetsid(false);
 		cmd.setOutputStream(console);
 		started.add(cmd);
 		return cmd;
@@ -236,6 +238,7 @@ class RunExecutableCommandTest {
 		void missingExecutable() {
 			RunExecutableCommand cmd = new RunExecutableCommand(new File(tempDir.toFile(), "does-not-exist"),
 					List.of(), null);
+			cmd.setUseSetsid(false); // with setsid the failure would surface as an exit code, not an IOException
 			assertThrows(IOException.class, () -> cmd.runCommand(new NullProgressMonitor()));
 		}
 

@@ -87,6 +87,24 @@ public class RunExecutableCommand implements IRunNPMCommand {
 	/** Root of the proc filesystem; replaced only by tests so the /proc logic runs on every OS. */
 	private static volatile java.nio.file.Path procRoot = java.nio.file.Path.of("/proc");
 
+	/** {@code null}: decide by probing for {@code setsid}; tests force it on or off. */
+	private volatile Boolean setsidOverride;
+
+	/**
+	 * Test seam: forces the POSIX launch with ({@code true}) or without ({@code false}) the
+	 * {@code setsid} wrapper. Without it a test would depend on how the test JVM itself was started:
+	 * {@code setsid} forks and returns exit 0 at once when its caller is a process-group leader,
+	 * but exec()s in place (and reports a missing file through its exit code) when it is not.
+	 */
+	void setUseSetsid(boolean useSetsid) {
+		this.setsidOverride = Boolean.valueOf(useSetsid);
+	}
+
+	private boolean useSetsid() {
+		Boolean forced = setsidOverride;
+		return forced != null ? forced.booleanValue() : setsidAvailable();
+	}
+
 	/** Test seam: shortens the bounded wait for a child that survives its closed output stream. */
 	void setProcessExitWaitMs(long millis) {
 		this.processExitWaitMs = millis;
@@ -146,7 +164,7 @@ public class RunExecutableCommand implements IRunNPMCommand {
 
 		List<String> command = new ArrayList<>();
 		boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
-		if (!isWindows && setsidAvailable()) {
+		if (!isWindows && useSetsid()) {
 			// POSIX: launch opencode as the leader of a new session/process group via
 			// setsid, so its pgid equals its pid. That lets Activator.stopServer()
 			// signal the whole group (opencode + bun + MCP children) with a single
