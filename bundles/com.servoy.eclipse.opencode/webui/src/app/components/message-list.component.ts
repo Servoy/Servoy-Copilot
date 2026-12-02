@@ -38,6 +38,11 @@ export class MessageListComponent {
   /** Whether the active session has a turn running. */
   readonly turnBusy = input<boolean>(false);
   readonly showWelcome = input<boolean>(false);
+  /**
+   * Identity of projected trailing content (e.g. the pending form id). A change
+   * counts as new content, so a pinned list scrolls the new card into view.
+   */
+  readonly trailingKey = input<string | null>(null);
   readonly starter = output<SvyCommand>();
 
   /** Bubbled up from a subagent tool row: the child session id to open. */
@@ -78,7 +83,7 @@ export class MessageListComponent {
    */
   private readonly contentSignature = computed(() => {
     const msgs = this.messages();
-    let sig = `${msgs.length}`;
+    let sig = `${msgs.length}#${this.trailingKey() ?? ''}`;
     for (const m of msgs) {
       sig += `|${m.info.id}:${m.parts.length}`;
       for (const p of m.parts) {

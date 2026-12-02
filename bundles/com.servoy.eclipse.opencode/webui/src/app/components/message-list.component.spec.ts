@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -131,6 +131,47 @@ describe('MessageListComponent scroll state and restore', () => {
       render({ messages: [msg('m1'), msg('m2')] });
       expect(top).toBe(600);
     });
+  });
+});
+
+describe('MessageListComponent trailing content', () => {
+  @Component({
+    standalone: true,
+    imports: [MessageListComponent],
+    template: `<svy-message-list [messages]="messages()" [trailingKey]="key()"><p class="trail">question</p></svy-message-list>`
+  })
+  class HostComponent {
+    messages = signal([msg('m1')]);
+    key = signal<string | null>(null);
+  }
+
+  let fixture: ComponentFixture<HostComponent>;
+  let top: number;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideZonelessChangeDetection()]
+    }).compileComponents();
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const list = fixture.debugElement.query(By.directive(MessageListComponent)).componentInstance as MessageListComponent;
+    const scrollEl = list.scroll().nativeElement;
+    top = 0;
+    Object.defineProperty(scrollEl, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+    Object.defineProperty(scrollEl, 'scrollHeight', { configurable: true, get: () => 1500 });
+    Object.defineProperty(scrollEl, 'clientHeight', { configurable: true, get: () => 500 });
+  });
+
+  it('renders projected content inside the scroll container', () => {
+    const scrollEl: HTMLElement = fixture.nativeElement.querySelector('.scroll');
+    expect(scrollEl.querySelector('.trail')).not.toBeNull();
+  });
+
+  it('scrolls a pinned list to the bottom when the trailing key changes', () => {
+    fixture.componentInstance.key.set('frm_1');
+    fixture.detectChanges();
+    expect(top).toBe(1500);
   });
 });
 

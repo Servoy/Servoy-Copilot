@@ -102,8 +102,17 @@
         [child]="store.activeChildSignals()"
         [parentTitle]="store.activeParent()?.title || null"
         [parentId]="store.activeParent()?.id ?? null"
+        [trailingKey]="store.pendingForm()?.id ?? null"
         (openSession)="onSelectSession($event)"
-      ></svy-agent-view>
+      >
+        @if (store.pendingForm(); as form) {
+          <svy-form-card
+            [form]="form"
+            (submitForm)="onFormSubmit($event)"
+            (cancelForm)="onFormCancel()"
+          ></svy-form-card>
+        }
+      </svy-agent-view>
     } @else {
       <svy-message-list
         class="messages"
@@ -113,17 +122,20 @@
         [turnBusy]="store.streaming()"
         [restoreScroll]="restoreScroll()"
         [showWelcome]="store.welcomeReady()"
+        [trailingKey]="store.pendingForm()?.id ?? null"
         (starter)="onStarter($event)"
         (openSession)="onSelectSession($event)"
         (loadOlder)="onLoadOlder()"
-      ></svy-message-list>
-    }
-    @if (store.pendingForm(); as form) {
-      <svy-form-card
-        [form]="form"
-        (submitForm)="onFormSubmit($event)"
-        (cancelForm)="onFormCancel()"
-      ></svy-form-card>
+      >
+        <!-- Inside the list so one scrollbar covers transcript + question. -->
+        @if (store.pendingForm(); as form) {
+          <svy-form-card
+            [form]="form"
+            (submitForm)="onFormSubmit($event)"
+            (cancelForm)="onFormCancel()"
+          ></svy-form-card>
+        }
+      </svy-message-list>
     }
     @if (store.activeIsSubagent()) {
       <svy-agent-footer

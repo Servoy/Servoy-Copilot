@@ -16,5 +16,7 @@
         <svy-welcome (pick)="starter.emit($event)"></svy-welcome>
       }
     }
+    <!-- Trailing content (e.g. the pending question card) scrolls with the transcript. -->
+    <ng-content></ng-content>
   </div>
 </div>

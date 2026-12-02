@@ -36,5 +36,7 @@
     @if (view().report; as report) {
       <svy-agent-report [report]="report"></svy-agent-report>
     }
+    <!-- Trailing content (e.g. the pending question card) scrolls with the transcript. -->
+    <ng-content></ng-content>
   </div>
 </div>

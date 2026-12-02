@@ -52,6 +52,8 @@ export class AgentViewComponent {
   readonly child = input<ChildSignals | undefined>(undefined);
   readonly parentTitle = input<string | null>(null);
   readonly parentId = input<string | null>(null);
+  /** Identity of projected trailing content (e.g. the pending form id); a change scrolls it into view. */
+  readonly trailingKey = input<string | null>(null);
 
   readonly openSession = output<string>();
 
@@ -106,8 +108,9 @@ export class AgentViewComponent {
     });
     afterRenderEffect(() => {
       this.view();
+      const trailing = this.trailingKey();
       const el = this.scroll().nativeElement;
-      if (this.busy() && this.pinnedToBottom) {
+      if ((this.busy() || trailing !== null) && this.pinnedToBottom) {
         el.scrollTop = el.scrollHeight;
       }
     });
