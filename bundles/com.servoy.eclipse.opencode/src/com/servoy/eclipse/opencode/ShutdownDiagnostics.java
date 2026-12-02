@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import com.servoy.eclipse.model.util.ServoyLog;
@@ -57,7 +58,23 @@ final class ShutdownDiagnostics {
 
 	private static final String PREFIX = "[opencode-shutdown-diag] "; //$NON-NLS-1$
 
+	/** Where the diagnostic lines go; replaced only by tests (via {@link #setSink}). */
+	private static volatile Consumer<String> sink = message -> ServoyLog.logInfo(message);
+
+	/** Root of the proc filesystem; replaced only by tests so the /proc parsing runs on every OS. */
+	private static volatile Path procRoot = Path.of("/proc"); //$NON-NLS-1$
+
 	private ShutdownDiagnostics() {
+	}
+
+	/** Test seam: points the /proc readers at a fake tree (pass {@code null} to restore {@code /proc}). */
+	static void setProcRoot(Path newRoot) {
+		procRoot = newRoot != null ? newRoot : Path.of("/proc"); //$NON-NLS-1$
+	}
+
+	/** Test seam: redirects the output (pass {@code null} to restore {@link ServoyLog}). */
+	static void setSink(Consumer<String> newSink) {
+		sink = newSink != null ? newSink : message -> ServoyLog.logInfo(message);
 	}
 
 	/** @return {@code true} when {@code -Dopencode.shutdown.debug=true} is set. */
@@ -71,7 +88,7 @@ final class ShutdownDiagnostics {
 			return;
 		}
 		try {
-			ServoyLog.logInfo(PREFIX + message);
+			sink.accept(PREFIX + message);
 		} catch (RuntimeException | LinkageError ignore) {
 			// logging must never break shutdown
 		}
@@ -287,7 +304,7 @@ final class ShutdownDiagnostics {
 
 	private static String readProc(long pid, String file) {
 		try {
-			Path p = Path.of("/proc", String.valueOf(pid), file); //$NON-NLS-1$
+			Path p = procRoot.resolve(String.valueOf(pid)).resolve(file);
 			if (!Files.isReadable(p)) {
 				return null;
 			}

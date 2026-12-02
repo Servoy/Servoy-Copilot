@@ -74,7 +74,14 @@
 				<configuration>
 					<includes>
 						<include>**/plainjunit/**/*.java</include>
+						<!-- New tests live in the SAME package as the class under test (package-private
+						     access, no bridge classes); everything there that is not an integrationpde
+						     test is a plain JUnit test and runs here. -->
+						<include>com/servoy/eclipse/opencode/**/*Test.java</include>
 					</includes>
+					<excludes>
+						<exclude>**/integrationpde/**</exclude>
+					</excludes>
 					<!-- Test against the host bundle's compiled CLASSES, not its packaged jar.
 					     The parent pom signs every module's jar (maven-jarsigner-plugin), and a
 					     test class that lives in a production package (e.g. ServletTestAccess in
