@@ -390,6 +390,11 @@ public class SkillTestHeadlessRunner implements IApplication {
 		long budgetLeftMs = Math.max(0L, RUN_BUDGET_MS - ManagementFactory.getRuntimeMXBean().getUptime());
 		long runDeadlineNanos = System.nanoTime() + budgetLeftMs * 1_000_000L;
 		String stopReason = null;
+		// SVY-21659: log per baseline whether a Titanium NG build ran (its output goes to
+		// an Eclipse console CI does not capture).
+		TitaniumBuildTracker titaniumTracker = new TitaniumBuildTracker(
+				com.servoy.eclipse.ngclient.ui.CopySourceFolderAction.JOB_FAMILY, System::nanoTime);
+		org.eclipse.core.runtime.jobs.Job.getJobManager().addJobChangeListener(titaniumTracker);
 		for (int i = 0; i < entries.size(); i++) {
 			BaselineLoader.Entry entry = entries.get(i);
 			Baseline baseline = entry.baseline();
@@ -412,6 +417,7 @@ public class SkillTestHeadlessRunner implements IApplication {
 			// timeout), CI still publishes everything that ran, and names the baseline that
 			// was running when it died. The next write replaces the placeholder.
 			writeInterimReport(outputDir, entries, results, i);
+			TitaniumBuildTracker.Snapshot titaniumBefore = titaniumTracker.snapshot();
 			long limitMs = Math.min(BASELINE_TIMEOUT_MS, remainingMs);
 			BaselineWatchdog.Outcome<SkillTestResult> outcome = BaselineWatchdog.run(baseline.id(), cancelled -> {
 				setup.prepare(baseline, cancelled);
@@ -454,10 +460,14 @@ public class SkillTestHeadlessRunner implements IApplication {
 			}
 			}
 			results.add(result);
+			output("[skilltest] " + baseline.id() + " " + titaniumTracker.describeSince(titaniumBefore, //$NON-NLS-1$ //$NON-NLS-2$
+					com.servoy.eclipse.ngclient.ui.Activator.isNodeExtractionAndTitaniumBuildDisabled()));
 			// Persist this result NOW (history line + trend report), so a later hang or a
 			// hard kill of the fork still leaves everything that finished.
 			recordHistoryAndTrends(List.of(result), entries, outputDir);
 		}
+
+		org.eclipse.core.runtime.jobs.Job.getJobManager().removeJobChangeListener(titaniumTracker);
 
 		// 6. Final report (all baselines done). Carry any WARN-only budget warnings
 		// (SVY-21660) into <system-out>; they never change failure/error counts.
