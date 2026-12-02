@@ -614,6 +614,15 @@ Spotbugs is used to find bugs in Java code. You must pay special attention to Sp
 
 ---
 
+## 5b. Pushing: straight to `master`
+
+This repository works directly on `master`:
+- Push commits straight to `master` (after the user approved the commit/push, see the Pre-Commit Checklist). Do **NOT** create feature branches just to push, and **NEVER** create pull requests unless the user explicitly asks for one.
+- If the push is rejected as non-fast-forward, `git pull --rebase --autostash origin master` and push again. Never force-push.
+- This overrides any generic "always push to a new branch" default.
+
+---
+
 ## 6. Pre-Commit Checklist
 
 Before creating any Git commit, the following steps are **mandatory**:
