@@ -21,7 +21,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.ServerSocket;
-import java.net.URL;
+import java.net.URI;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -111,7 +111,7 @@ public class RunOpencodeCommand extends Job {
 		this(opencodeDir, 0, additionalEnvVars);
 	}
 
-	private RunOpencodeCommand(File opencodeDir, int retryCount, Map<String, String> additionalEnvVars) {
+	RunOpencodeCommand(File opencodeDir, int retryCount, Map<String, String> additionalEnvVars) {
 		super("Running Servoy AI server");
 		this.opencodeDir = opencodeDir;
 		this.retryCount = retryCount;
@@ -122,8 +122,7 @@ public class RunOpencodeCommand extends Job {
 
 	@Override
 	protected IStatus run(IProgressMonitor monitor) {
-		com.servoy.eclipse.ngclient.ui.Activator ngActivator = com.servoy.eclipse.ngclient.ui.Activator.getInstance();
-		if (ngActivator == null) {
+		if (!hasNgActivator()) {
 			ServoyLog.logError("OpenCode: ngclient.ui Activator not available - cannot start server.", null);
 			return new Status(IStatus.ERROR, Activator.PLUGIN_ID, "Node.js Activator not available");
 		}
@@ -135,7 +134,7 @@ public class RunOpencodeCommand extends Job {
 			ServoyLog.logInfo("OpenCode: port " + DEFAULT_PORT + " in use, using port " + port + " instead.");
 		}
 
-		String projectPath = OpenCodeUtil.getActiveProjectPath();
+		String projectPath = getActiveProjectPath();
 
 		// opencode ships as a native executable. Launch it directly (rather than
 		// via `npm exec`) so its working directory can be the Servoy project root:
@@ -146,25 +145,20 @@ public class RunOpencodeCommand extends Job {
 		// opencode process itself. If the executable cannot be resolved (unexpected
 		// install layout) we fall back to the original `npm exec` launch.
 		File opencodeExe = resolveOpencodeExecutable(opencodeDir);
-		File serverCwd = (projectPath != null && !projectPath.isEmpty()) ? new File(projectPath) : opencodeDir;
+		File serverCwd = chooseWorkingDirectory(projectPath, opencodeDir);
 		boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
 		List<String> serveArgs = computeServeArgs(port, isWindows);
 		IRunNPMCommand serverCommand;
 		if (opencodeExe != null) {
-			serverCommand = new RunExecutableCommand(opencodeExe, serveArgs, serverCwd);
+			serverCommand = createExecutableCommand(opencodeExe, serveArgs, serverCwd);
 		} else {
 			ServoyLog.logInfo(
 					"OpenCode: opencode executable not found under install dir; falling back to npm exec launch.");
-			serverCommand = ngActivator.createNPMCommand(opencodeDir, List.of("exec", "--", "opencode", "serve",
+			serverCommand = createNpmCommand(opencodeDir, List.of("exec", "--", "opencode", "serve",
 					"--port", String.valueOf(port), "--hostname", "127.0.0.1"));
 		}
-		Map<String, String> env = new HashMap<>(buildServoyXdgEnv());
-		env.putAll(additionalEnvVars);
-		if (projectPath != null) {
-			env.put("PWD", projectPath);
-		}
 
-		Activator activator = Activator.getInstance();
+		Activator activator = getActivator();
 		if (activator == null) {
 			ServoyLog.logError("OpenCode: Activator not available - cannot start server.", null);
 			return new Status(IStatus.ERROR, Activator.PLUGIN_ID, "Activator not available");
@@ -176,7 +170,7 @@ public class RunOpencodeCommand extends Job {
 		// servlet can authenticate every proxied request. Without this the V2 server
 		// answers every /api/** call with 401.
 		String serverPassword = UUID.randomUUID().toString();
-		env.put("OPENCODE_SERVER_PASSWORD", serverPassword);
+		Map<String, String> env = buildServerEnvironment(additionalEnvVars, projectPath, serverPassword);
 		activator.setServerPassword(serverPassword);
 
 		serverCommand.setExtraEnvironment(Collections.unmodifiableMap(env));
@@ -194,7 +188,7 @@ public class RunOpencodeCommand extends Job {
 		activator.setServerCommand(serverCommand);
 
 		activator.logToConsole("Launching server on port " + port + ".");
-		startWatchdogThread(port);
+		startWatchdog(port);
 
 		try {
 			serverCommand.runCommand(monitor);
@@ -205,23 +199,89 @@ public class RunOpencodeCommand extends Job {
 		}
 
 		// Clear the job registration now that this run is done.
-		Activator current = Activator.getInstance();
+		Activator current = getActivator();
 		if (current != null) {
 			current.setServerJob(null);
 		}
 
 		int exitCode = serverCommand.getExitCode();
-		if (exitCode != 0 && exitCode != RunNPMCommand.EXIT_CODE_CANCELLED && !monitor.isCanceled()) {
+		if (isUnexpectedExit(exitCode, monitor.isCanceled())) {
 			if (retryCount < MAX_RETRIES) {
 				activator.logToConsole("Unexpected exit (code " + exitCode + ") - scheduling retry " + (retryCount + 1)
 						+ "/" + MAX_RETRIES + " in 5 s.");
-				new RunOpencodeCommand(opencodeDir, retryCount + 1, additionalEnvVars).schedule(RETRY_DELAY_MS);
+				scheduleRetry(retryCount + 1);
 			} else {
 				activator.logToConsole("Server exited unexpectedly (code " + exitCode + ") - no more retries.");
 			}
 		}
 
 		return Status.OK_STATUS;
+	}
+
+	// --- seams: everything below that touches singletons, processes, or the scheduler is overridable
+	// so run() can be driven in a plain JUnit test ---
+
+	/** @return {@code true} when the ngclient.ui plugin (needed for the npm fallback) is available. */
+	boolean hasNgActivator() {
+		return com.servoy.eclipse.ngclient.ui.Activator.getInstance() != null;
+	}
+
+	/** @return this plugin's activator, or {@code null} when it is not running. */
+	Activator getActivator() {
+		return Activator.getInstance();
+	}
+
+	/** @return the path of the active Servoy project, or {@code null}. */
+	String getActiveProjectPath() {
+		return OpenCodeUtil.getActiveProjectPath();
+	}
+
+	/** Creates the command that launches the native opencode executable. */
+	IRunNPMCommand createExecutableCommand(File executable, List<String> arguments, File workingDirectory) {
+		return new RunExecutableCommand(executable, arguments, workingDirectory);
+	}
+
+	/** Creates the {@code npm exec} fallback command used when no native executable was found. */
+	IRunNPMCommand createNpmCommand(File dir, List<String> npmArguments) {
+		return com.servoy.eclipse.ngclient.ui.Activator.getInstance().createNPMCommand(dir, npmArguments);
+	}
+
+	/** Reschedules this job as the next retry attempt. */
+	void scheduleRetry(int nextRetryCount) {
+		new RunOpencodeCommand(opencodeDir, nextRetryCount, additionalEnvVars).schedule(RETRY_DELAY_MS);
+	}
+
+	/** Starts the readiness watchdog (replaced in tests so no HTTP polling thread is started). */
+	void startWatchdog(int port) {
+		startWatchdogThread(port);
+	}
+
+	/**
+	 * @return {@code true} when the process ended in a way that deserves a retry: a non-zero exit
+	 *         that is neither a cancellation nor caused by the job's own monitor being cancelled
+	 */
+	static boolean isUnexpectedExit(int exitCode, boolean monitorCanceled) {
+		return exitCode != 0 && exitCode != RunNPMCommand.EXIT_CODE_CANCELLED && !monitorCanceled;
+	}
+
+	/** The server runs in the project root when known, otherwise in the install directory. */
+	static File chooseWorkingDirectory(String projectPath, File opencodeDir) {
+		return (projectPath != null && !projectPath.isEmpty()) ? new File(projectPath) : opencodeDir;
+	}
+
+	/**
+	 * Builds the environment of the server process: the Servoy XDG overrides, the caller's extra
+	 * variables, {@code PWD} (when a project is active) and the freshly generated basic-auth password.
+	 */
+	static Map<String, String> buildServerEnvironment(Map<String, String> additional, String projectPath,
+			String serverPassword) {
+		Map<String, String> env = new HashMap<>(buildServoyXdgEnv());
+		env.putAll(additional);
+		if (projectPath != null) {
+			env.put("PWD", projectPath);
+		}
+		env.put("OPENCODE_SERVER_PASSWORD", serverPassword);
+		return env;
 	}
 
 	/**
@@ -280,37 +340,63 @@ public class RunOpencodeCommand extends Job {
 	 * @param port the port opencode was launched on
 	 */
 	private void startWatchdogThread(int port) {
-		Thread watchdog = new Thread(() -> {
-			for (int i = 0; i < 240; i++) {
-				Activator activator = Activator.getInstance();
-				if (activator == null || activator.isServerReady())
-					return;
-				try {
-					Thread.sleep(500);
-					URL url = new URL("http://127.0.0.1:" + port + "/");
-					HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-					conn.setConnectTimeout(400);
-					conn.setReadTimeout(400);
-					if (conn.getResponseCode() > 0) {
-						activator = Activator.getInstance();
-						if (activator != null && !activator.isServerReady()) {
-							activator.serverStarted(port);
-							activator.logToConsole("Server ready on port " + port + ".");
-						}
-						return;
-					}
-				} catch (InterruptedException e) {
-					Thread.currentThread().interrupt();
-					return;
-				} catch (IOException ignored) {
-					// server not yet ready - keep polling
-				}
-			}
-			ServoyLog.logError(
-					"OpenCode: watchdog timed out - server did not respond on port " + port + " within 120 s.", null);
-		}, "opencode-watchdog");
+		Thread watchdog = new Thread(() -> watchForServer(port, WATCHDOG_ATTEMPTS, WATCHDOG_INTERVAL_MS),
+				"opencode-watchdog");
 		watchdog.setDaemon(true);
 		watchdog.start();
+	}
+
+	/** 240 attempts x 500 ms = the 120 s the server gets to answer. */
+	private static final int WATCHDOG_ATTEMPTS = 240;
+	private static final long WATCHDOG_INTERVAL_MS = 500;
+
+	/**
+	 * The watchdog loop: polls the server up to {@code maxAttempts} times, {@code intervalMs} apart,
+	 * and reports readiness through {@link #onServerReady(int)} on the first HTTP response.
+	 * Package-private with injectable timing so it can be tested against a local HTTP server.
+	 *
+	 * @return {@code true} when the server answered, {@code false} on timeout, interrupt, or when the
+	 *         activator is gone or already knows the server is ready
+	 */
+	boolean watchForServer(int port, int maxAttempts, long intervalMs) {
+		for (int i = 0; i < maxAttempts; i++) {
+			Activator activator = getActivator();
+			if (activator == null || activator.isServerReady())
+				return false;
+			try {
+				Thread.sleep(intervalMs);
+				HttpURLConnection conn = (HttpURLConnection) URI.create("http://127.0.0.1:" + port + "/").toURL()
+						.openConnection();
+				conn.setConnectTimeout(400);
+				conn.setReadTimeout(400);
+				try {
+					if (conn.getResponseCode() > 0) {
+						activator = getActivator();
+						if (activator != null && !activator.isServerReady()) {
+							onServerReady(port);
+						}
+						return true;
+					}
+				} finally {
+					conn.disconnect();
+				}
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return false;
+			} catch (IOException ignored) {
+				// server not yet ready - keep polling
+			}
+		}
+		ServoyLog.logError(
+				"OpenCode: watchdog timed out - server did not respond on port " + port + " within 120 s.", null);
+		return false;
+	}
+
+	/** Marks the server ready and tells the console (overridden in tests, where there is no OSGi log). */
+	void onServerReady(int port) {
+		Activator activator = getActivator();
+		activator.serverStarted(port);
+		activator.logToConsole("Server ready on port " + port + ".");
 	}
 
 	/**
