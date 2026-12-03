@@ -52,6 +52,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.developer.mcp.Activator;
 import com.servoy.eclipse.model.nature.ServoyProject;
+import com.servoy.eclipse.model.util.ModelUtils;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.ui.browser.BrowserFactory;
 import com.servoy.eclipse.ui.browser.IBrowser;
@@ -605,7 +606,7 @@ public class FormLayoutInspectionService
 				browserUnavailable = creating;
 				failure.set("NO_BROWSER");
 				ServoyLog.logWarning("FormLayoutInspectionService: could not create a browser to render forms " +
-					"(no Chromium/WebKit backend available in this environment)", t);
+					"(no Chromium/WebKit backend available in this environment)", loggableCause(t, ModelUtils.isTestRunning()));
 			}
 		});
 		if (failure.get() != null)
@@ -999,6 +1000,31 @@ public class FormLayoutInspectionService
 	 * mid-creation the freshly-opened offscreen {@link Shell} is disposed before the exception
 	 * is rethrown, so no shell is leaked.
 	 */
+	/**
+	 * The throwable to put in the log for a failed browser creation. Eclipse's IDE status handler treats
+	 * a logged {@link Error} such as {@code SWTError} ("no underlying browser available") as FATAL and
+	 * opens a modal "Internal Error - exit the workbench?" dialog on the UI thread. On a headless CI agent
+	 * nobody closes it, so the UI thread stays inside its event loop for the rest of the run and a later
+	 * workspace operation can wait on it forever (copilot_skilltest #100-#103). So only in headless mode
+	 * (an unattended test run, {@code ModelUtils.isTestRunning()}) an Error is logged as a plain exception
+	 * that keeps its message and stack trace but is not fatal. In an interactive developer the original
+	 * Error is logged unchanged, so the user still gets the dialog for a broken browser setup.
+	 * Package-private for unit testing.
+	 *
+	 * @param t        the creation failure
+	 * @param headless {@code true} in an unattended (test) run
+	 */
+	static Throwable loggableCause(Throwable t, boolean headless)
+	{
+		if (!headless || !(t instanceof Error))
+		{
+			return t;
+		}
+		Exception wrapped = new Exception(t.getClass().getName() + ": " + t.getMessage()); //$NON-NLS-1$
+		wrapped.setStackTrace(t.getStackTrace());
+		return wrapped;
+	}
+
 	private BrowserHandle ensureHandle(Display display)
 	{
 		BrowserHandle h = handle;

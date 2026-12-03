@@ -88,11 +88,62 @@ class FormLayoutInspectionServiceTest
 		return (String)m.invoke(null, html);
 	}
 
+	/**
+	 * Reflection because this test bundle is a plain bundle with its own classloader (not a fragment of
+	 * com.servoy.eclipse.developer.mcp), so it cannot see the package-private helper, and widening it to
+	 * public only for a test is not allowed.
+	 */
+	private static Throwable loggableCause(Throwable t, boolean headless) throws Exception
+	{
+		Method m = FormLayoutInspectionService.class.getDeclaredMethod("loggableCause", Throwable.class, boolean.class);
+		m.setAccessible(true);
+		return (Throwable)m.invoke(null, t, Boolean.valueOf(headless));
+	}
+
 	private static String jsStringLiteral(String value) throws Exception
 	{
 		Method m = FormLayoutInspectionService.class.getDeclaredMethod("jsStringLiteral", String.class);
 		m.setAccessible(true);
 		return (String)m.invoke(new FormLayoutInspectionService(), value);
+	}
+
+	@Nested
+	class LoggableCause
+	{
+		private org.eclipse.swt.SWTError noBrowser()
+		{
+			return new org.eclipse.swt.SWTError(org.eclipse.swt.SWT.ERROR_NO_HANDLES,
+				"No more handles because there is no underlying browser available.");
+		}
+
+		@Test
+		@DisplayName("headless: an SWTError (an Error) is logged as a plain exception with the same message and stack, so Eclipse does not treat it as fatal")
+		void headlessErrorBecomesNonFatalException() throws Exception
+		{
+			org.eclipse.swt.SWTError swtError = noBrowser();
+			Throwable logged = loggableCause(swtError, true);
+			assertFalse(logged instanceof Error, "must not be an Error: " + logged.getClass());
+			assertTrue(logged.getMessage().startsWith("org.eclipse.swt.SWTError: "), logged.getMessage());
+			assertTrue(logged.getMessage().contains("no underlying browser available"), logged.getMessage());
+			assertEquals(swtError.getStackTrace().length, logged.getStackTrace().length);
+		}
+
+		@Test
+		@DisplayName("interactive: the SWTError is logged unchanged, so the user still gets Eclipse's dialog")
+		void interactiveErrorUnchanged() throws Exception
+		{
+			org.eclipse.swt.SWTError swtError = noBrowser();
+			assertTrue(loggableCause(swtError, false) == swtError);
+		}
+
+		@Test
+		@DisplayName("an ordinary exception is logged unchanged, headless or not")
+		void exceptionUnchanged() throws Exception
+		{
+			IllegalStateException ex = new IllegalStateException("boom");
+			assertTrue(loggableCause(ex, true) == ex);
+			assertTrue(loggableCause(ex, false) == ex);
+		}
 	}
 
 	@Nested
