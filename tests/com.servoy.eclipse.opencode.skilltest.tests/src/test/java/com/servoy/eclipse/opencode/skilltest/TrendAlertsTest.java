@@ -305,12 +305,20 @@ class TrendAlertsTest {
 		}
 
 		@Test
-		@DisplayName("a failure after a cleared streak is a regression, not flaky (build 102)")
-		void failureAfterClearIsRegression() {
+		@DisplayName("a failure breaks the streak: flaky again, and a regression (build 102)")
+		void failureAfterClearIsFlakyAgain() {
 			List<Alert> all = eval(runs(Status.FAIL, Status.PASS, Status.FAIL, Status.PASS, Status.PASS, Status.PASS,
 					Status.PASS, Status.PASS, Status.FAIL));
-			assertAll(() -> assertTrue(rule(all, TrendAlerts.RULE_FLAKY).isEmpty()),
+			assertAll(() -> assertEquals(1, rule(all, TrendAlerts.RULE_FLAKY).size()),
 					() -> assertEquals(1, rule(all, TrendAlerts.RULE_REGRESSION).size()));
+		}
+
+		@Test
+		@DisplayName("one pass after that failure does not clear it (build 103: F P F P P P P P F P)")
+		void onePassAfterBreakStaysFlaky() {
+			List<Alert> a = rule(eval(runs(Status.FAIL, Status.PASS, Status.FAIL, Status.PASS, Status.PASS, Status.PASS,
+					Status.PASS, Status.PASS, Status.FAIL, Status.PASS)), TrendAlerts.RULE_FLAKY);
+			assertAll(() -> assertEquals(1, a.size()), () -> assertTrue(a.get(0).message().startsWith("5 "), a.get(0).message()));
 		}
 
 		@Test
@@ -321,7 +329,7 @@ class TrendAlertsTest {
 		}
 
 		@Test
-		@DisplayName("flips after the clearing streak count again")
+		@DisplayName("a broken streak no longer clears it: all flips in the window count")
 		void flipsAfterStreakCount() {
 			// P P P F P F P: streak cleared, then 4 flips
 			assertEquals(1, rule(eval(runs(Status.PASS, Status.PASS, Status.PASS, Status.FAIL, Status.PASS,
