@@ -94,11 +94,24 @@ public final class PersistOutcomeChecker {
 	 * @param diff  a flat human-readable explanation (empty when {@code match})
 	 * @param nodes the structured per-assertion results (for an expandable UI)
 	 */
-	public record Result(boolean match, String diff, List<Node> nodes) {
+	public record Result(boolean match, String diff, List<Node> nodes, boolean staleModelSuspected) {
 		public Result {
 			nodes = nodes == null ? Collections.emptyList() : List.copyOf(nodes);
 		}
+
+		/** A result with no stale-model suspicion. */
+		public Result(boolean match, String diff, List<Node> nodes) {
+			this(match, diff, nodes, false);
+		}
 	}
+
+	/**
+	 * Set while checking when a missing persist is diagnosed as a model that has not
+	 * reloaded the agent's files yet (the file on disk declares it, or no persist of
+	 * that kind is loaded at all). The caller then refreshes and checks again
+	 * (SVY-21659), instead of failing a run whose files are correct.
+	 */
+	private boolean staleModelSuspected;
 
 	private final Solution solution;
 	private final com.servoy.j2db.FlattenedSolution flattened;
@@ -137,19 +150,25 @@ public final class PersistOutcomeChecker {
 		List<Node> nodes = new ArrayList<>();
 		boolean ok = true;
 		for (OutcomeAssertion assertion : assertions) {
-			Node node = checkOne(assertion, allRootPersists(), diff, ""); //$NON-NLS-1$
+			Node node = checkOne(assertion, allRootPersists(), diff, "", null); //$NON-NLS-1$
 			nodes.add(node);
 			ok &= node.pass();
 		}
-		return new Result(ok, diff.toString(), nodes);
+		return new Result(ok, diff.toString(), nodes, !ok && staleModelSuspected);
 	}
 
 	/**
 	 * Checks one assertion against a candidate pool of persists (root persists at
 	 * the top level, a parent's children when recursing), returning a structured
 	 * {@link Node} and appending any failures to {@code diff}.
+	 *
+	 * @param ownerForm the form whose children {@code pool} holds, or {@code null} at the
+	 *                  top level and inside a global scope; a missing form variable or
+	 *                  method is then diagnosed against {@code forms/<form>.js}, not a
+	 *                  global {@code <scope>.js} (SVY-21659)
 	 */
-	private Node checkOne(OutcomeAssertion assertion, List<IPersist> pool, StringBuilder diff, String indent) {
+	private Node checkOne(OutcomeAssertion assertion, List<IPersist> pool, StringBuilder diff, String indent,
+			Form ownerForm) {
 		// SVY-21659: a global scope is not a persist of its own (it exists through the
 		// scopeName of its methods/variables), so it can never be found by a persist
 		// walk. Check it as a scope. An older baseline that recorded a scope as a
@@ -187,7 +206,8 @@ public final class PersistOutcomeChecker {
 				return new Node(assertion.label(), false, false, d.message(), d.props(), List.of());
 			}
 			if (assertion.kind() == PersistKind.SCRIPTMETHOD || assertion.kind() == PersistKind.SCRIPTVARIABLE) {
-				MissingLeafDiag d = diagnoseMissingScopeMember(assertion, pool);
+				MissingLeafDiag d = ownerForm != null ? diagnoseMissingFormMember(assertion, pool, ownerForm)
+						: diagnoseMissingScopeMember(assertion, pool);
 				for (String line : d.diffLines()) {
 					diff.append(indent).append("  ").append(line).append('\n'); //$NON-NLS-1$
 				}
@@ -231,7 +251,8 @@ public final class PersistOutcomeChecker {
 				// pool so nesting structure can still be asserted explicitly.
 				List<IPersist> childPool = isLeafElementKind(child.kind()) ? descendantsOf(match)
 						: childrenOf(match);
-				Node childNode = checkOne(child, childPool, diff, indent + "  "); //$NON-NLS-1$
+				Node childNode = checkOne(child, childPool, diff, indent + "  ", //$NON-NLS-1$
+						match instanceof Form form ? form : null);
 				childNodes.add(childNode);
 				ok &= childNode.pass();
 			}
@@ -288,7 +309,7 @@ public final class PersistOutcomeChecker {
 	 * carried by a failing {@link Node} that is already failing - so it can never
 	 * change the pass/fail outcome.
 	 */
-	private static MissingLeafDiag diagnoseMissingLeaf(OutcomeAssertion assertion, List<IPersist> pool) {
+	private MissingLeafDiag diagnoseMissingLeaf(OutcomeAssertion assertion, List<IPersist> pool) {
 		List<PropCheck> props = new ArrayList<>();
 		List<String> diffLines = new ArrayList<>();
 		String message;
@@ -304,6 +325,7 @@ public final class PersistOutcomeChecker {
 			if (sameKind.isEmpty()) {
 				// No persist of the expected kind at all -> the refreshed form is not
 				// rebuilt into the editing model yet (the stale-model readiness race).
+				staleModelSuspected = true;
 				message = "missing: no " + assertion.displayKind() //$NON-NLS-1$
 						+ " persist in the pool (editing model not rebuilt from disk yet?)"; //$NON-NLS-1$
 				diffLines.add("(diag) -> " + message); //$NON-NLS-1$
@@ -419,7 +441,7 @@ public final class PersistOutcomeChecker {
 					? new OutcomeAssertion(child.kind(), child.name(), scopeName, child.exists(), child.props(),
 							child.children(), child.structure(), child.less())
 					: child;
-			Node childNode = checkOne(scoped, roots, diff, indent + "  "); //$NON-NLS-1$
+			Node childNode = checkOne(scoped, roots, diff, indent + "  ", null); //$NON-NLS-1$
 			childNodes.add(childNode);
 			ok &= childNode.pass();
 		}
@@ -479,6 +501,7 @@ public final class PersistOutcomeChecker {
 			if (!sameName.isEmpty()) {
 				message = "missing: a same-name " + assertion.displayKind() + " exists in another scope " + sameName; //$NON-NLS-1$ //$NON-NLS-2$
 			} else if (onDisk.startsWith("present, contains")) { //$NON-NLS-1$
+				staleModelSuspected = true;
 				message = "missing from the editing model, but " + assertion.scope() //$NON-NLS-1$
 						+ ".js on disk contains it (model not reloaded from disk yet?)"; //$NON-NLS-1$
 			} else {
@@ -490,6 +513,107 @@ public final class PersistOutcomeChecker {
 			diffLines.add("(diag) dump failed: " + ex); //$NON-NLS-1$
 		}
 		return new MissingLeafDiag(message, props, diffLines);
+	}
+
+	/**
+	 * Diagnoses a missing form variable or form method (SVY-21659): one asserted as a
+	 * child of a form lives in {@code forms/<form>.js}, not in a global scope, so the
+	 * global-scope diagnostic would read the meaningless {@code null.js}. Reports the
+	 * members of that kind the form holds in the editing model and whether
+	 * {@code forms/<form>.js} on disk declares the member; a file that declares it while
+	 * the model has nothing is a model-not-yet-reloaded race. Reads only, never throws.
+	 */
+	private MissingLeafDiag diagnoseMissingFormMember(OutcomeAssertion assertion, List<IPersist> pool, Form form) {
+		List<PropCheck> props = new ArrayList<>();
+		List<String> diffLines = new ArrayList<>();
+		String message;
+		try {
+			String formName = form.getName();
+			List<String> members = new ArrayList<>();
+			for (IPersist p : pool) {
+				if (kindMatches(assertion.kind(), p)) {
+					members.add(nameOf(p));
+				}
+			}
+			String wanted = assertion.name() != null ? assertion.name() : "(any)"; //$NON-NLS-1$
+			diffLines.add("(diag) " + assertion.displayKind() + "(s) of form '" + formName + "' in the editing model: " //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+					+ members);
+			props.add(new PropCheck("in form '" + formName + "' (model)", wanted, //$NON-NLS-1$ //$NON-NLS-2$
+					members.isEmpty() ? "(none)" : members.toString(), false)); //$NON-NLS-1$
+			String onDisk = formFileState(form, assertion);
+			diffLines.add("(diag) form file on disk: " + onDisk); //$NON-NLS-1$
+			props.add(new PropCheck("form file on disk", FORM_FILE_DECLARES, onDisk, onDisk.startsWith(FORM_FILE_DECLARES))); //$NON-NLS-1$
+			if (onDisk.startsWith(FORM_FILE_DECLARES)) {
+				staleModelSuspected = true;
+			}
+			message = formMemberMessage(formName, onDisk);
+			diffLines.add("(diag) -> " + message); //$NON-NLS-1$
+		} catch (RuntimeException ex) {
+			message = "missing (diagnostic failed: " + ex + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+			diffLines.add("(diag) dump failed: " + ex); //$NON-NLS-1$
+		}
+		return new MissingLeafDiag(message, props, diffLines);
+	}
+
+	/** State prefix of a form file that declares the asserted member. */
+	static final String FORM_FILE_DECLARES = "present, declares member"; //$NON-NLS-1$
+
+	/**
+	 * @param formName the form
+	 * @param onDisk   the {@link #formFileState} of its {@code forms/<form>.js}
+	 * @return the one-line verdict for a missing form member
+	 */
+	static String formMemberMessage(String formName, String onDisk) {
+		String file = "forms/" + formName + ".js"; //$NON-NLS-1$ //$NON-NLS-2$
+		return onDisk != null && onDisk.startsWith(FORM_FILE_DECLARES)
+				? "missing from the editing model, but " + file + " on disk declares it (model not reloaded from disk yet?)" //$NON-NLS-1$ //$NON-NLS-2$
+				: "missing: not in the model and not in " + file + " on disk"; //$NON-NLS-1$ //$NON-NLS-2$
+	}
+
+	/**
+	 * Whether a form's {@code .js} text declares the asserted member. Servoy writes form
+	 * variables and methods at the start of a line ({@code var x = ...},
+	 * {@code function f(...)}), so an indented local {@code var} inside a method body
+	 * does not count. A {@code null} name matches any member of that kind.
+	 */
+	static boolean declaresMember(String text, PersistKind kind, String name) {
+		if (text == null) {
+			return false;
+		}
+		String n = name != null ? java.util.regex.Pattern.quote(name) : "[A-Za-z_$][\\w$]*"; //$NON-NLS-1$
+		String variable = "^var\\s+" + n + "\\b"; //$NON-NLS-1$ //$NON-NLS-2$
+		String method = "^function\\s+" + n + "\\b"; //$NON-NLS-1$ //$NON-NLS-2$
+		String regex = kind == PersistKind.SCRIPTVARIABLE ? variable
+				: kind == PersistKind.SCRIPTMETHOD ? method : "(?:" + variable + "|" + method + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		return java.util.regex.Pattern.compile(regex, java.util.regex.Pattern.MULTILINE).matcher(text).find();
+	}
+
+	/**
+	 * Reads {@code forms/<form>.js} from the project of the solution that owns the form
+	 * (the active solution or a module) and reports whether it declares the asserted
+	 * member. Never throws.
+	 */
+	private static String formFileState(Form form, OutcomeAssertion assertion) {
+		try {
+			String formName = form.getName();
+			String solutionName = form.getRootObject() != null ? form.getRootObject().getName() : null;
+			if (formName == null || solutionName == null) {
+				return "(no form or solution name)"; //$NON-NLS-1$
+			}
+			org.eclipse.core.resources.IFile file = org.eclipse.core.resources.ResourcesPlugin.getWorkspace().getRoot()
+					.getProject(solutionName).getFile("forms/" + formName + ".js"); //$NON-NLS-1$ //$NON-NLS-2$
+			java.io.File onDisk = file.getLocation() != null ? file.getLocation().toFile() : null;
+			if (onDisk == null || !onDisk.isFile()) {
+				return "absent (" + file.getFullPath() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+			}
+			String text = java.nio.file.Files.readString(onDisk.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+			return (declaresMember(text, assertion.kind(), assertion.name()) ? FORM_FILE_DECLARES
+					: "present, member NOT declared") //$NON-NLS-1$
+					+ (file.isSynchronized(org.eclipse.core.resources.IResource.DEPTH_ZERO) ? "" //$NON-NLS-1$
+							: " (workspace out of sync)"); //$NON-NLS-1$
+		} catch (Exception e) {
+			return "unreadable (" + e.getMessage() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+		}
 	}
 
 	/**

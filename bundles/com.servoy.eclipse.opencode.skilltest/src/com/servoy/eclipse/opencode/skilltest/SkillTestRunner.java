@@ -354,6 +354,18 @@ public final class SkillTestRunner {
 				List<PersistOutcomeChecker.Node> outcomeNodes = null;
 				if (baseline.hasExpectedOutcomes()) {
 					OutcomeCheckResult outcome = checkOutcomes(baseline);
+					if (!outcome.match() && outcome.staleModelSuspected()) {
+						// SVY-21659: the files on disk hold what the check misses, so the editing
+						// model has not reloaded them yet. Reload once and check again rather
+						// than failing a run whose files are correct.
+						logger.log("[skilltest] " + baseline.id() //$NON-NLS-1$
+								+ " outcome check failed on a model that has not reloaded the agent's files yet;" //$NON-NLS-1$
+								+ " reloading the Servoy projects and checking again"); //$NON-NLS-1$
+						reloadServoyModelFromDisk();
+						outcome = checkOutcomes(baseline);
+						logger.log("[skilltest] " + baseline.id() + " outcome check after the reload: " //$NON-NLS-1$ //$NON-NLS-2$
+								+ (outcome.match() ? "PASS" : "still FAIL")); //$NON-NLS-1$ //$NON-NLS-2$
+					}
 					match = outcome.match();
 					diff = outcome.diff();
 					outcomeNodes = outcome.nodes();
@@ -886,8 +898,33 @@ public final class SkillTestRunner {
 	 * The outcome of a persist-model outcome check (match + diff + structured
 	 * nodes).
 	 */
-	private record OutcomeCheckResult(boolean match, String diff, List<PersistOutcomeChecker.Node> nodes) {
+	private record OutcomeCheckResult(boolean match, String diff, List<PersistOutcomeChecker.Node> nodes,
+			boolean staleModelSuspected) {
+
+		OutcomeCheckResult(boolean match, String diff, List<PersistOutcomeChecker.Node> nodes) {
+			this(match, diff, nodes, false);
+		}
 	}
+
+	/**
+	 * The retry step for a stale editing model (SVY-21659): refreshes the active
+	 * solution from disk, drops the Servoy model's project cache so the editing
+	 * solutions are rebuilt from the files ({@code refreshServoyProjects}, the step
+	 * solution setup also needs), and waits a bounded time for the builds to settle.
+	 * Best effort: never throws.
+	 */
+	private void reloadServoyModelFromDisk() {
+		refreshActiveSolutionFromDisk();
+		try {
+			ServoyModelFinder.getServoyModel().refreshServoyProjects();
+		} catch (RuntimeException | LinkageError ex) {
+			logger.log("[skilltest] reload of the Servoy projects failed (checking again anyway): " + ex.getMessage()); //$NON-NLS-1$
+		}
+		JsUnitVerifier.joinBuildFamilies(STALE_MODEL_SETTLE_MS);
+	}
+
+	/** Build settle cap after the stale-model reload; a wedged build must not hang the run. */
+	private static final long STALE_MODEL_SETTLE_MS = 60_000L;
 
 	/**
 	 * Checks the baseline's expected outcomes against the active solution's real
@@ -924,7 +961,7 @@ public final class SkillTestRunner {
 		// in modules are found
 		PersistOutcomeChecker checker = new PersistOutcomeChecker(solution, active.getEditingFlattenedSolution());
 		PersistOutcomeChecker.Result result = checker.check(baseline.expected());
-		return new OutcomeCheckResult(result.match(), result.diff(), result.nodes());
+		return new OutcomeCheckResult(result.match(), result.diff(), result.nodes(), result.staleModelSuspected());
 	}
 
 	/**
