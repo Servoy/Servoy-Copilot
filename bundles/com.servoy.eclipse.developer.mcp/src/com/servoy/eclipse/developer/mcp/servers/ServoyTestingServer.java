@@ -1202,9 +1202,12 @@ public class ServoyTestingServer
 	@Tool(name = "generateCypressE2ETest", description = "Generates a Cypress E2E (end-to-end) navigation test file for a multi-form workflow. " +
 		"USE THIS only for E2E/integration tests that navigate across multiple forms. " +
 		"Do NOT use this for single-form testing — use generateFormSpec instead. " +
-		"Writes the .cy.ts file to jenkins-custom/e2e-test-scripts/cypress/e2e/<solutionName>/ in the Servoy workspace, " +
+		"Writes the .cy.ts file (default; an explicit .cy.js output name is also accepted) to jenkins-custom/e2e-test-scripts/cypress/e2e/<solutionName>/ in the Servoy workspace, " +
 		"which is the standard Servoy Cloud E2E test directory structure. " +
-		"Also creates cypress.config.js in jenkins-custom/e2e-test-scripts/ if it does not exist yet. " +
+		"Also creates cypress.config.js in jenkins-custom/e2e-test-scripts/ if it does not exist yet, " +
+		"and scaffolds tsconfig.json, a package.json with pinned typescript/@types/node devDependencies and a 'typecheck' script (tsc --noEmit), and cypress/support/index.d.ts declaring the custom commands. " +
+		"After writing the spec it runs the TypeScript type check and appends the result (or a 'skipped' note when dependencies are not installed yet); type errors do not fail generation. " +
+		"If a same-named .cy.js exists next to the new .cy.ts a warning is appended (the runner prefers .cy.ts). " +
 		"The file contains a describe block, a beforeEach that visits the app, and an it block with the navigation steps already filled in from the graph. " +
 		"A TODO comment marks where scenario-specific assertions should be added. " +
 		"If the solution requires authentication and login credentials are not provided, " +
@@ -1274,10 +1277,7 @@ public class ServoyTestingServer
 			}
 
 			// resolve file name
-			String fileName = (outputFileName != null && !outputFileName.isBlank()) ? outputFileName
-				: targetForm + ".cy.ts";
-			if (!fileName.endsWith(".cy.js") && !fileName.endsWith(".cy.ts"))
-				fileName = fileName.replaceAll("\\.js$|\\.ts$", "") + ".cy.ts";
+			String fileName = resolveE2EFileName(outputFileName, targetForm);
 
 			// get navigation path and generate content
 			NavigationGraph graph = navigationService.buildFullGraph();
@@ -1352,6 +1352,8 @@ public class ServoyTestingServer
 			// Scaffold/merge the shared measureAtViewport/measureContainer commands and e2e.js (SVY-21619).
 			// Runs after any cy.login() write so the merge appends idempotently and never clobbers it.
 			com.servoy.eclipse.cypress.services.CypressSupportScaffold.ensureMeasurementSupport(scriptsDir);
+			// SVY-21802: tsconfig.json, pinned typescript devDependency, typecheck script and Chainable declarations
+			com.servoy.eclipse.cypress.services.CypressTypeScriptScaffold.ensureTypeScriptSupport(scriptsDir);
 
 			String relativePath = workspaceRoot.relativize(testFilePath).toString().replace('\\', '/');
 			ServoyLog.logInfo("[ServoyTestingServer] Generated Cypress E2E test: " + testFilePath);
@@ -1359,6 +1361,22 @@ public class ServoyTestingServer
 			// Discover existing custom commands/helpers to include as context for the AI
 			StringBuilder result = new StringBuilder();
 			result.append("Created: ").append(relativePath).append("\n\n").append(content);
+
+			// SVY-21802: warn when a same-named .cy.js exists next to the generated .cy.ts (the runner prefers .cy.ts)
+			if (fileName.endsWith(".cy.ts"))
+			{
+				java.nio.file.Path sibling = e2eDir.resolve(fileName.substring(0, fileName.length() - ".cy.ts".length()) + ".cy.js");
+				if (java.nio.file.Files.exists(sibling))
+				{
+					result.append("\n\nWarning: ").append(sibling.getFileName()).append(" also exists next to ").append(fileName)
+						.append(". The runner prefers the .cy.ts file; remove or rename the .cy.js to avoid confusion.");
+				}
+			}
+
+			// SVY-21802: type check the generated spec (type errors do not fail generation)
+			String typeCheck = specRunner.typeCheckE2E(scriptsDir);
+			result.append("\n\n--- Type check (tsc --noEmit) ---\n");
+			result.append(typeCheck == null ? "Type check: OK" : typeCheck);
 
 			String helpers = discoverCypressHelpers(supportDir);
 			if (helpers != null && !helpers.isBlank())
