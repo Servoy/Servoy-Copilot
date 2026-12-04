@@ -492,6 +492,7 @@ public final class SkillTestRunner {
 				if (sessionId != null) {
 					client.deleteSession(sessionId);
 				}
+				cleanGeneratedCypressOutput(baseline);
 			}
 		}
 		// All trials ran. Report the distribution: PASS only when every trial matched.
@@ -830,6 +831,33 @@ public final class SkillTestRunner {
 							: copied.size() + " scope file(s) " + copied + " to " + target)); //$NON-NLS-1$ //$NON-NLS-2$
 		} catch (IOException | RuntimeException ex) {
 			logger.log("[skilltest] " + baseline.id() + " failed trial: could not save scope files: " + ex.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+	}
+
+	/**
+	 * Removes the Cypress output of this trial (SVY-21659) for a baseline whose
+	 * solution starts {@code empty}: its setup resets only the solution project, not
+	 * {@code jenkins-custom}, so a spec or video left behind would be picked up by the
+	 * next run or judge. Runs after the judge and the failed-trial save, which still
+	 * read it. Best effort: a failure is logged and never changes the trial's result.
+	 */
+	private void cleanGeneratedCypressOutput(Baseline baseline) {
+		if (baseline.source().type() != Baseline.Source.Type.EMPTY) {
+			return;
+		}
+		try {
+			org.eclipse.core.runtime.IPath root = org.eclipse.core.resources.ResourcesPlugin.getWorkspace().getRoot()
+					.getLocation();
+			if (root == null) {
+				return;
+			}
+			List<String> removed = GeneratedCypressOutput.clean(root.toFile().toPath(), baseline.solution());
+			if (!removed.isEmpty()) {
+				logger.log("[skilltest] " + baseline.id() + ": removed the generated Cypress output " + removed); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+		} catch (IOException | RuntimeException ex) {
+			logger.log("[skilltest] " + baseline.id() + ": could not remove the generated Cypress output: " //$NON-NLS-1$ //$NON-NLS-2$
+					+ ex.getMessage());
 		}
 	}
 
