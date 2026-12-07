@@ -540,24 +540,24 @@ public class FormLayoutToolIntegrationTest extends AbstractTitaniumIntegrationTe
 	 */
 	private String renderPrerequisiteSkipReason(String toolResult)
 	{
-		if (toolResult.replaceFirst("^Error: ", "").startsWith("No browser"))
+		if (toolResult.startsWith("No browser"))
 		{
 			return "no embedded browser backend is available on this agent (headless build), so the form cannot be rendered";
 		}
-		if (toolResult.replaceFirst("^Error: ", "").startsWith("No active"))
+		if (toolResult.startsWith("No active"))
 		{
 			return "no active Servoy solution is open, so no form can be rendered";
 		}
-		if (toolResult.replaceFirst("^Error: ", "").startsWith("The Servoy web server"))
+		if (toolResult.startsWith("The Servoy web server"))
 		{
 			return "the Servoy web server is not running, so the /formtemplate render route is unreachable";
 		}
-		if (toolResult.replaceFirst("^Error: ", "").startsWith("Form '"))
+		if (toolResult.startsWith("Form '"))
 		{
 			// did not finish rendering / produced no .svy-form root / was not found
 			return "the form did not render (timeout, no .svy-form root, or not found): " + toolResult;
 		}
-		if (toolResult.replaceFirst("^Error: ", "").startsWith("Selector '"))
+		if (toolResult.startsWith("Selector '"))
 		{
 			return "the selector matched no element in the rendered form: " + toolResult;
 		}

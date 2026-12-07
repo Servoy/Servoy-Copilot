@@ -86,7 +86,7 @@ public class ServoyMediaServer {
 
 	@Tool(name = "media_rename", description = "Renames a media file or folder in a Servoy solution, preserving the UUID. "
 			+ "For single file rename, provide the full media path name. "
-			+ "For folder rename (batch), append a trailing '/' to both mediaName and newName.", type = "object", structuredJson = true)
+			+ "For folder rename (batch), append a trailing '/' to both mediaName and newName.", type = "object")
 	public String mediaRename(
 			@ToolParam(name = "solutionName", description = "Name of the Servoy solution.", required = true) String solutionName,
 			@ToolParam(name = "mediaName", description = "Current media path name (e.g. 'css/old.css') or folder path ending with '/' (e.g. 'images/icons/').", required = true) String mediaName,
@@ -126,7 +126,7 @@ public class ServoyMediaServer {
 			+ "and one @import; running again with changed content updates the media bytes in place. A plain (non-inline) @import of "
 			+ "the same file is upgraded to the inline form. If the tokens file or the stylesheet lives in a module, that module is "
 			+ "updated and named in the result. Prefer sourcePath (the tool copies the whole file byte for byte, so no token is lost); "
-			+ "pass exactly one of sourcePath or tokensContent. Custom properties only - does not project tokens into compile-time LESS variables.", type = "object", structuredJson = true)
+			+ "pass exactly one of sourcePath or tokensContent. Custom properties only - does not project tokens into compile-time LESS variables.", type = "object")
 	public String installDesignTokens(
 			@ToolParam(name = "tokensContent", description = "The complete CSS custom-properties file content (e.g. a ':root{ --token: value; ... }' block), written verbatim as UTF-8. Use only when there is no file to point sourcePath at; never pass a subset of the tokens.", required = false) String tokensContent,
 			@ToolParam(name = "mediaFileName", description = "Media path/name for the tokens file (default 'tokens.css'). Same naming rules as media_rename.", required = false) String mediaFileName,

@@ -444,15 +444,13 @@ public class FormLayoutInspectionService
 		if (activeProject == null)
 		{
 			return FormLayoutResult.error(
-				"Error: No active Servoy solution. Open a solution in Servoy Developer, then try again.");
+				"No active Servoy solution. Open a solution in Servoy Developer, then try again.");
 		}
 		String solutionName = activeProject.getSolution().getName();
 		com.servoy.j2db.FlattenedSolution fs = activeProject.getEditingFlattenedSolution();
 		if (fs == null || fs.getForm(formName) == null)
 		{
-			// "Error: " prefix (SVY-21784): the tool layer reports a failure through that prefix, which is what lets a
-			// structured diagnostic (RESOURCE_NOT_FOUND) be attached; without it this read as a successful render.
-			return FormLayoutResult.error("Error: Form '" + formName +
+			return FormLayoutResult.error("Form '" + formName +
 				"' was not found in the active solution '" + solutionName + "' or its modules.");
 		}
 
@@ -460,7 +458,7 @@ public class FormLayoutInspectionService
 		if (port <= 0)
 		{
 			return FormLayoutResult.error(
-				"Error: The Servoy web server is not running; start Servoy Developer and open a solution, then try again.");
+				"The Servoy web server is not running; start Servoy Developer and open a solution, then try again.");
 		}
 
 		// sample data is the endpoint's default; only the opt-out needs to be requested explicitly
@@ -482,7 +480,7 @@ public class FormLayoutInspectionService
 		}
 		if (!locked)
 		{
-			return FormLayoutResult.error("Error: Another getFormLayout render is still in progress (or stuck) after " + timeoutSeconds +
+			return FormLayoutResult.error("Another getFormLayout render is still in progress (or stuck) after " + timeoutSeconds +
 				"s, so this call did not start. Wait for it to finish, or restart Servoy Developer if it never does.");
 		}
 		try
@@ -502,29 +500,29 @@ public class FormLayoutInspectionService
 					if (serverError != null)
 					{
 						ServoyLog.logWarning("FormLayoutInspectionService: form '" + formName + "' failed to load: " + serverError, null);
-						return FormLayoutResult.error("Error: Form '" + formName + "' failed to load - the server could not generate it (this is not a timeout): " +
+						return FormLayoutResult.error("Form '" + formName + "' failed to load - the server could not generate it (this is not a timeout): " +
 							serverError + ". The full stack trace is in the Servoy Developer log.");
 					}
 					String detail = reason.substring("TIMEOUT".length());
 					ServoyLog.logWarning("FormLayoutInspectionService: form '" + formName + "' did not finish rendering at " + width + "x" +
 						height + " within " + timeoutSeconds + "s" + detail, null);
-					return FormLayoutResult.error("Error: Form '" + formName + "' did not finish rendering within " + timeoutSeconds + "s" +
+					return FormLayoutResult.error("Form '" + formName + "' did not finish rendering within " + timeoutSeconds + "s" +
 						(detail.isEmpty() ? "." : " (viewport " + width + "x" + height + "). Browser state at timeout:" + detail));
 				}
 				if ("NO_SVY_FORM".equals(reason))
 				{
-					return FormLayoutResult.error("Error: Form '" + formName +
+					return FormLayoutResult.error("Form '" + formName +
 						"' loaded but produced no '.svy-form' root; it may not be renderable via the form template route.");
 				}
 				if ("NO_MATCH".equals(reason))
 				{
 					return FormLayoutResult.error(
-						"Error: Selector '" + cssSelector + "' matched no element in the rendered form '" + formName + "'.");
+						"Selector '" + cssSelector + "' matched no element in the rendered form '" + formName + "'.");
 				}
 				if ("NO_BROWSER".equals(reason))
 				{
 					return FormLayoutResult.error(
-						"Error: No browser backend is available to render the form in this environment " +
+						"No browser backend is available to render the form in this environment " +
 							"(the embedded Chromium / WebKit browser is not present). This tool needs a running " +
 							"Servoy Developer with the embedded browser; it cannot render in a headless build.");
 				}

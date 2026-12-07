@@ -31,9 +31,6 @@ import org.eclipse.core.runtime.Platform;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.FrameworkUtil;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.servoy.eclipse.developer.mcp.annotations.ToolParam;
 
 import io.modelcontextprotocol.server.McpServer;
@@ -55,9 +52,6 @@ import io.modelcontextprotocol.spec.McpSchema.Tool;
 public class McpServerFactory
 {
 	private static final McpServerFactory INSTANCE = new McpServerFactory();
-
-	/** Parses a tool's JSON text into its {@code structuredContent}; trailing text after the object is rejected. */
-	private static final ObjectMapper STRUCTURED_MAPPER = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
 	private McpServerFactory()
 	{
@@ -177,8 +171,6 @@ public class McpServerFactory
 			}
 		}
 
-		var structuredTools = structuredJsonToolNames(executor.getFunctions());
-
 		return tools.stream()
 			.filter(tool -> !excluded.contains(tool.name()))
 			.map(tool -> McpServerFeatures.SyncToolSpecification.builder()
@@ -191,22 +183,10 @@ public class McpServerFactory
 						var content = new McpSchema.TextContent("Error: " + validationError);
 						return McpSchema.CallToolResult.builder().addContent(content).isError(true).build();
 					}
-					return executeCallTool(executor, tool, args, structuredTools.contains(tool.name()));
+					return executeCallTool(executor, tool, args);
 				})
 				.build())
 			.collect(Collectors.toList());
-	}
-
-	/** Names of the tools that opted in to {@code structuredContent} via {@code @Tool(structuredJson = true)}. */
-	private static java.util.Set<String> structuredJsonToolNames(Method... methods)
-	{
-		var names = new java.util.HashSet<String>();
-		for (Method method : methods)
-		{
-			var toolAnn = method.getAnnotation(com.servoy.eclipse.developer.mcp.annotations.Tool.class);
-			if (toolAnn != null && toolAnn.structuredJson()) names.add(toolAnn.name());
-		}
-		return names;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -372,12 +352,17 @@ public class McpServerFactory
 		return copy;
 	}
 
-	private CallToolResult executeCallTool(ToolExecutor executor, Tool tool, Map<String, Object> args, boolean structuredJson)
+	private CallToolResult executeCallTool(ToolExecutor executor, Tool tool, Map<String, Object> args)
 	{
 		try
 		{
 			Object result = executor.call(tool.name(), args).get();
-			return buildSuccessResult(result, structuredJson);
+			var builder = McpSchema.CallToolResult.builder().isError(false);
+			for (McpSchema.Content content : toContents(result))
+			{
+				builder.addContent(content);
+			}
+			return builder.build();
 		}
 		catch (Exception e)
 		{
@@ -392,92 +377,6 @@ public class McpServerFactory
 			}
 			var content = new McpSchema.TextContent(errorText(e));
 			return McpSchema.CallToolResult.builder().addContent(content).isError(true).build();
-		}
-	}
-
-	/**
-	 * Builds the successful {@link CallToolResult} for a tool's return value: the content parts from
-	 * {@link #toContents(Object)} and, when {@code structuredJson} is set and the text is a single JSON object,
-	 * that object as {@code structuredContent} next to the unchanged text. Never sets {@code isError}.
-	 * Public and static so it can be unit-tested without an MCP runtime.
-	 *
-	 * @param result the value returned by the tool method
-	 * @param structuredJson whether the tool opted in via {@code @Tool(structuredJson = true)}
-	 */
-	public static CallToolResult buildSuccessResult(Object result, boolean structuredJson)
-	{
-		var builder = McpSchema.CallToolResult.builder().isError(false);
-		for (McpSchema.Content content : toContents(result))
-		{
-			builder.addContent(content);
-		}
-		if (structuredJson)
-		{
-			Map<String, Object> structured = structuredFrom(result);
-			if (structured == null)
-			{
-				structured = errorStructuredFrom(result);
-			}
-			if (structured != null)
-			{
-				builder.structuredContent(structured);
-			}
-		}
-		return builder.build();
-	}
-
-	/**
-	 * The structured form of a tool failure reported as text: {@code {"status":"error","diagnostic":{code,message,retryable}}},
-	 * or {@code null} when the text is not an error. {@code isError} stays false (SVY-21784: the flag is a separate step).
-	 * <p>
-	 * A bridge for tools that still return {@code "Error: ..."}: the code is derived from the wording here, in ONE place,
-	 * so the tool bodies stay as they are. A caller branches on the code, never on the message. A tool that knows its
-	 * exact code should say so itself once it returns a diagnostic directly.
-	 * </p>
-	 */
-	static Map<String, Object> errorStructuredFrom(Object result)
-	{
-		String text = result instanceof McpToolResult toolResult ? toolResult.text() : result == null ? null : result.toString();
-		if (text == null || !text.startsWith("Error")) return null;
-		String message = text.startsWith("Error: ") ? text.substring("Error: ".length()) : text;
-		Map<String, Object> structured = new LinkedHashMap<>();
-		structured.put("status", "error");
-		structured.put("diagnostic", Diagnostic.fatal(classify(message), message).toMap());
-		return structured;
-	}
-
-	private static DiagnosticCode classify(String message)
-	{
-		String lower = message.toLowerCase(java.util.Locale.ROOT);
-		if (lower.contains("no active")) return DiagnosticCode.NO_ACTIVE_SOLUTION;
-		if (lower.contains("already exists")) return DiagnosticCode.RESOURCE_ALREADY_EXISTS;
-		if (lower.contains("not found") || lower.contains("no media found")) return DiagnosticCode.RESOURCE_NOT_FOUND;
-		if (lower.contains("parameter is required") || lower.contains(" is required") || lower.contains(" must be ") ||
-			lower.contains(" must end ") || lower.contains(" is invalid") || lower.contains("requires a ") ||
-			lower.contains("was given without"))
-			return DiagnosticCode.INVALID_PARAMETER;
-		return DiagnosticCode.INTERNAL_ERROR;
-	}
-
-	/**
-	 * The JSON object a tool's text result holds, or {@code null} when the text is not exactly one JSON
-	 * object (an error message, an array, malformed JSON, or an object followed by more text). The caller
-	 * then returns the text alone.
-	 */
-	@SuppressWarnings("unchecked")
-	static Map<String, Object> structuredFrom(Object result)
-	{
-		String text = result instanceof McpToolResult toolResult ? toolResult.text() : result == null ? null : result.toString();
-		if (text == null) return null;
-		String trimmed = text.trim();
-		if (!trimmed.startsWith("{")) return null;
-		try
-		{
-			return STRUCTURED_MAPPER.readValue(trimmed, Map.class);
-		}
-		catch (JsonProcessingException e)
-		{
-			return null;
 		}
 	}
 
