@@ -239,6 +239,14 @@ public class ServoyArtifactCreationService
 		result.append("\n  Join: ").append(jt == IQueryConstants.INNER_JOIN ? "INNER" : "LEFT OUTER");
 		if (columnMappingWarning != null)
 			result.append("\n  WARNING: ").append(columnMappingWarning);
+		// A missing table is already reported by the column-mapping warning; otherwise flag it here.
+		if (columnMappingWarning == null || !columnMappingWarning.startsWith("Could not resolve table"))
+		{
+			String primaryWarning = missingTableWarning(primaryDataSource);
+			if (primaryWarning != null) result.append("\n  WARNING: ").append(primaryWarning);
+			String foreignWarning = missingTableWarning(foreignDataSource);
+			if (foreignWarning != null) result.append("\n  WARNING: ").append(foreignWarning);
+		}
 		return result.toString();
 	}
 
@@ -260,9 +268,11 @@ public class ServoyArtifactCreationService
 		ValueList vl = project.getEditingSolution().createNewValueList(servoyModel.getNameValidator(), name);
 
 		String vlType = "custom";
+		String tableWarning = null;
 		if ("database".equalsIgnoreCase(type) || (dataSource != null && !dataSource.isBlank()))
 		{
 			String ds = correctDataSource(dataSource);
+			tableWarning = missingTableWarning(ds);
 			vl.setValueListType(1); // DATABASE_VALUES
 			vl.setDataSource(ds);
 			ensureDbiForDataSource(ds);
@@ -296,7 +306,9 @@ public class ServoyArtifactCreationService
 
 		project.saveEditingSolutionNodes(new IPersist[] { vl }, true);
 
-		return "ValueList '" + name + "' created successfully (type: " + vlType + ")";
+		String vlResult = "ValueList '" + name + "' created successfully (type: " + vlType + ")";
+		if (tableWarning != null) vlResult += "\n  WARNING: " + tableWarning;
+		return vlResult;
 	}
 
 	// -------------------------------------------------------------------------
@@ -504,6 +516,32 @@ public class ServoyArtifactCreationService
 				"'. Use 'db:/server_name/table_name', 'mem:table_name' or 'view:name'");
 		}
 		return ds;
+	}
+
+	/** Seam: resolves a datasource to its table through the datasource manager, or null when there is none. */
+	protected ITable lookupTable(String ds)
+	{
+		return ServoyModelFinder.getServoyModel().getDataSourceManager().getDataSource(ds);
+	}
+
+	/**
+	 * Returns a warning text when a {@code mem:} / {@code view:} datasource does not resolve to a table,
+	 * or {@code null} when it resolves, is another scheme, or cannot be checked. The artifact is still saved.
+	 */
+	private String missingTableWarning(String ds)
+	{
+		if (ds == null || !(ds.startsWith(DataSourceUtils.INMEM_DATASOURCE_SCHEME_COLON) || ds.startsWith(DataSourceUtils.VIEW_DATASOURCE_SCHEME_COLON)))
+			return null;
+		try
+		{
+			if (lookupTable(ds) == null)
+				return "Table not found for '" + ds + "'. Saved anyway; check the name for typos or create the table.";
+		}
+		catch (Exception e)
+		{
+			ServoyLog.logWarning("Could not check table for datasource '" + ds + "'", e);
+		}
+		return null;
 	}
 
 	/**

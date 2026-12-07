@@ -47,6 +47,7 @@ import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IPersist;
+import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.IValidateName;
 import com.servoy.j2db.persistence.Relation;
 import com.servoy.j2db.persistence.RepositoryException;
@@ -431,6 +432,169 @@ class ServoyArtifactCreationServiceModelTest {
 
 			verify(vl).setDataProviderID1("same");
 			verify(vl, never()).setDataProviderID2(anyString());
+		}
+	}
+
+	// -----------------------------------------------------------------------
+	// missing mem:/view: table -> WARNING, still saved (SVY-21564)
+	// -----------------------------------------------------------------------
+
+	@Nested
+	class MissingTableWarning {
+		/** A service whose model is the mock and whose table lookup answers from {@code tables} (absent key = not found). */
+		private ServoyArtifactCreationService serviceWithTables(IDeveloperServoyModel model, Map<String, ITable> tables,
+			boolean lookupThrows) {
+			return new ServoyArtifactCreationService() {
+				@Override
+				protected IDeveloperServoyModel getServoyModel() {
+					return model;
+				}
+
+				@Override
+				protected ITable lookupTable(String ds) {
+					if (lookupThrows) throw new IllegalStateException("boom");
+					return tables.get(ds);
+				}
+			};
+		}
+
+		private ServoyProject projectCreatingValueList(ValueList created) throws Exception {
+			Solution solution = mock(Solution.class);
+			doReturn(created).when(solution).createNewValueList(any(), anyString());
+			ServoyProject project = mock(ServoyProject.class);
+			doReturn(solution).when(project).getEditingSolution();
+			return project;
+		}
+
+		private ServoyProject projectCreatingRelation(Relation created) throws Exception {
+			Solution solution = mock(Solution.class);
+			doReturn(created).when(solution).createNewRelation(any(), anyString(), anyString(), anyString(), anyInt());
+			ServoyProject project = mock(ServoyProject.class);
+			doReturn(solution).when(project).getEditingSolution();
+			return project;
+		}
+
+		@Test
+		@DisplayName("createValueList saves and appends a WARNING when the mem: table is missing")
+		void valueListMissingMemTableWarns() throws Exception {
+			ValueList vl = mock(ValueList.class);
+			ServoyProject project = projectCreatingValueList(vl);
+
+			String result = serviceWithTables(modelWith(project), Collections.emptyMap(), false)
+				.createValueList("vl", "database", null, "mem:custmers", null, "name", null);
+
+			verify(project).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			verify(vl).setDataSource("mem:custmers");
+			assertTrue(result.startsWith("ValueList 'vl' created successfully (type: database)"), result);
+			assertTrue(result.contains("\n  WARNING: Table not found for 'mem:custmers'"), result);
+		}
+
+		@Test
+		@DisplayName("createValueList warns for a missing view: table too")
+		void valueListMissingViewTableWarns() throws Exception {
+			ServoyProject project = projectCreatingValueList(mock(ValueList.class));
+
+			String result = serviceWithTables(modelWith(project), Collections.emptyMap(), false)
+				.createValueList("vl", "database", null, "view:nope", null, null, null);
+
+			assertTrue(result.contains("WARNING: Table not found for 'view:nope'"), result);
+		}
+
+		@Test
+		@DisplayName("createValueList adds no warning when the mem: table resolves")
+		void valueListExistingTableNoWarning() throws Exception {
+			ServoyProject project = projectCreatingValueList(mock(ValueList.class));
+			Map<String, ITable> tables = Map.of("mem:customers", mock(ITable.class));
+
+			String result = serviceWithTables(modelWith(project), tables, false)
+				.createValueList("vl", "database", null, "mem:customers", null, null, null);
+
+			assertEquals("ValueList 'vl' created successfully (type: database)", result);
+		}
+
+		@Test
+		@DisplayName("createValueList adds no warning and does not look up a custom valuelist")
+		void valueListCustomNoLookup() throws Exception {
+			ServoyProject project = projectCreatingValueList(mock(ValueList.class));
+
+			String result = serviceWithTables(modelWith(project), Collections.emptyMap(), true)
+				.createValueList("vl", "custom", "A\nB", null, null, null, null);
+
+			assertEquals("ValueList 'vl' created successfully (type: custom)", result);
+		}
+
+		@Test
+		@DisplayName("createValueList does not warn for a db:/ datasource (only mem:/view: are checked)")
+		void valueListDbDatasourceNotChecked() throws Exception {
+			ServoyProject project = projectCreatingValueList(mock(ValueList.class));
+
+			String result = serviceWithTables(modelWith(project), Collections.emptyMap(), true)
+				.createValueList("vl", "database", null, "db:/nodb_server/nope", null, null, null);
+
+			assertFalse(result.contains("WARNING:"), result);
+		}
+
+		@Test
+		@DisplayName("createValueList still succeeds, without a warning, when the table lookup throws")
+		void valueListLookupThrowsIsSwallowed() throws Exception {
+			ServoyProject project = projectCreatingValueList(mock(ValueList.class));
+
+			String result = serviceWithTables(modelWith(project), Collections.emptyMap(), true)
+				.createValueList("vl", "database", null, "mem:customers", null, null, null);
+
+			assertTrue(result.startsWith("ValueList 'vl' created successfully"), result);
+			assertFalse(result.contains("WARNING:"), result);
+		}
+
+		@Test
+		@DisplayName("createRelation saves and warns once per missing table (primary and foreign)")
+		void relationBothMissingWarnsTwice() throws Exception {
+			Relation relation = mock(Relation.class);
+			ServoyProject project = projectCreatingRelation(relation);
+
+			String result = serviceWithTables(modelWith(project), Collections.emptyMap(), false)
+				.createRelation("r", "mem:a", "mem:b", null, null, null);
+
+			verify(project).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			assertTrue(result.startsWith("Relation 'r' created successfully"), result);
+			assertTrue(result.contains("WARNING: Table not found for 'mem:a'"), result);
+			assertTrue(result.contains("WARNING: Table not found for 'mem:b'"), result);
+		}
+
+		@Test
+		@DisplayName("createRelation warns only for the missing side")
+		void relationOneMissingWarnsOnce() throws Exception {
+			ServoyProject project = projectCreatingRelation(mock(Relation.class));
+			Map<String, ITable> tables = Map.of("mem:a", mock(ITable.class));
+
+			String result = serviceWithTables(modelWith(project), tables, false)
+				.createRelation("r", "mem:a", "mem:b", null, null, null);
+
+			assertFalse(result.contains("'mem:a'. Saved"), result);
+			assertTrue(result.contains("WARNING: Table not found for 'mem:b'"), result);
+		}
+
+		@Test
+		@DisplayName("createRelation adds no warning when both tables resolve")
+		void relationBothExistNoWarning() throws Exception {
+			ServoyProject project = projectCreatingRelation(mock(Relation.class));
+			Map<String, ITable> tables = Map.of("mem:a", mock(ITable.class), "mem:b", mock(ITable.class));
+
+			String result = serviceWithTables(modelWith(project), tables, false)
+				.createRelation("r", "mem:a", "mem:b", null, null, null);
+
+			assertFalse(result.contains("WARNING:"), result);
+		}
+
+		@Test
+		@DisplayName("createRelation does not warn for db:/ datasources")
+		void relationDbNotChecked() throws Exception {
+			ServoyProject project = projectCreatingRelation(mock(Relation.class));
+
+			String result = serviceWithTables(modelWith(project), Collections.emptyMap(), true)
+				.createRelation("r", "db:/s/p", "db:/s/f", null, null, null);
+
+			assertFalse(result.contains("WARNING:"), result);
 		}
 	}
 
