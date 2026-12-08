@@ -117,6 +117,46 @@ class GeneratedCypressOutputTest {
 	}
 
 	@Test
+	@DisplayName("cleans the active solution's specs too when its name differs from the baseline's")
+	void cleansActiveSolutionName() throws IOException {
+		write(cypress.resolve("cy-form/aiSkilltest_empty.greeting.spec.cy.js")); //$NON-NLS-1$
+		write(cypress.resolve("cy-form-spec/aiSkilltest_empty.greeting.spec.js")); //$NON-NLS-1$
+
+		GeneratedCypressOutput.clean(workspace, List.of("aiTestSolution", "aiSkilltest_empty")); //$NON-NLS-1$ //$NON-NLS-2$
+
+		assertFalse(Files.exists(cypress.resolve("cy-form/aiSkilltest_empty.greeting.spec.cy.js"))); //$NON-NLS-1$
+		assertFalse(Files.exists(cypress.resolve("cy-form-spec/aiSkilltest_empty.greeting.spec.js"))); //$NON-NLS-1$
+		assertTrue(Files.exists(cypress.resolve("cy-form/otherSolution.orders.spec.cy.js"))); //$NON-NLS-1$
+	}
+
+	@Test
+	@DisplayName("generatedFiles lists the solution's specs but not run output or other solutions' specs")
+	void generatedFilesListsOnlySpecs() throws IOException {
+		List<java.nio.file.Path> files = GeneratedCypressOutput.generatedFiles(workspace, List.of("aiTestSolution")); //$NON-NLS-1$
+
+		assertEquals(List.of(cypress.resolve("cy-form-spec/aiTestSolution.greeting.spec.js"), //$NON-NLS-1$
+				cypress.resolve("cy-form/aiTestSolution.greeting.spec.cy.js"), //$NON-NLS-1$
+				cypress.resolve("e2e/aiTestSolution/greeting.cy.ts")), files); //$NON-NLS-1$
+	}
+
+	@Test
+	@DisplayName("describeForJudge quotes each file with its path, truncates a long one, and is empty when there are none")
+	void describeForJudgeQuotesFiles() throws IOException {
+		Files.writeString(cypress.resolve("cy-form/aiTestSolution.greeting.spec.cy.js"), "cy.get('[data-cy=\"x\"]')"); //$NON-NLS-1$ //$NON-NLS-2$
+		Files.writeString(cypress.resolve("e2e/aiTestSolution/greeting.cy.ts"), //$NON-NLS-1$
+				"y".repeat(GeneratedCypressOutput.MAX_QUOTED_CHARS + 50)); //$NON-NLS-1$
+
+		String text = GeneratedCypressOutput.describeForJudge(workspace, List.of("aiTestSolution")); //$NON-NLS-1$
+
+		assertTrue(text.contains("jenkins-custom/e2e-test-scripts/cypress/cy-form/aiTestSolution.greeting.spec.cy.js")); //$NON-NLS-1$
+		assertTrue(text.contains("cy.get('[data-cy=\"x\"]')")); //$NON-NLS-1$
+		assertTrue(text.contains("cypress/e2e/aiTestSolution/greeting.cy.ts` (truncated)")); //$NON-NLS-1$
+		assertFalse(text.contains("y".repeat(GeneratedCypressOutput.MAX_QUOTED_CHARS + 1))); //$NON-NLS-1$
+		assertFalse(text.contains("otherSolution")); //$NON-NLS-1$
+		assertEquals("", GeneratedCypressOutput.describeForJudge(workspace, List.of("nobody"))); //$NON-NLS-1$ //$NON-NLS-2$
+	}
+
+	@Test
 	@DisplayName("no Cypress folder: nothing removed, no error")
 	void noCypressFolder(@TempDir Path emptyWorkspace) throws IOException {
 		assertTrue(GeneratedCypressOutput.clean(emptyWorkspace, "aiTestSolution").isEmpty()); //$NON-NLS-1$

@@ -409,9 +409,12 @@ public final class SkillTestRunner {
 					// final answer - hand it over so such criteria can be graded (SVY-21659).
 					// The session still exists here; it is deleted in this trial's finally.
 					String finalAnswer = judge != null ? readFinalAnswer(client, sessionId) : null;
+					// The Cypress specs live outside the solution project, which the judge's
+					// tools cannot read: quote them in its prompt (SVY-21659).
+					String generatedFiles = judge != null ? readGeneratedCypressFiles(baseline) : null;
 					com.servoy.eclipse.opencode.skilltest.outcome.AcceptanceJudge.Verdict verdict = judge != null
 							? judge.judge(judgeSubjectName, judgeSourceHint, judgeMockupPath, av.criteria(),
-									av.judgeModel(), effectiveModel, finalAnswer, cancel)
+									av.judgeModel(), effectiveModel, finalAnswer, generatedFiles, cancel)
 							: com.servoy.eclipse.opencode.skilltest.outcome.AcceptanceJudge.Verdict
 									.error("acceptance judge unavailable (opencode server not ready)", null); //$NON-NLS-1$
 					// Kept for the view whether it passed or failed, so a passing run also
@@ -454,6 +457,7 @@ public final class SkillTestRunner {
 					logger.log("[skilltest] " + baseline.id() + " trial " + attempt + "/" + maxAttempts //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 							+ " diverged:\n" + diff); //$NON-NLS-1$
 					saveFailedTrialScopes(baseline, attempt);
+					saveFailedTrialCypressFiles(baseline, attempt);
 					// The first failure's detail wins and is not overwritten by later trials.
 					if (!keptIsFailure) {
 						keptOutcomeNodes = outcomeNodes;
@@ -835,6 +839,90 @@ public final class SkillTestRunner {
 	}
 
 	/**
+	 * The solution names generated Cypress files can be prefixed with: the baseline's
+	 * own {@code solution} and the solution that is ACTIVE during the run. On CI they
+	 * differ (baseline {@code aiTestSolution}, active {@code aiSkilltest_empty}) and
+	 * the form specs carry the active name, so cleaning by the baseline's name alone
+	 * left the spec behind (SVY-21659).
+	 */
+	private List<String> cypressSolutionNames(Baseline baseline) {
+		List<String> names = new java.util.ArrayList<>();
+		names.add(baseline.solution());
+		try {
+			IServoyModel model = ServoyModelFinder.getServoyModel();
+			ServoyProject active = model != null ? model.getActiveProject() : null;
+			if (active != null && !names.contains(active.getProject().getName())) {
+				names.add(active.getProject().getName());
+			}
+		} catch (RuntimeException | LinkageError ex) {
+			logger.log("[skilltest] " + baseline.id() + ": could not resolve the active solution name: " //$NON-NLS-1$ //$NON-NLS-2$
+					+ ex.getMessage());
+		}
+		return names;
+	}
+
+	/**
+	 * Reads the Cypress specs this trial generated, quoted for the acceptance judge.
+	 * Only for baselines whose solution starts {@code empty} (the same ones whose
+	 * output is cleaned afterwards), so another baseline's leftovers are never shown.
+	 * Best effort: a failure is logged and the judge simply gets no files.
+	 *
+	 * @return the quoted files, or {@code null} when there are none
+	 */
+	private String readGeneratedCypressFiles(Baseline baseline) {
+		if (baseline.source().type() != Baseline.Source.Type.EMPTY) {
+			return null;
+		}
+		try {
+			org.eclipse.core.runtime.IPath root = org.eclipse.core.resources.ResourcesPlugin.getWorkspace().getRoot()
+					.getLocation();
+			if (root == null) {
+				return null;
+			}
+			String text = GeneratedCypressOutput.describeForJudge(root.toFile().toPath(), cypressSolutionNames(baseline));
+			return text.isEmpty() ? null : text;
+		} catch (IOException | RuntimeException ex) {
+			logger.log("[skilltest] " + baseline.id() + ": could not read the generated Cypress files for the judge: " //$NON-NLS-1$ //$NON-NLS-2$
+					+ ex.getMessage());
+			return null;
+		}
+	}
+
+	/**
+	 * Saves the generated Cypress specs of a failed trial next to its scope files, so
+	 * a failure such as "spec not found" can be told apart from "no spec generated".
+	 * Best effort, like {@link #saveFailedTrialScopes}.
+	 */
+	private void saveFailedTrialCypressFiles(Baseline baseline, int attempt) {
+		if (baseline.source().type() != Baseline.Source.Type.EMPTY) {
+			return;
+		}
+		try {
+			org.eclipse.core.runtime.IPath root = org.eclipse.core.resources.ResourcesPlugin.getWorkspace().getRoot()
+					.getLocation();
+			if (root == null) {
+				return;
+			}
+			java.nio.file.Path rootPath = root.toFile().toPath();
+			java.nio.file.Path cypress = rootPath.resolve(GeneratedCypressOutput.CYPRESS_DIR);
+			List<java.nio.file.Path> files = GeneratedCypressOutput.generatedFiles(rootPath, cypressSolutionNames(baseline));
+			java.nio.file.Path target = FailedTrialArtifacts.targetDir(FailedTrialArtifacts.configuredOutputDir(),
+					baseline.id(), attempt).resolve("cypress"); //$NON-NLS-1$
+			List<String> saved = new java.util.ArrayList<>();
+			for (java.nio.file.Path file : files) {
+				java.nio.file.Path dest = target.resolve(cypress.relativize(file).toString());
+				java.nio.file.Files.createDirectories(dest.getParent());
+				java.nio.file.Files.copy(file, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				saved.add(cypress.relativize(file).toString().replace('\\', '/'));
+			}
+			logger.log("[skilltest] " + baseline.id() + " failed trial: " //$NON-NLS-1$ //$NON-NLS-2$
+					+ (saved.isEmpty() ? "no generated Cypress files found" : "saved Cypress file(s) " + saved + " to " + target)); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+		} catch (IOException | RuntimeException ex) {
+			logger.log("[skilltest] " + baseline.id() + " failed trial: could not save Cypress files: " + ex.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+	}
+
+	/**
 	 * Removes the Cypress output of this trial (SVY-21659) for a baseline whose
 	 * solution starts {@code empty}: its setup resets only the solution project, not
 	 * {@code jenkins-custom}, so a spec or video left behind would be picked up by the
@@ -851,7 +939,7 @@ public final class SkillTestRunner {
 			if (root == null) {
 				return;
 			}
-			List<String> removed = GeneratedCypressOutput.clean(root.toFile().toPath(), baseline.solution());
+			List<String> removed = GeneratedCypressOutput.clean(root.toFile().toPath(), cypressSolutionNames(baseline));
 			if (!removed.isEmpty()) {
 				logger.log("[skilltest] " + baseline.id() + ": removed the generated Cypress output " + removed); //$NON-NLS-1$ //$NON-NLS-2$
 			}

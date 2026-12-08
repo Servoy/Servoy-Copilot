@@ -23,6 +23,8 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -70,17 +72,29 @@ final class GeneratedCypressOutput {
 	 * @throws IOException when listing or deleting fails
 	 */
 	static List<String> clean(Path workspaceRoot, String solution) throws IOException {
+		return clean(workspaceRoot, Collections.singletonList(solution));
+	}
+
+	/**
+	 * As {@link #clean(Path, String)} for several solution names. A baseline's own
+	 * {@code solution} can differ from the solution that is active during the run
+	 * (CI: baseline {@code aiTestSolution}, active {@code aiSkilltest_empty}), and the
+	 * generated specs are prefixed with the ACTIVE one, so both must be cleaned.
+	 */
+	static List<String> clean(Path workspaceRoot, Collection<String> solutions) throws IOException {
 		List<String> removed = new ArrayList<>();
 		Path cypress = workspaceRoot.resolve(CYPRESS_DIR);
 		if (!Files.isDirectory(cypress, LinkOption.NOFOLLOW_LINKS)) {
 			return removed;
 		}
-		if (solution != null && !solution.isBlank() && isSafeSegment(solution)) {
-			deleteEntry(cypress, cypress.resolve("e2e").resolve(solution), removed); //$NON-NLS-1$
-			for (String dir : FORM_SPEC_DIRS) {
-				for (Path p : children(cypress.resolve(dir))) {
-					if (p.getFileName().toString().startsWith(solution + ".")) { //$NON-NLS-1$
-						deleteEntry(cypress, p, removed);
+		for (String solution : solutions) {
+			if (solution != null && !solution.isBlank() && isSafeSegment(solution)) {
+				deleteEntry(cypress, cypress.resolve("e2e").resolve(solution), removed); //$NON-NLS-1$
+				for (String dir : FORM_SPEC_DIRS) {
+					for (Path p : children(cypress.resolve(dir))) {
+						if (p.getFileName().toString().startsWith(solution + ".")) { //$NON-NLS-1$
+							deleteEntry(cypress, p, removed);
+						}
 					}
 				}
 			}
@@ -91,6 +105,70 @@ final class GeneratedCypressOutput {
 			}
 		}
 		return removed;
+	}
+
+	/** Files larger than this are quoted truncated to the judge. */
+	static final int MAX_QUOTED_CHARS = 12_000;
+
+	/**
+	 * The spec files a run generated for the given solutions: {@code e2e/<solution>/**},
+	 * and the {@code <solution>.*} files in {@code cy-form/} and {@code cy-form-spec/}.
+	 * Run output (videos, screenshots) is not included.
+	 *
+	 * @return absolute paths, sorted; empty when there are none or no Cypress folder
+	 */
+	static List<Path> generatedFiles(Path workspaceRoot, Collection<String> solutions) throws IOException {
+		List<Path> files = new ArrayList<>();
+		Path cypress = workspaceRoot.resolve(CYPRESS_DIR);
+		if (!Files.isDirectory(cypress, LinkOption.NOFOLLOW_LINKS)) {
+			return files;
+		}
+		for (String solution : solutions) {
+			if (solution == null || solution.isBlank() || !isSafeSegment(solution)) {
+				continue;
+			}
+			Path e2e = cypress.resolve("e2e").resolve(solution); //$NON-NLS-1$
+			if (Files.isDirectory(e2e, LinkOption.NOFOLLOW_LINKS)) {
+				try (Stream<Path> walk = Files.walk(e2e)) {
+					walk.filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).forEach(files::add);
+				}
+			}
+			for (String dir : FORM_SPEC_DIRS) {
+				for (Path p : children(cypress.resolve(dir))) {
+					if (Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)
+							&& p.getFileName().toString().startsWith(solution + ".")) { //$NON-NLS-1$
+						files.add(p);
+					}
+				}
+			}
+		}
+		files.sort(null);
+		return files;
+	}
+
+	/**
+	 * The generated spec files as text for the acceptance judge: the judge works
+	 * through the solution project's tools and cannot read
+	 * {@code jenkins-custom/e2e-test-scripts}, so a criterion about a Cypress spec
+	 * could never be graded (SVY-21659). Each file is quoted with its path relative
+	 * to the Cypress folder.
+	 *
+	 * @return the quoted files, or {@code ""} when the run generated none
+	 */
+	static String describeForJudge(Path workspaceRoot, Collection<String> solutions) throws IOException {
+		Path cypress = workspaceRoot.resolve(CYPRESS_DIR);
+		StringBuilder sb = new StringBuilder();
+		for (Path p : generatedFiles(workspaceRoot, solutions)) {
+			String text = Files.readString(p, java.nio.charset.StandardCharsets.UTF_8);
+			boolean truncated = text.length() > MAX_QUOTED_CHARS;
+			if (truncated) {
+				text = text.substring(0, MAX_QUOTED_CHARS);
+			}
+			sb.append("File `").append(CYPRESS_DIR).append('/') //$NON-NLS-1$
+					.append(cypress.relativize(p).toString().replace('\\', '/')).append('`') //$NON-NLS-1$
+					.append(truncated ? " (truncated)" : "").append(":\n```\n").append(text).append("\n```\n\n"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		}
+		return sb.toString();
 	}
 
 	/** A solution name used as a path segment: no separators and no {@code .}/{@code ..}. */

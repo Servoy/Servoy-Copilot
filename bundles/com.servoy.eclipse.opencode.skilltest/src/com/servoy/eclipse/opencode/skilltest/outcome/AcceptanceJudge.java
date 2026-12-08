@@ -244,6 +244,21 @@ public final class AcceptanceJudge {
 	 */
 	public Verdict judge(String subjectName, String sourceHint, String mockupPath, List<String> criteria,
 			String judgeModel, String builderModel, String finalAnswer, BooleanSupplier cancel) {
+		return judge(subjectName, sourceHint, mockupPath, criteria, judgeModel, builderModel, finalAnswer, null,
+				cancel);
+	}
+
+	/**
+	 * As {@link #judge(String, String, String, List, String, String, String, BooleanSupplier)},
+	 * plus the contents of files the run generated OUTSIDE the solution project (the
+	 * Cypress specs under {@code jenkins-custom/e2e-test-scripts}), which the judge's
+	 * project tools cannot read (SVY-21659).
+	 *
+	 * @param generatedFiles the quoted files, or {@code null}/blank when none
+	 */
+	public Verdict judge(String subjectName, String sourceHint, String mockupPath, List<String> criteria,
+			String judgeModel, String builderModel, String finalAnswer, String generatedFiles,
+			BooleanSupplier cancel) {
 		if (criteria == null || criteria.isEmpty()) {
 			return Verdict.error("no criteria to judge", null); //$NON-NLS-1$
 		}
@@ -254,7 +269,7 @@ public final class AcceptanceJudge {
 			if (!client.health()) {
 				return Verdict.error("opencode server not ready", null); //$NON-NLS-1$
 			}
-			String prompt = buildPrompt(subjectName, sourceHint, mockupPath, criteria, finalAnswer);
+			String prompt = buildPrompt(subjectName, sourceHint, mockupPath, criteria, finalAnswer, generatedFiles);
 			sessionId = client.createSession("Skill-test acceptance judge"); //$NON-NLS-1$
 			logger.log("[skilltest] acceptance judge: grading " + criteria.size() + " criterion(s) for '" //$NON-NLS-1$ //$NON-NLS-2$
 					+ subjectName + "' as the " + JUDGE_AGENT + " agent, model " + model + " (session " + sessionId //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
@@ -354,6 +369,17 @@ public final class AcceptanceJudge {
 	 */
 	String buildPrompt(String subjectName, String sourceHint, String mockupPath, List<String> criteria,
 			String finalAnswer) {
+		return buildPrompt(subjectName, sourceHint, mockupPath, criteria, finalAnswer, null);
+	}
+
+	/**
+	 * As {@link #buildPrompt(String, String, String, List, String)}, plus files the
+	 * run generated outside the solution project, quoted as the source to grade
+	 * criteria about them (SVY-21659). Unlike the final answer this IS the artifact,
+	 * not a claim about it.
+	 */
+	String buildPrompt(String subjectName, String sourceHint, String mockupPath, List<String> criteria,
+			String finalAnswer, String generatedFiles) {
 		StringBuilder sb = new StringBuilder();
 		sb.append("A previous agent carried out a Servoy skill-test task in the active solution."); //$NON-NLS-1$
 		if (subjectName != null && !subjectName.isBlank()) {
@@ -385,6 +411,13 @@ public final class AcceptanceJudge {
 					.append("agent's own claim, so grade every criterion about built code or artifacts from the source ") //$NON-NLS-1$
 					.append("files, never from this text.\n\n<final_answer>\n").append(answer) //$NON-NLS-1$
 					.append("\n</final_answer>\n"); //$NON-NLS-1$
+		}
+		if (generatedFiles != null && !generatedFiles.isBlank()) {
+			sb.append("\nThe run also generated the files below OUTSIDE the solution project, so your project tools ") //$NON-NLS-1$
+					.append("cannot list or read them. They are quoted here exactly as they are on disk: grade every ") //$NON-NLS-1$
+					.append("criterion about these files (a Cypress spec, its location, selectors and waits) from this ") //$NON-NLS-1$
+					.append("text, and do not look for them in the solution.\n\n<generated_files>\n") //$NON-NLS-1$
+					.append(generatedFiles.strip()).append("\n</generated_files>\n"); //$NON-NLS-1$
 		}
 		sb.append("Decide, criterion by criterion, whether the result meets the acceptance criteria below.\n\n"); //$NON-NLS-1$
 		if (mockupPath != null && !mockupPath.isBlank()) {

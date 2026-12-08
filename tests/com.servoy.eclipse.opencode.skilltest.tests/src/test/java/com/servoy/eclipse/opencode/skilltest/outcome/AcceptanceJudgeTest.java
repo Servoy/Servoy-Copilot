@@ -195,6 +195,28 @@ class AcceptanceJudgeTest {
 		assertEquals(AcceptanceJudge.MAX_FINAL_ANSWER_CHARS, quoted.length(), "quotes exactly the cap");
 	}
 
+	// --- files generated outside the solution project (SVY-21659) ---
+
+	@Test
+	@DisplayName("generated files are quoted as the source to grade, before the criteria")
+	void generatedFilesAreQuoted() {
+		String files = "File `jenkins-custom/e2e-test-scripts/cypress/cy-form/s.greeting.spec.cy.js`:\n```\ncy.get('x')\n```";
+		String p = JUDGE.buildPrompt("greeting", null, null, CRITERIA, null, files);
+		assertTrue(p.contains("<generated_files>\n" + files + "\n</generated_files>"), "quotes the files verbatim");
+		assertTrue(p.contains("OUTSIDE the solution project"), "tells the judge why it cannot read them itself");
+		assertTrue(p.indexOf("</generated_files>") < p.indexOf("Acceptance criteria:"),
+				"the files come before the criteria they are evidence for");
+	}
+
+	@Test
+	@DisplayName("no generated files (null or blank) leaves the prompt exactly as before")
+	void noGeneratedFilesKeepsPromptUnchanged() {
+		String base = JUDGE.buildPrompt("api", "`api.js`", null, CRITERIA, "an answer");
+		assertEquals(base, JUDGE.buildPrompt("api", "`api.js`", null, CRITERIA, "an answer", null), "null adds nothing");
+		assertEquals(base, JUDGE.buildPrompt("api", "`api.js`", null, CRITERIA, "an answer", "  \n "), "blank adds nothing");
+		assertFalse(base.contains("<generated_files>"));
+	}
+
 	// --- verdict parsing ---
 
 	@Test
