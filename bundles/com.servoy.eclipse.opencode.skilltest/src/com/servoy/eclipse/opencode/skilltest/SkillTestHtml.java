@@ -557,6 +557,9 @@ public final class SkillTestHtml {
 			+ ".bubble.prompt{background:#e8f0fe;border:1px solid #d2e3fc;border-radius:8px;padding:8px 10px;white-space:pre-wrap;}"
 			+ ".bubble.outcome-fail{background:#fce8e6;border:1px solid #f3c0bc;border-radius:8px;padding:8px 10px;white-space:pre-wrap;font-family:Consolas,monospace;font-size:11px;}"
 			+ ".bubble.outcome-pass{background:#e6f4ea;border:1px solid #b7dfc3;border-radius:8px;padding:8px 10px;}"
+			// A <pre> keeps the browser's own white-space:pre, so the bubble's pre-wrap never
+			// reached it and a long judge reason ran off the right edge (SVY-21366).
+			+ ".bubble pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;}"
 			+ ".bubble.budget-warn{background:#fef7e0;border:1px solid #f9df8a;color:#8a6d00;border-radius:8px;padding:8px 10px;}"
 			+ "summary.section-summary{font-weight:600;margin:10px 0 4px;color:#5f6368;text-transform:uppercase;font-size:10px;letter-spacing:.5px;cursor:pointer;}"
 			+ "details.oc{border:1px solid #dadce0;border-radius:6px;margin:4px 0;padding:4px 8px;}"

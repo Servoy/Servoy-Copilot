@@ -259,6 +259,24 @@ public final class AcceptanceJudge {
 	public Verdict judge(String subjectName, String sourceHint, String mockupPath, List<String> criteria,
 			String judgeModel, String builderModel, String finalAnswer, String generatedFiles,
 			BooleanSupplier cancel) {
+		return judge(subjectName, sourceHint, mockupPath, criteria, judgeModel, builderModel, finalAnswer,
+				generatedFiles, null, cancel);
+	}
+
+	/**
+	 * As {@link #judge(String, String, String, List, String, String, String, String, BooleanSupplier)},
+	 * plus the solution the test activated BEFORE the builder ran. The judge's tools
+	 * search every open project, and "the active solution" is whatever the builder
+	 * left active, so without a name a same-named file in another project passed
+	 * every criterion while the persist check reported the artifact missing
+	 * (SVY-21366).
+	 *
+	 * @param solutionName the solution the artifact must live in (or one of its
+	 *                     modules), or {@code null}/blank when unknown
+	 */
+	public Verdict judge(String subjectName, String sourceHint, String mockupPath, List<String> criteria,
+			String judgeModel, String builderModel, String finalAnswer, String generatedFiles, String solutionName,
+			BooleanSupplier cancel) {
 		if (criteria == null || criteria.isEmpty()) {
 			return Verdict.error("no criteria to judge", null); //$NON-NLS-1$
 		}
@@ -269,7 +287,8 @@ public final class AcceptanceJudge {
 			if (!client.health()) {
 				return Verdict.error("opencode server not ready", null); //$NON-NLS-1$
 			}
-			String prompt = buildPrompt(subjectName, sourceHint, mockupPath, criteria, finalAnswer, generatedFiles);
+			String prompt = buildPrompt(subjectName, sourceHint, mockupPath, criteria, finalAnswer, generatedFiles,
+					solutionName);
 			sessionId = client.createSession("Skill-test acceptance judge"); //$NON-NLS-1$
 			logger.log("[skilltest] acceptance judge: grading " + criteria.size() + " criterion(s) for '" //$NON-NLS-1$ //$NON-NLS-2$
 					+ subjectName + "' as the " + JUDGE_AGENT + " agent, model " + model + " (session " + sessionId //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
@@ -380,16 +399,38 @@ public final class AcceptanceJudge {
 	 */
 	String buildPrompt(String subjectName, String sourceHint, String mockupPath, List<String> criteria,
 			String finalAnswer, String generatedFiles) {
+		return buildPrompt(subjectName, sourceHint, mockupPath, criteria, finalAnswer, generatedFiles, null);
+	}
+
+	/**
+	 * As {@link #buildPrompt(String, String, String, List, String, String)}, plus
+	 * the solution the artifact must be in (SVY-21366). This is only the per-run
+	 * fact: what a same-named file in another project means is the Judge agent's
+	 * rule ({@code Judge.md}), like every other grading rule. Without a name the
+	 * prompt is exactly as before.
+	 */
+	String buildPrompt(String subjectName, String sourceHint, String mockupPath, List<String> criteria,
+			String finalAnswer, String generatedFiles, String solutionName) {
+		boolean named = solutionName != null && !solutionName.isBlank();
+		String where = named ? "solution `" + solutionName.trim() + "`" : "the active solution"; //$NON-NLS-1$ //$NON-NLS-2$
 		StringBuilder sb = new StringBuilder();
-		sb.append("A previous agent carried out a Servoy skill-test task in the active solution."); //$NON-NLS-1$
+		sb.append("A previous agent carried out a Servoy skill-test task in ").append(where).append('.'); //$NON-NLS-1$
 		if (subjectName != null && !subjectName.isBlank()) {
 			sb.append(" The main artifact it targeted is named `").append(subjectName).append("`"); //$NON-NLS-1$ //$NON-NLS-2$
 			if (sourceHint != null && !sourceHint.isBlank()) {
-				sb.append(" - read its source: ").append(sourceHint).append("."); //$NON-NLS-1$ //$NON-NLS-2$
+				sb.append(" - read its source: ").append(sourceHint) //$NON-NLS-1$
+						.append(named ? " in project `" + solutionName.trim() + "`" : "").append("."); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 			} else {
-				sb.append(" - find and read its source in the active solution."); //$NON-NLS-1$
+				sb.append(" - find and read its source in ").append(where).append('.'); //$NON-NLS-1$
 			}
 			sb.append('\n');
+		} else if (named) {
+			sb.append(" The agent chose the artifact's name itself, so you must DISCOVER what it produced before ") //$NON-NLS-1$
+					.append("you judge - do not assume anything is missing because you were given no name. Call ") //$NON-NLS-1$
+					.append("`servoy-workspace_getProjectLayout` (or `servoy-workspace_findFiles`) on project `") //$NON-NLS-1$
+					.append(solutionName.trim()).append("` to list what it now contains - its `forms/*.frm`, ") //$NON-NLS-1$
+					.append("`valuelists/*.val`, `relations/*.rel`, `menus/*.men` and scope `*.js` files - find the ") //$NON-NLS-1$
+					.append("one the task produced, and read it with `servoy-workspace_readProjectResource`.\n"); //$NON-NLS-1$
 		} else {
 			sb.append(" The agent chose the artifact's name itself, so you must DISCOVER what it produced before ") //$NON-NLS-1$
 					.append("you judge - do not assume anything is missing because you were given no name. Call ") //$NON-NLS-1$
@@ -398,6 +439,7 @@ public final class AcceptanceJudge {
 					.append("`valuelists/*.val`, `relations/*.rel`, `menus/*.men` and scope `*.js` files - find the ") //$NON-NLS-1$
 					.append("one the task produced, and read it with `servoy-workspace_readProjectResource`.\n"); //$NON-NLS-1$
 		}
+
 		if (finalAnswer != null && !finalAnswer.isBlank()) {
 			String answer = finalAnswer.strip();
 			boolean truncated = answer.length() > MAX_FINAL_ANSWER_CHARS;

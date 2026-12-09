@@ -107,6 +107,14 @@ class SkillTestHtmlJudgeTest {
 	}
 
 	@Test
+	@DisplayName("the verdict's <pre> wraps inside its bubble instead of running off the edge")
+	void verdictPreWraps() {
+		// A <pre> keeps the browser default white-space:pre, so the bubble's own pre-wrap
+		// did not reach a long judge reason (SVY-21366).
+		assertTrue(SkillTestHtml.CSS.contains(".bubble pre{white-space:pre-wrap;"), SkillTestHtml.CSS);
+	}
+
+	@Test
 	@DisplayName("judgeFailure extracts the verdict up to the next section")
 	void extractsUpToNextSection() {
 		String diff = SkillTestHtml.JUDGE_FAILED_MARKER + "\n" + VERDICT + "\n--- other section ---\nmore";

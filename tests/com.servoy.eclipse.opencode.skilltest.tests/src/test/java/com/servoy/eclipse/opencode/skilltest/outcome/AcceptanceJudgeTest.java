@@ -217,6 +217,39 @@ class AcceptanceJudgeTest {
 		assertFalse(base.contains("<generated_files>"));
 	}
 
+	// --- the solution the artifact must be in (SVY-21366) ---
+
+	@Test
+	@DisplayName("a named solution binds the source to that project, not to whatever is active after the run")
+	void namedSolutionScopesTheSource() {
+		String p = JUDGE.buildPrompt("tabs_html", "`forms/tabs_html.frm`", null, CRITERIA, null, null, "aiTestSolution");
+		assertTrue(p.contains("in solution `aiTestSolution`"), "names the solution the task ran in");
+		assertTrue(p.contains("`forms/tabs_html.frm` in project `aiTestSolution`"), "binds the file to that project");
+		assertFalse(p.contains("the active solution"), "does not fall back to whatever is active now");
+		// What a same-named file elsewhere means is Judge.md's rule, never restated per run.
+		assertFalse(p.contains("any other project"), "the grading rule stays in the agent definition");
+	}
+
+	@Test
+	@DisplayName("a named solution with no artifact name discovers inside that project, not via getTarget")
+	void namedSolutionDiscoversInThatProject() {
+		String p = JUDGE.buildPrompt(null, null, null, CRITERIA, null, null, "aiTestSolution");
+		assertTrue(p.contains("on project `aiTestSolution`"), "lists the named project's contents");
+		assertFalse(p.contains("servoy-model_getTarget"), "never asks which solution is active after the run");
+		assertTrue(p.toLowerCase().contains("do not assume"), "still warns not to fail for want of a name");
+	}
+
+	@Test
+	@DisplayName("no solution name (null or blank) leaves the prompt exactly as before")
+	void noSolutionKeepsPromptUnchanged() {
+		String base = JUDGE.buildPrompt("api", "`api.js`", null, CRITERIA, "an answer", "files");
+		assertEquals(base, JUDGE.buildPrompt("api", "`api.js`", null, CRITERIA, "an answer", "files", null),
+				"null adds nothing");
+		assertEquals(base, JUDGE.buildPrompt("api", "`api.js`", null, CRITERIA, "an answer", "files", "  "),
+				"blank adds nothing");
+		assertFalse(base.contains("in project `"), "no project binding without a project");
+	}
+
 	// --- verdict parsing ---
 
 	@Test

@@ -274,6 +274,10 @@ public final class SkillTestRunner {
 							: resolveBaselineFolder(baseline);
 					new WorkspaceInputs(logger).stage(baseline.inputs(), inputsFolder);
 				}
+				// The solution the test set up, read BEFORE the builder runs: the builder
+				// can switch the active solution, so reading it after the run would let the
+				// judge grade wherever the builder ended up (SVY-21366).
+				String judgeSolution = judge != null ? activeSolutionName(baseline) : null;
 				sessionId = client.createSession(baseline.title());
 				// Fire-and-poll rather than one long blocking POST: an Orchestrator
 				// baseline fans out into child sub-agent sessions and can run for
@@ -414,7 +418,7 @@ public final class SkillTestRunner {
 					String generatedFiles = judge != null ? readGeneratedCypressFiles(baseline) : null;
 					com.servoy.eclipse.opencode.skilltest.outcome.AcceptanceJudge.Verdict verdict = judge != null
 							? judge.judge(judgeSubjectName, judgeSourceHint, judgeMockupPath, av.criteria(),
-									av.judgeModel(), effectiveModel, finalAnswer, generatedFiles, cancel)
+									av.judgeModel(), effectiveModel, finalAnswer, generatedFiles, judgeSolution, cancel)
 							: com.servoy.eclipse.opencode.skilltest.outcome.AcceptanceJudge.Verdict
 									.error("acceptance judge unavailable (opencode server not ready)", null); //$NON-NLS-1$
 					// Kept for the view whether it passed or failed, so a passing run also
@@ -836,6 +840,26 @@ public final class SkillTestRunner {
 		} catch (IOException | RuntimeException ex) {
 			logger.log("[skilltest] " + baseline.id() + " failed trial: could not save scope files: " + ex.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$
 		}
+	}
+
+	/**
+	 * The solution the acceptance judge grades in: the one active when this is
+	 * called (before the builder runs, after the setup activated the baseline's
+	 * solution), falling back to the baseline's declared solution when no project
+	 * is active or the model is unavailable (SVY-21366).
+	 */
+	private String activeSolutionName(Baseline baseline) {
+		try {
+			IServoyModel model = ServoyModelFinder.getServoyModel();
+			ServoyProject active = model != null ? model.getActiveProject() : null;
+			if (active != null && active.getProject() != null) {
+				return active.getProject().getName();
+			}
+		} catch (RuntimeException | LinkageError ex) {
+			logger.log("[skilltest] " + baseline.id() + ": could not resolve the active solution for the judge: " //$NON-NLS-1$ //$NON-NLS-2$
+					+ ex.getMessage());
+		}
+		return baseline.solution();
 	}
 
 	/**
