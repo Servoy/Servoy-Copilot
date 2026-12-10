@@ -18,6 +18,7 @@ package com.servoy.eclipse.developer.mcp.integrationpde;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.core.resources.IFile;
@@ -41,6 +42,7 @@ import com.servoy.eclipse.developer.mcp.services.MarkdownService;
 import com.servoy.eclipse.developer.mcp.services.ProjectService;
 import com.servoy.eclipse.developer.mcp.services.WorkspaceService;
 import com.servoy.eclipse.model.nature.ServoyProject;
+import com.servoy.j2db.persistence.Solution;
 
 public class CreateSolutionIntegrationTest extends TestUtilitiesClassCopy {
 	private static final String SERVOY_RESOURCES = "servoy_resources";
@@ -129,6 +131,79 @@ public class CreateSolutionIntegrationTest extends TestUtilitiesClassCopy {
 			cleanupProject(moduleName);
 			cleanupProject(parentName);
 		}
+	}
+
+	/**
+	 * SVY-21898 canary: a module created with addDefaultTheme=true must get no
+	 * theme/manifest media.
+	 */
+	@Test
+	public void testCreateSolution_moduleWithDefaultTheme_hasNoThemeMedia() throws Exception {
+		String parentName = "testThemeParent_" + System.currentTimeMillis();
+		String moduleName = "testThemeModule_" + System.currentTimeMillis();
+
+		try {
+			devServer.createSolution(parentName, "ng_client", "true", "true", null);
+			String result = devServer.createSolution(moduleName, "ng_module", "false", "true", parentName);
+			assertFalse(result.startsWith("Error"), "Should not start with Error: " + result);
+
+			pumpEventsUntil(ACTIVATE_SETTLE_MS, () -> {
+				Solution module = getEditingSolution(moduleName);
+				for (String media : themeMediaNames(moduleName)) {
+					assertNull(module.getMedia(media), "Module must not contain media '" + media + "'");
+				}
+				assertNull(module.getStyleSheetID(), "Module must not have a style sheet ID");
+				assertFalse(mediaFileExists(moduleName, moduleName + ".less"), "no .less file on disk for the module");
+				assertFalse(mediaFileExists(moduleName, "manifest.json"), "no manifest.json on disk for the module");
+			});
+		} finally {
+			cleanupProject(moduleName);
+			cleanupProject(parentName);
+		}
+	}
+
+	/**
+	 * SVY-21898 mirror canary: an ng_client with the default theme still gets all
+	 * five media and a style sheet ID.
+	 */
+	@Test
+	public void testCreateSolution_ngClientWithDefaultTheme_hasThemeMedia() throws Exception {
+		String solName = "testThemeNgClient_" + System.currentTimeMillis();
+
+		try {
+			String result = devServer.createSolution(solName, "ng_client", "false", "true", null);
+			assertFalse(result.startsWith("Error"), "Should not start with Error: " + result);
+
+			pumpEventsUntil(ACTIVATE_SETTLE_MS, () -> {
+				Solution sol = getEditingSolution(solName);
+				for (String media : themeMediaNames(solName)) {
+					assertNotNull(sol.getMedia(media), "ng_client must contain media '" + media + "'");
+				}
+				String styleSheetID = sol.getStyleSheetID();
+				assertNotNull(styleSheetID, "ng_client must have a style sheet ID");
+				assertFalse(styleSheetID.isEmpty(), "ng_client style sheet ID must not be empty");
+			});
+		} finally {
+			cleanupProject(solName);
+		}
+	}
+
+	private static String[] themeMediaNames(String solName) {
+		return new String[] { solName + ".less", "solution_properties.less", "variants.json", "manifest.json",
+				"webapp144.png" };
+	}
+
+	private static Solution getEditingSolution(String solName) {
+		ServoyProject sp = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(solName);
+		assertNotNull(sp, "ServoyProject should exist for " + solName);
+		Solution sol = sp.getEditingSolution();
+		assertNotNull(sol, "Editing solution should exist for " + solName);
+		return sol;
+	}
+
+	private static boolean mediaFileExists(String solName, String mediaName) {
+		IProject project = ResourcesPlugin.getWorkspace().getRoot().getProject(solName);
+		return project.getLocation().append("medias").append(mediaName).toFile().exists();
 	}
 
 	@Test

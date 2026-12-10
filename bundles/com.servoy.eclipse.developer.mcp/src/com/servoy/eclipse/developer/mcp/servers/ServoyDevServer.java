@@ -784,14 +784,15 @@ public class ServoyDevServer {
 
 	@Tool(name = "createSolution", description = "Creates a new Servoy solution or module in the workspace, similar to the New Solution wizard. "
 			+ "Creates the Eclipse project with Servoy natures, a resources project reference, "
-			+ "default theme (.less), web app manifest, and optionally activates the solution. "
+			+ "and optionally activates the solution. The default theme (.less, variants) and web app manifest are added only to a main 'ng_client' solution; "
+			+ "modules, services and hooks get none of them (so attaching a module to a parent does not duplicate media). "
 			+ "When creating a module, use addToSolution to attach it to a parent solution. "
 			+ "Unlike createTestSolution, this creates a clean empty solution without test forms or scopes.", type = "object")
 	public String createSolution(
 			@ToolParam(name = "solutionName", description = "Name of the solution to create (e.g. 'my_app', 'customer_portal')", required = true) String solutionName,
 			@ToolParam(name = "solutionType", description = "Solution type: 'ng_client' (default), 'ng_module', 'service', 'pre_import_hook', 'post_import_hook', 'module'. Maps to SolutionMetaData constants.", required = false) String solutionType,
 			@ToolParam(name = "activate", description = "Whether to activate the solution after creation. Default: true.", required = false) String activate,
-			@ToolParam(name = "addDefaultTheme", description = "Whether to add the default .less theme file. Default: true.", required = false) String addDefaultTheme,
+			@ToolParam(name = "addDefaultTheme", description = "Whether to add the default theme (.less, solution_properties.less, variants.json) and the web app manifest/icon. Only applies when solutionType is 'ng_client'; ignored (nothing added) for 'ng_module', 'module', 'service' and the import hooks, as in the New Solution wizard. Default: true.", required = false) String addDefaultTheme,
 			@ToolParam(name = "addToSolution", description = "Parent solution name to add this module to. Only applicable when solutionType is 'module' or 'ng_module'. The module will be added to the parent solution's modules list.", required = false) String addToSolution) {
 		if (solutionName == null || solutionName.isBlank()) {
 			return "Error: solutionName is required.";
@@ -896,6 +897,11 @@ public class ServoyDevServer {
 		}
 	}
 
+	/** Mirrors GenerateSolutionWizardPage.shouldAddDefaultTheme()/shouldAddDefaultWAM() (SVY-21898). */
+	static boolean shouldAddDefaultTheme(int solutionType, boolean requested) {
+		return requested && solutionType == SolutionMetaData.NG_CLIENT_ONLY;
+	}
+
 	private void createSolutionArtifacts(String solutionName, int solutionType, boolean addDefaultTheme)
 			throws RepositoryException {
 		com.servoy.eclipse.model.repository.EclipseRepository repository = (com.servoy.eclipse.model.repository.EclipseRepository) com.servoy.j2db.server.shared.ApplicationServerRegistry
@@ -906,7 +912,8 @@ public class ServoyDevServer {
 		solution.setVersion("1.0");
 		repository.updateRootObject(solution);
 
-		if (addDefaultTheme) {
+		// theme + manifest only for the main ng_client solution, like the wizard (SVY-21898)
+		if (shouldAddDefaultTheme(solutionType, addDefaultTheme)) {
 			IDeveloperServoyModel model = getServoyModel();
 			model.refreshServoyProjects();
 			ServoyProject servoyProject = model.getServoyProject(solutionName);

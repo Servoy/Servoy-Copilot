@@ -20,10 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -33,11 +37,20 @@ import java.lang.reflect.Method;
 import java.util.List;
 
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IWorkspace;
+import org.eclipse.core.resources.IWorkspaceRoot;
+import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.dltk.compiler.problem.DefaultProblem;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 
+import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.developer.mcp.annotations.McpServer;
 import com.servoy.eclipse.developer.mcp.servers.ServoyDevServer;
 import com.servoy.eclipse.developer.mcp.services.FilePathResolver;
@@ -48,6 +61,15 @@ import com.servoy.eclipse.developer.mcp.services.PersistDuplicateService;
 import com.servoy.eclipse.developer.mcp.services.PersistRenameService;
 import com.servoy.eclipse.developer.mcp.services.ScriptContextService;
 import com.servoy.eclipse.developer.mcp.services.ServoyScriptResolver;
+import com.servoy.eclipse.model.nature.ServoyProject;
+import com.servoy.eclipse.model.nature.ServoyResourcesProject;
+import com.servoy.eclipse.model.repository.EclipseRepository;
+import com.servoy.j2db.persistence.IRepository;
+import com.servoy.j2db.persistence.Media;
+import com.servoy.j2db.persistence.Solution;
+import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
+import com.servoy.j2db.util.UUID;
 
 /**
  * Plain-JUnit (Jupiter) unit tests for {@link ServoyDevServer}'s <em>own</em>
@@ -220,6 +242,121 @@ class ServoyDevServerTest
 			assertEquals("post_import_hook",
 				getSolutionTypeName(com.servoy.j2db.persistence.SolutionMetaData.POST_IMPORT_HOOK));
 			assertEquals("ng_client", getSolutionTypeName(-12345), "an unknown numeric type falls back to ng_client");
+		}
+	}
+
+	// =======================================================================
+	// SVY-21898: default theme / manifest only for the main ng_client solution
+	// =======================================================================
+
+	@Nested
+	class DefaultThemeGuard
+	{
+		private static final int THEME_MEDIA_COUNT = 5;
+
+		/**
+		 * Server whose model seam returns a Mockito mock (see
+		 * ServoyDevServer#getServoyModel).
+		 */
+		private static class ModelServer extends ServoyDevServer
+		{
+			private final IDeveloperServoyModel model;
+
+			ModelServer(IDeveloperServoyModel model)
+			{
+				this.model = model;
+			}
+
+			@Override
+			protected IDeveloperServoyModel getServoyModel()
+			{
+				return model;
+			}
+		}
+
+		private IDeveloperServoyModel model;
+		private ServoyProject servoyProject;
+		private Solution editingSolution;
+
+		/**
+		 * Drives the public tool createSolution(activate=false) with the model,
+		 * workspace and repository mocked at the boundary and returns its result.
+		 * editingSolution / servoyProject are available afterwards for verification.
+		 */
+		private String createSolution(String solutionType, String addDefaultTheme) throws Exception
+		{
+			model = mock(IDeveloperServoyModel.class);
+			ServoyResourcesProject resources = mock(ServoyResourcesProject.class);
+			when(resources.getProject()).thenReturn(mock(IProject.class));
+			when(model.getActiveResourcesProject()).thenReturn(resources);
+
+			servoyProject = mock(ServoyProject.class);
+			editingSolution = mock(Solution.class);
+			when(servoyProject.getEditingSolution()).thenReturn(editingSolution);
+			when(model.getServoyProject(anyString())).thenReturn(servoyProject);
+			Media media = mock(Media.class);
+			when(media.getUUID()).thenReturn(new UUID());
+			when(editingSolution.createNewMedia(any(), anyString())).thenReturn(media);
+
+			IWorkspace workspace = mock(IWorkspace.class);
+			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
+			IProject newProject = mock(IProject.class);
+			when(newProject.exists()).thenReturn(false);
+			when(root.getProject(anyString())).thenReturn(newProject);
+			when(workspace.getRoot()).thenReturn(root);
+
+			EclipseRepository repository = mock(EclipseRepository.class);
+			Solution created = mock(Solution.class);
+			when(repository.createNewRootObject(anyString(), eq(IRepository.SOLUTIONS))).thenReturn(created);
+			IApplicationServerSingleton registry = mock(IApplicationServerSingleton.class);
+			when(registry.getDeveloperRepository()).thenReturn(repository);
+
+			try (MockedStatic<ResourcesPlugin> resourcesPlugin = mockStatic(ResourcesPlugin.class);
+				MockedStatic<ApplicationServerRegistry> appServer = mockStatic(ApplicationServerRegistry.class))
+			{
+				resourcesPlugin.when(ResourcesPlugin::getWorkspace).thenReturn(workspace);
+				appServer.when(ApplicationServerRegistry::get).thenReturn(registry);
+				return new ModelServer(model).createSolution("sol_under_test", solutionType, "false", addDefaultTheme, null);
+			}
+		}
+
+		@ParameterizedTest
+		@ValueSource(strings = { "ng_module", "module", "service", "pre_import_hook", "post_import_hook" })
+		@DisplayName("createSolution adds no theme media and no style sheet for a non-ng_client type even when addDefaultTheme=true (SVY-21898)")
+		void nonNgClientTypesGetNoTheme(String type) throws Exception
+		{
+			String result = createSolution(type, "true");
+
+			assertTrue(result.startsWith("Created solution 'sol_under_test'"), "got: " + result);
+			verify(editingSolution, never()).createNewMedia(any(), anyString());
+			verify(editingSolution, never()).setStyleSheetID(any());
+			verify(model, never()).refreshServoyProjects();
+		}
+
+		@ParameterizedTest
+		@NullSource
+		@ValueSource(strings = { "ng_client", "ng_client_only", "", "  ", "unknown" })
+		@DisplayName("createSolution adds the theme media and style sheet for ng_client and for null/blank/unknown types (fall back to ng_client)")
+		void ngClientTypesGetTheme(String type) throws Exception
+		{
+			String result = createSolution(type, "true");
+
+			assertTrue(result.startsWith("Created solution 'sol_under_test'"), "got: " + result);
+			verify(editingSolution, times(THEME_MEDIA_COUNT)).createNewMedia(any(), anyString());
+			verify(editingSolution).setStyleSheetID(anyString());
+			verify(model).refreshServoyProjects();
+		}
+
+		@Test
+		@DisplayName("createSolution adds no theme for ng_client when addDefaultTheme=false")
+		void ngClientWithoutThemeRequested() throws Exception
+		{
+			String result = createSolution("ng_client", "false");
+
+			assertTrue(result.startsWith("Created solution 'sol_under_test'"), "got: " + result);
+			verify(editingSolution, never()).createNewMedia(any(), anyString());
+			verify(editingSolution, never()).setStyleSheetID(any());
+			verify(model, never()).refreshServoyProjects();
 		}
 	}
 
