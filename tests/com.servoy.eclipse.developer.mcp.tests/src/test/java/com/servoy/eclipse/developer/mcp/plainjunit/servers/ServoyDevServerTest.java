@@ -21,8 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -34,20 +36,28 @@ import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 
+import org.eclipse.core.resources.ICommand;
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.IWorkspaceRoot;
+import org.eclipse.core.resources.IWorkspaceRunnable;
 import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.dltk.compiler.problem.DefaultProblem;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
@@ -333,7 +343,9 @@ class ServoyDevServerTest
 		{
 			String result = createSolution(type, "true");
 
-			assertTrue(result.startsWith("Created solution 'sol_under_test'"), "got: " + result);
+			// modules and import hooks report "Created module" (SVY-21842), a service "Created solution"
+			String expectedPrefix = "service".equals(type) ? "Created solution 'sol_under_test'" : "Created module 'sol_under_test'";
+			assertTrue(result.startsWith(expectedPrefix), "got: " + result);
 			verify(editingSolution, never()).createNewMedia(any(), anyString());
 			verify(editingSolution, never()).setStyleSheetID(any());
 			verify(model, never()).refreshServoyProjects();
@@ -363,6 +375,314 @@ class ServoyDevServerTest
 			verify(editingSolution, never()).createNewMedia(any(), anyString());
 			verify(editingSolution, never()).setStyleSheetID(any());
 			verify(model, never()).refreshServoyProjects();
+		}
+	}
+
+	// =======================================================================
+	// SVY-21842: modules and import hooks never change the active solution
+	// =======================================================================
+
+	@Nested
+	class ModuleActivation
+	{
+		private static final String MODULE = "mod_under_test";
+		private static final String PARENT = "parent_sol";
+
+		/**
+		 * Server whose model seam returns a Mockito mock and whose copyNgPackages
+		 * seam records the call instead of reading the wizardpackages on disk.
+		 */
+		private static class ModuleServer extends ServoyDevServer
+		{
+			private final IDeveloperServoyModel model;
+			final List<IFolder> copiedInto = new ArrayList<>();
+
+			ModuleServer(IDeveloperServoyModel model)
+			{
+				this.model = model;
+			}
+
+			@Override
+			protected IDeveloperServoyModel getServoyModel()
+			{
+				return model;
+			}
+
+			@Override
+			protected void copyNgPackages(IFolder ngFolder, IProgressMonitor monitor)
+			{
+				copiedInto.add(ngFolder);
+			}
+		}
+
+		private ServoyProject active;
+		private IDeveloperServoyModel model;
+		private ModuleServer server;
+		private ServoyProject parentProject;
+		private Solution parentSolution;
+		private boolean projectExists;
+
+		private static ServoyProject project(String name)
+		{
+			IProject p = mock(IProject.class);
+			when(p.getName()).thenReturn(name);
+			ServoyProject sp = mock(ServoyProject.class);
+			when(sp.getProject()).thenReturn(p);
+			return sp;
+		}
+
+		/**
+		 * Mocks the model: an existing parent solution PARENT, and as active
+		 * solution PARENT, another solution of the given name, or none (null).
+		 * setActiveProject really changes what getActiveProject returns.
+		 */
+		private void setUpModel(String activeName)
+		{
+			model = mock(IDeveloperServoyModel.class);
+			ServoyResourcesProject resources = mock(ServoyResourcesProject.class);
+			when(resources.getProject()).thenReturn(mock(IProject.class));
+			when(model.getActiveResourcesProject()).thenReturn(resources);
+
+			parentProject = project(PARENT);
+			parentSolution = mock(Solution.class);
+			when(parentProject.getEditingSolution()).thenReturn(parentSolution);
+			when(model.getServoyProject(PARENT)).thenReturn(parentProject);
+
+			active = activeName == null ? null : (PARENT.equals(activeName) ? parentProject : project(activeName));
+			when(model.getActiveProject()).thenReturn(active);
+			server = new ModuleServer(model);
+		}
+
+		/**
+		 * Drives the public tool createSolution (addDefaultTheme=false) with the
+		 * workspace and repository mocked at the boundary. The workspace runnable
+		 * is executed, so createEclipseProjects reaches the ng-packages decision.
+		 */
+		private String createSolution(String type, String activate, String addToSolution) throws Exception
+		{
+			IWorkspace workspace = mock(IWorkspace.class);
+			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
+			IProject newProject = mock(IProject.class);
+			when(newProject.exists()).thenReturn(projectExists);
+			when(newProject.getFile(anyString())).thenReturn(mock(IFile.class));
+			when(newProject.getFolder(anyString())).thenReturn(mock(IFolder.class));
+			when(root.getProject(anyString())).thenReturn(newProject);
+			when(workspace.getRoot()).thenReturn(root);
+			IProjectDescription description = mock(IProjectDescription.class);
+			when(description.newCommand()).thenReturn(mock(ICommand.class));
+			when(workspace.newProjectDescription(anyString())).thenReturn(description);
+
+			EclipseRepository repository = mock(EclipseRepository.class);
+			when(repository.createNewRootObject(anyString(), eq(IRepository.SOLUTIONS))).thenReturn(mock(Solution.class));
+			IApplicationServerSingleton registry = mock(IApplicationServerSingleton.class);
+			when(registry.getDeveloperRepository()).thenReturn(repository);
+
+			try (MockedStatic<ResourcesPlugin> resourcesPlugin = mockStatic(ResourcesPlugin.class);
+				MockedStatic<ApplicationServerRegistry> appServer = mockStatic(ApplicationServerRegistry.class))
+			{
+				resourcesPlugin.when(ResourcesPlugin::getWorkspace).thenReturn(workspace);
+				appServer.when(ApplicationServerRegistry::get).thenReturn(registry);
+				String result = server.createSolution(MODULE, type, activate, "false", addToSolution);
+				if (!projectExists)
+				{
+					// run the workspace runnable(s) createEclipseProjects handed to IWorkspace.run, still inside
+					// the ResourcesPlugin mock, so the ng-packages decision inside them is reached against the
+					// mocked workspace (an Answer reading the invocation arguments is not reachable:
+					// org.mockito.invocation is not imported by the test bundle)
+					ArgumentCaptor<IWorkspaceRunnable> runnables = ArgumentCaptor.forClass(IWorkspaceRunnable.class);
+					verify(workspace, atLeastOnce()).run(runnables.capture(), any(IProgressMonitor.class));
+					for (IWorkspaceRunnable runnable : runnables.getAllValues())
+					{
+						runnable.run(mock(IProgressMonitor.class));
+					}
+				}
+				return result;
+			}
+		}
+
+		@ParameterizedTest
+		@CsvSource({ "ng_module,", "ng_module,true", "ng_module,false", "module,", "module,true", "module,false", "pre_import_hook,",
+			"pre_import_hook,true", "pre_import_hook,false", "post_import_hook,", "post_import_hook,true", "post_import_hook,false" })
+		@DisplayName("a module or import hook is added to the active parent and never activated, for any 'activate' value")
+		void moduleLikeAddedToActiveParentNotActivated(String type, String activate) throws Exception
+		{
+			setUpModel(PARENT);
+
+			String result = createSolution(type, activate, null);
+
+			verify(model, never()).setActiveProject(any(), anyBoolean());
+			verify(parentSolution).setModulesNames(MODULE);
+			verify(parentProject).saveEditingSolutionNodes(any(), eq(true));
+			assertTrue(result.startsWith("Created module '" + MODULE + "' (type: " + type + ") and added it to solution '" + PARENT +
+				"'; active solution unchanged (" + PARENT + ")."), "got: " + result);
+			assertFalse(result.contains("activated solution"), "got: " + result);
+			assertFalse(result.contains("and activated"), "got: " + result);
+
+		}
+
+		@Test
+		@DisplayName("an explicit activate=true for a module adds the 'activate is ignored' note")
+		void explicitActivateTrueAddsNote() throws Exception
+		{
+			setUpModel(PARENT);
+
+			String result = createSolution("ng_module", "true", null);
+
+			assertTrue(result.contains(
+				"\nNote: 'activate' is ignored for modules and import hooks; they are never activated while a solution is active."),
+				"got: " + result);
+		}
+
+		@Test
+		@DisplayName("the default (null) activate for a module adds no 'activate is ignored' note")
+		void defaultActivateAddsNoNote() throws Exception
+		{
+			setUpModel(PARENT);
+
+			String result = createSolution("ng_module", null, null);
+
+			assertFalse(result.contains("'activate' is ignored"), "got: " + result);
+		}
+
+		@Test
+		@DisplayName("addToSolution naming a non-active parent updates that parent but does not switch the active solution")
+		void nonActiveParentUpdatedNotActivated() throws Exception
+		{
+			setUpModel("btn_fixture");
+
+			String result = createSolution("ng_module", null, PARENT);
+
+			verify(model, never()).setActiveProject(any(), anyBoolean());
+			verify(parentSolution).setModulesNames(MODULE);
+			assertTrue(result.startsWith("Created module '" + MODULE + "' (type: ng_module) and added it to solution '" + PARENT +
+				"', which is not the active solution; active solution unchanged (btn_fixture). The module loads only when '" + PARENT +
+				"' is (part of) the active solution."), "got: " + result);
+		}
+
+		@Test
+		@DisplayName("a parent that already lists the module is reported as added, keeps the message and is not changed")
+		void alreadyInModulesList() throws Exception
+		{
+			setUpModel(PARENT);
+			when(parentSolution.getModulesNames()).thenReturn("other," + MODULE);
+
+			String result = createSolution("ng_module", null, null);
+
+			verify(parentSolution, never()).setModulesNames(anyString());
+			verify(model, never()).setActiveProject(any(), anyBoolean());
+			assertTrue(result.startsWith("Created module '" + MODULE + "' (type: ng_module) and added it to solution '" + PARENT + "'"),
+				"got: " + result);
+			assertTrue(result.contains("Module '" + MODULE + "' already in '" + PARENT + "' modules list."), "got: " + result);
+		}
+
+		@Test
+		@DisplayName("a parent that is not found gives the warning line and no activation")
+		void parentNotFoundWarns() throws Exception
+		{
+			setUpModel(PARENT);
+
+			String result = createSolution("ng_module", "true", "missing_parent");
+
+			verify(model, never()).setActiveProject(any(), anyBoolean());
+			assertTrue(result.startsWith("Created module '" + MODULE + "' (type: ng_module); active solution unchanged (" + PARENT + ")."),
+				"got: " + result);
+			assertTrue(result.contains("\nWarning: Parent solution 'missing_parent' not found. Module created but not added."),
+				"got: " + result);
+			assertFalse(result.contains("and activated"), "got: " + result);
+		}
+
+		@ParameterizedTest
+		@NullSource
+		@ValueSource(strings = { "true" })
+		@DisplayName("with no active solution and no addToSolution the new module is activated, like the New Solution wizard")
+		void noActiveSolutionActivatesModule(String activate) throws Exception
+		{
+			setUpModel(null);
+			ServoyProject moduleProject = project(MODULE);
+			when(model.getServoyProject(MODULE)).thenReturn(moduleProject);
+			// none before and during the activation, then the activated module (ends the activation wait)
+			when(model.getActiveProject()).thenReturn(null, null, moduleProject);
+
+			String result = createSolution("ng_module", activate, null);
+
+			verify(model).setActiveProject(moduleProject, true);
+			verify(parentSolution, never()).setModulesNames(anyString());
+			assertTrue(result.startsWith("Created and activated module '" + MODULE +
+				"' (type: ng_module); there was no active solution, so it was activated like the New Solution wizard does."),
+				"got: " + result);
+		}
+
+		@Test
+		@DisplayName("with no active solution, no addToSolution and activate=false the module is neither added nor activated")
+		void noActiveSolutionActivateFalse() throws Exception
+		{
+			setUpModel(null);
+
+			String result = createSolution("ng_module", "false", null);
+
+			verify(model, never()).setActiveProject(any(), anyBoolean());
+			verify(parentSolution, never()).setModulesNames(anyString());
+			assertTrue(result.startsWith(
+				"Created module '" + MODULE + "' (type: ng_module); not added to any solution and not activated (no active solution)."),
+				"got: " + result);
+		}
+
+		@Test
+		@DisplayName("with no active solution a failed activation of the new module is reported, not claimed as activated")
+		void noActiveSolutionActivationFails() throws Exception
+		{
+			setUpModel(null);
+			// getServoyProject(MODULE) stays null, so doActivateSolution returns its 'not found' error
+
+			String result = createSolution("ng_module", null, null);
+
+			verify(model, never()).setActiveProject(any(), anyBoolean());
+			assertTrue(result.startsWith("Created module '" + MODULE + "' (type: ng_module); there was no active solution, but activating it failed:\n" +
+				"Error: Solution '" + MODULE + "' not found in the workspace."), "got: " + result);
+			assertFalse(result.contains("Created and activated"), "got: " + result);
+		}
+
+		@ParameterizedTest
+		@ValueSource(strings = { "ng_module", "module", "pre_import_hook", "post_import_hook" })
+		@DisplayName("an already existing project with a module-like requested type is not activated")
+		void existingModuleLikeNotActivated(String type) throws Exception
+		{
+			setUpModel(PARENT);
+			projectExists = true;
+
+			String result = createSolution(type, "true", null);
+
+			verify(model, never()).setActiveProject(any(), anyBoolean());
+			assertEquals("Solution '" + MODULE + "' already exists. Not activated: a module (or import hook) is never activated; " +
+				"it loads with the active solution (" + PARENT + ").", result);
+		}
+
+		@Test
+		@DisplayName("an already existing project with requested type ng_client is still activated by default")
+		void existingNgClientActivated() throws Exception
+		{
+			setUpModel(PARENT);
+			projectExists = true;
+			ServoyProject existing = project(MODULE);
+			when(model.getServoyProject(MODULE)).thenReturn(existing);
+
+			String result = createSolution("ng_client", null, null);
+
+			verify(model).setActiveProject(existing, true);
+			assertEquals("Solution '" + MODULE + "' already exists. Activated.", result);
+		}
+
+		@ParameterizedTest
+		@CsvSource({ "module,false", "ng_module,false", "ng_client,true", "service,true", "pre_import_hook,true", "post_import_hook,true" })
+		@DisplayName("the default NG web packages are copied for every type except module and ng_module")
+		void ngPackagesCopiedExceptForModules(String type, boolean copied) throws Exception
+		{
+			setUpModel(PARENT);
+
+			String result = createSolution(type, "false", null);
+
+			assertFalse(result.startsWith("Error"), "got: " + result);
+			assertEquals(copied ? 1 : 0, server.copiedInto.size(), "copyNgPackages calls for type " + type);
 		}
 	}
 

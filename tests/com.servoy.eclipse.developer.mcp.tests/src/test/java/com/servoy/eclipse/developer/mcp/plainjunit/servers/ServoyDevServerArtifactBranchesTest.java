@@ -26,9 +26,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
@@ -44,6 +46,7 @@ import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.developer.mcp.servers.ServoyDevServer;
 import com.servoy.eclipse.developer.mcp.services.ServoyArtifactCreationService;
 import com.servoy.eclipse.model.nature.ServoyProject;
+import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Column;
 import com.servoy.j2db.persistence.IServerInternal;
 import com.servoy.j2db.persistence.IServerManagerInternal;
@@ -222,7 +225,7 @@ class ServoyDevServerArtifactBranchesTest
 		private ServoyArtifactCreationService mockForm(String createResult) throws Exception
 		{
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createForm(anyString(), anyString(), anyInt(), anyInt(), any(), any(), any()))
+			when(svc.createForm(anyString(), anyString(), anyInt(), anyInt(), any(), any(), any(), any()))
 				.thenReturn(createResult);
 			return svc;
 		}
@@ -232,13 +235,13 @@ class ServoyDevServerArtifactBranchesTest
 		void bareValidEvent() throws Exception
 		{
 			ServoyArtifactCreationService svc = mockForm("FORM CREATED");
-			when(svc.applyEventsToForm(eq("frm"), any())).thenReturn("wired onShow");
+			when(svc.applyEventsToForm(eq("frm"), any(), isNull())).thenReturn("wired onShow");
 
-			String result = serverWith(svc).createForm("frm", null, null, null, null, null, "onShow", null);
+			String result = serverWith(svc).createForm("frm", null, null, null, null, null, "onShow", null, null);
 
 			@SuppressWarnings("unchecked")
 			ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
-			verify(svc).applyEventsToForm(eq("frm"), captor.capture());
+			verify(svc).applyEventsToForm(eq("frm"), captor.capture(), isNull());
 			assertEquals(Map.of("onShow", "onShow"), captor.getValue(), "bare event maps event name to itself");
 			assertTrue(result.startsWith("FORM CREATED"), "got: " + result);
 			assertTrue(result.contains("wired onShow"), "wired report appended; got: " + result);
@@ -250,13 +253,13 @@ class ServoyDevServerArtifactBranchesTest
 		void eventMethodPair() throws Exception
 		{
 			ServoyArtifactCreationService svc = mockForm("OK");
-			when(svc.applyEventsToForm(eq("frm"), any())).thenReturn("");
+			when(svc.applyEventsToForm(eq("frm"), any(), isNull())).thenReturn("");
 
-			serverWith(svc).createForm("frm", null, null, null, null, null, "onShow:refreshData", null);
+			serverWith(svc).createForm("frm", null, null, null, null, null, "onShow:refreshData", null, null);
 
 			@SuppressWarnings("unchecked")
 			ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
-			verify(svc).applyEventsToForm(eq("frm"), captor.capture());
+			verify(svc).applyEventsToForm(eq("frm"), captor.capture(), isNull());
 			assertEquals(Map.of("onShow", "refreshData"), captor.getValue());
 		}
 
@@ -266,10 +269,10 @@ class ServoyDevServerArtifactBranchesTest
 		{
 			ServoyArtifactCreationService svc = mockForm("OK");
 
-			String result = serverWith(svc).createForm("frm", null, null, null, null, null, "notAnEvent", null);
+			String result = serverWith(svc).createForm("frm", null, null, null, null, null, "notAnEvent", null, null);
 
 			// no valid events -> applyEventsToForm is never called (eventMap empty)
-			verify(svc, never()).applyEventsToForm(anyString(), any());
+			verify(svc, never()).applyEventsToForm(anyString(), any(), any());
 			assertTrue(result.contains(SKIPPED_PREFIX + "notAnEvent"), "got: " + result);
 		}
 
@@ -279,9 +282,9 @@ class ServoyDevServerArtifactBranchesTest
 		{
 			ServoyArtifactCreationService svc = mockForm("OK");
 
-			String result = serverWith(svc).createForm("frm", null, null, null, null, null, "onShow:a:b", null);
+			String result = serverWith(svc).createForm("frm", null, null, null, null, null, "onShow:a:b", null, null);
 
-			verify(svc, never()).applyEventsToForm(anyString(), any());
+			verify(svc, never()).applyEventsToForm(anyString(), any(), any());
 			assertTrue(result.contains(SKIPPED_PREFIX + "onShow:a:b"), "got: " + result);
 		}
 
@@ -290,13 +293,13 @@ class ServoyDevServerArtifactBranchesTest
 		void blankOrNullEvents() throws Exception
 		{
 			ServoyArtifactCreationService svcNull = mockForm("A");
-			String rNull = serverWith(svcNull).createForm("frm", null, null, null, null, null, null, null);
-			verify(svcNull, never()).applyEventsToForm(anyString(), any());
+			String rNull = serverWith(svcNull).createForm("frm", null, null, null, null, null, null, null, null);
+			verify(svcNull, never()).applyEventsToForm(anyString(), any(), any());
 			assertEquals("A", rNull, "no event report for null events");
 
 			ServoyArtifactCreationService svcBlank = mockForm("B");
-			String rBlank = serverWith(svcBlank).createForm("frm", null, null, null, null, null, "   ", null);
-			verify(svcBlank, never()).applyEventsToForm(anyString(), any());
+			String rBlank = serverWith(svcBlank).createForm("frm", null, null, null, null, null, "   ", null, null);
+			verify(svcBlank, never()).applyEventsToForm(anyString(), any(), any());
 			assertEquals("B", rBlank, "no event report for blank events");
 		}
 
@@ -305,14 +308,14 @@ class ServoyDevServerArtifactBranchesTest
 		void mixedEvents() throws Exception
 		{
 			ServoyArtifactCreationService svc = mockForm("OK");
-			when(svc.applyEventsToForm(eq("frm"), any())).thenReturn("wired 2");
+			when(svc.applyEventsToForm(eq("frm"), any(), isNull())).thenReturn("wired 2");
 
 			String result = serverWith(svc)
-				.createForm("frm", null, null, null, null, null, "onShow, onHide:hide, bogus, onLoad:a:b", null);
+				.createForm("frm", null, null, null, null, null, "onShow, onHide:hide, bogus, onLoad:a:b", null, null);
 
 			@SuppressWarnings("unchecked")
 			ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
-			verify(svc).applyEventsToForm(eq("frm"), captor.capture());
+			verify(svc).applyEventsToForm(eq("frm"), captor.capture(), isNull());
 			assertEquals(Map.of("onShow", "onShow", "onHide", "hide"), captor.getValue(),
 				"only the two valid events are wired");
 			assertTrue(result.contains(SKIPPED_PREFIX + "bogus, onLoad:a:b"), "got: " + result);
@@ -325,13 +328,13 @@ class ServoyDevServerArtifactBranchesTest
 			// "onShow:".split(":") == ["onShow"] in Java (trailing empty strings dropped),
 			// so the server takes the kv.length==1 branch: a supported bare event name.
 			ServoyArtifactCreationService svc = mockForm("OK");
-			when(svc.applyEventsToForm(eq("frm"), any())).thenReturn("wired");
+			when(svc.applyEventsToForm(eq("frm"), any(), isNull())).thenReturn("wired");
 
-			serverWith(svc).createForm("frm", null, null, null, null, null, "onShow:", null);
+			serverWith(svc).createForm("frm", null, null, null, null, null, "onShow:", null, null);
 
 			@SuppressWarnings("unchecked")
 			ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
-			verify(svc).applyEventsToForm(eq("frm"), captor.capture());
+			verify(svc).applyEventsToForm(eq("frm"), captor.capture(), isNull());
 			assertEquals(Map.of("onShow", "onShow"), captor.getValue());
 		}
 
@@ -341,9 +344,9 @@ class ServoyDevServerArtifactBranchesTest
 		{
 			ServoyArtifactCreationService svc = mockForm("OK");
 
-			String result = serverWith(svc).createForm("frm", null, null, null, null, null, ":doStuff", null);
+			String result = serverWith(svc).createForm("frm", null, null, null, null, null, ":doStuff", null, null);
 
-			verify(svc, never()).applyEventsToForm(anyString(), any());
+			verify(svc, never()).applyEventsToForm(anyString(), any(), any());
 			assertTrue(result.contains(SKIPPED_PREFIX + ":doStuff"), "got: " + result);
 		}
 	}
@@ -360,14 +363,14 @@ class ServoyDevServerArtifactBranchesTest
 		void allColumns() throws Exception
 		{
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createFormWithFields(eq("frm"), eq("db:/ex/t"), eq("responsive"), isNull()))
+			when(svc.createFormWithFields(eq("frm"), eq("db:/ex/t"), eq("responsive"), isNull(), isNull()))
 				.thenReturn("FIELDS FORM");
 
-			String result = serverWith(svc).createForm("frm", null, "99", "99", "db:/ex/t", null, null, "*");
+			String result = serverWith(svc).createForm("frm", null, "99", "99", "db:/ex/t", null, null, "*", null);
 
-			verify(svc).createFormWithFields("frm", "db:/ex/t", "responsive", null);
+			verify(svc).createFormWithFields("frm", "db:/ex/t", "responsive", null, null);
 			// width/height are ignored on the columns branch, and createForm(..) is not called
-			verify(svc, never()).createForm(anyString(), anyString(), anyInt(), anyInt(), any(), any(), any());
+			verify(svc, never()).createForm(anyString(), anyString(), anyInt(), anyInt(), any(), any(), any(), any());
 			assertEquals("FIELDS FORM", result, "the delegate result is passed through");
 		}
 
@@ -376,13 +379,13 @@ class ServoyDevServerArtifactBranchesTest
 		void columnList() throws Exception
 		{
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createFormWithFields(eq("frm"), eq("db:/ex/t"), eq("css"), any())).thenReturn("OK");
+			when(svc.createFormWithFields(eq("frm"), eq("db:/ex/t"), eq("css"), any(), isNull())).thenReturn("OK");
 
-			serverWith(svc).createForm("frm", "css", null, null, "db:/ex/t", null, null, " a : TEXT , b:INTEGER ,  ");
+			serverWith(svc).createForm("frm", "css", null, null, "db:/ex/t", null, null, " a : TEXT , b:INTEGER ,  ", null);
 
 			@SuppressWarnings("unchecked")
 			ArgumentCaptor<List<String>> captor = ArgumentCaptor.forClass(List.class);
-			verify(svc).createFormWithFields(eq("frm"), eq("db:/ex/t"), eq("css"), captor.capture());
+			verify(svc).createFormWithFields(eq("frm"), eq("db:/ex/t"), eq("css"), captor.capture(), isNull());
 			assertEquals(List.of("a : TEXT", "b:INTEGER"), captor.getValue(),
 				"entries are trimmed and the trailing blank entry is dropped");
 		}
@@ -392,13 +395,13 @@ class ServoyDevServerArtifactBranchesTest
 		void noColumnsDefaults() throws Exception
 		{
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createForm(eq("frm"), eq("css"), eq(640), eq(480), isNull(), isNull(), isNull()))
+			when(svc.createForm(eq("frm"), eq("css"), eq(640), eq(480), isNull(), isNull(), isNull(), isNull()))
 				.thenReturn("EMPTY FORM");
 
-			String result = serverWith(svc).createForm("frm", null, null, null, null, null, null, null);
+			String result = serverWith(svc).createForm("frm", null, null, null, null, null, null, null, null);
 
-			verify(svc).createForm("frm", "css", 640, 480, null, null, null);
-			verify(svc, never()).createFormWithFields(anyString(), any(), anyString(), any());
+			verify(svc).createForm("frm", "css", 640, 480, null, null, null, null);
+			verify(svc, never()).createFormWithFields(anyString(), any(), anyString(), any(), any());
 			assertEquals("EMPTY FORM", result);
 		}
 
@@ -407,13 +410,13 @@ class ServoyDevServerArtifactBranchesTest
 		void noColumnsGivenValues() throws Exception
 		{
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createForm(eq("frm"), eq("responsive"), eq(800), eq(600), eq("db:/ex/t"), eq("baseForm"), isNull()))
+			when(svc.createForm(eq("frm"), eq("responsive"), eq(800), eq(600), eq("db:/ex/t"), eq("baseForm"), isNull(), isNull()))
 				.thenReturn("SIZED FORM");
 
 			String result = serverWith(svc)
-				.createForm("frm", "responsive", "800", "600", "db:/ex/t", "baseForm", null, null);
+				.createForm("frm", "responsive", "800", "600", "db:/ex/t", "baseForm", null, null, null);
 
-			verify(svc).createForm("frm", "responsive", 800, 600, "db:/ex/t", "baseForm", null);
+			verify(svc).createForm("frm", "responsive", 800, 600, "db:/ex/t", "baseForm", null, null);
 			assertEquals("SIZED FORM", result);
 		}
 
@@ -423,11 +426,11 @@ class ServoyDevServerArtifactBranchesTest
 		{
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
 
-			String result = serverWith(svc).createForm("frm", null, "notanumber", null, null, null, null, null);
+			String result = serverWith(svc).createForm("frm", null, "notanumber", null, null, null, null, null, null);
 
 			// Integer.parseInt throws NumberFormatException -> caught -> "Error: " + message
 			assertTrue(result.startsWith("Error:"), "got: " + result);
-			verify(svc, never()).createForm(anyString(), anyString(), anyInt(), anyInt(), any(), any(), any());
+			verify(svc, never()).createForm(anyString(), anyString(), anyInt(), anyInt(), any(), any(), any(), any());
 		}
 
 		@Test
@@ -435,10 +438,10 @@ class ServoyDevServerArtifactBranchesTest
 		void delegateExceptionBecomesError() throws Exception
 		{
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createFormWithFields(anyString(), any(), anyString(), any()))
+			when(svc.createFormWithFields(anyString(), any(), anyString(), any(), any()))
 				.thenThrow(new com.servoy.j2db.persistence.RepositoryException("boom"));
 
-			String result = serverWith(svc).createForm("frm", null, null, null, "db:/ex/t", null, null, "*");
+			String result = serverWith(svc).createForm("frm", null, null, null, "db:/ex/t", null, null, "*", null);
 
 			assertTrue(result.startsWith("Error:") && result.contains("boom"), "got: " + result);
 		}
@@ -467,19 +470,26 @@ class ServoyDevServerArtifactBranchesTest
 		}
 
 		@Test
-		@DisplayName("createRelation returns the duplicate-name error when the editing solution already has the relation")
+		@DisplayName("createRelation returns the duplicate-name error, naming the owner, when the flattened solution already has the relation")
 		void duplicateNameRejected() throws Exception
 		{
-			ServoyProject project = projectWithRelation("r", mock(Relation.class));
+			ServoyProject project = projectWithRelation("r", null);
+			Relation existing = mock(Relation.class);
+			Solution owner = mock(Solution.class);
+			doReturn("btn_fixture").when(owner).getName();
+			doReturn(owner).when(existing).getRootObject();
+			FlattenedSolution fs = mock(FlattenedSolution.class);
+			doReturn(existing).when(fs).getRelation("r");
+			doReturn(fs).when(project).getEditingFlattenedSolution();
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
 
-			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner");
+			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", null);
 
-			assertEquals("Error: Relation 'r' already exists in the active solution.", result);
+			assertEquals("Error: Relation 'r' already exists in solution 'btn_fixture'.", result);
 			// the duplicate guard returns before the collaborator is reached
-			verify(svc, never()).createRelation(anyString(), anyString(), anyString(), any(), any(), any());
+			verify(svc, never()).createRelation(anyString(), anyString(), anyString(), any(), any(), any(), any());
 		}
 
 		@Test
@@ -490,13 +500,13 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner")).thenReturn("RELATION CREATED");
+			when(svc.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", null)).thenReturn("RELATION CREATED");
 
-			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner");
+			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", null);
 
 			assertEquals("RELATION CREATED", result, "the collaborator result is passed through unchanged");
 			// both columns given => no auto-detect => the raw columns reach the collaborator
-			verify(svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner");
+			verify(svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", null);
 		}
 
 		@Test
@@ -506,12 +516,12 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getActiveProject()).thenReturn(null);
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", null)).thenReturn("OK");
+			when(svc.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", null, null)).thenReturn("OK");
 
-			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", null);
+			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", null);
+			verify(svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", null, null);
 		}
 
 		@Test
@@ -523,12 +533,12 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getActiveProject()).thenReturn(project);
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner")).thenReturn("OK");
+			when(svc.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", null)).thenReturn("OK");
 
-			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner");
+			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", null);
 
 			assertEquals("OK", result);
-			verify(svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner");
+			verify(svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", null);
 		}
 
 		@Test
@@ -539,10 +549,10 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation(anyString(), anyString(), anyString(), any(), any(), any()))
+			when(svc.createRelation(anyString(), anyString(), anyString(), any(), any(), any(), any()))
 				.thenThrow(new com.servoy.j2db.persistence.RepositoryException("boom"));
 
-			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner");
+			String result = modelServer(model, svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", null);
 
 			assertTrue(result.startsWith("Error:") && result.contains("boom"), "got: " + result);
 		}
@@ -648,16 +658,16 @@ class ServoyDevServerArtifactBranchesTest
 
 			ServoyProject project = projectNoRelation();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation("r", "db:/srv/customers", "db:/srv/orders", "customer_id", "customers_id", "left outer"))
+			when(svc.createRelation("r", "db:/srv/customers", "db:/srv/orders", "customer_id", "customers_id", "left outer", null))
 				.thenReturn("RELATION CREATED");
 
 			String result = modelServer(modelWith(project), sm, svc)
-				.createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, "left outer");
+				.createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, "left outer", null);
 
 			assertEquals("RELATION CREATED", result);
 			// pkName ':' '<primaryTable>_id' -> customer_id (primary), customers_id (foreign)
 			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", "customer_id", "customers_id",
-				"left outer");
+				"left outer", null);
 		}
 
 		@Test
@@ -674,15 +684,15 @@ class ServoyDevServerArtifactBranchesTest
 
 			ServoyProject project = projectNoRelation();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation("r", "db:/srv/customers", "db:/srv/orders", "customer_id", "customer_id", null))
+			when(svc.createRelation("r", "db:/srv/customers", "db:/srv/orders", "customer_id", "customer_id", null, null))
 				.thenReturn("OK");
 
 			String result = modelServer(modelWith(project), sm, svc)
-				.createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null);
+				.createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null, null);
 
 			assertEquals("OK", result);
 			// both the primary and foreign resolve to the PK name 'customer_id'
-			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", "customer_id", "customer_id", null);
+			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", "customer_id", "customer_id", null, null);
 		}
 
 		@Test
@@ -699,14 +709,14 @@ class ServoyDevServerArtifactBranchesTest
 			ServoyProject project = projectNoRelation();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
 			// supplied primary "pk_given" survives; foreign auto-detected to 'customers_id'
-			when(svc.createRelation("r", "db:/srv/customers", "db:/srv/orders", "pk_given", "customers_id", null))
+			when(svc.createRelation("r", "db:/srv/customers", "db:/srv/orders", "pk_given", "customers_id", null, null))
 				.thenReturn("OK");
 
 			String result = modelServer(modelWith(project), sm, svc)
-				.createRelation("r", "db:/srv/customers", "db:/srv/orders", "pk_given", "   ", null);
+				.createRelation("r", "db:/srv/customers", "db:/srv/orders", "pk_given", "   ", null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", "pk_given", "customers_id", null);
+			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", "pk_given", "customers_id", null, null);
 		}
 
 		@Test
@@ -723,15 +733,15 @@ class ServoyDevServerArtifactBranchesTest
 
 			ServoyProject project = projectNoRelation();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation(eq("r"), eq("db:/srv/customers"), eq("db:/srv/orders"), isNull(), isNull(), isNull()))
+			when(svc.createRelation(eq("r"), eq("db:/srv/customers"), eq("db:/srv/orders"), isNull(), isNull(), isNull(), isNull()))
 				.thenReturn("DELEGATED NULL COLS");
 
 			String result = modelServer(modelWith(project), sm, svc)
-				.createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null);
+				.createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null, null);
 
 			assertEquals("DELEGATED NULL COLS", result);
 			// null auto-result -> both omitted columns remain null (unresolved) at the collaborator
-			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null);
+			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null, null);
 		}
 
 		@Test
@@ -746,13 +756,13 @@ class ServoyDevServerArtifactBranchesTest
 			ServoyProject project = projectNoRelation();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
 			when(svc.createRelation(eq("r"), eq("db:/primarySrv/customers"), eq("db:/foreignSrv/orders"), isNull(),
-				isNull(), isNull())).thenReturn("OK");
+				isNull(), isNull(), isNull())).thenReturn("OK");
 
 			String result = modelServer(modelWith(project), sm, svc)
-				.createRelation("r", "db:/primarySrv/customers", "db:/foreignSrv/orders", null, null, null);
+				.createRelation("r", "db:/primarySrv/customers", "db:/foreignSrv/orders", null, null, null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createRelation("r", "db:/primarySrv/customers", "db:/foreignSrv/orders", null, null, null);
+			verify(svc).createRelation("r", "db:/primarySrv/customers", "db:/foreignSrv/orders", null, null, null, null);
 		}
 
 		@Test
@@ -766,13 +776,13 @@ class ServoyDevServerArtifactBranchesTest
 			ServoyProject project = projectNoRelation();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
 			when(svc.createRelation(eq("r"), eq("db:/primarySrv/customers"), eq("db:/foreignSrv/orders"), isNull(),
-				isNull(), isNull())).thenReturn("OK");
+				isNull(), isNull(), isNull())).thenReturn("OK");
 
 			String result = modelServer(modelWith(project), sm, svc)
-				.createRelation("r", "db:/primarySrv/customers", "db:/foreignSrv/orders", null, null, null);
+				.createRelation("r", "db:/primarySrv/customers", "db:/foreignSrv/orders", null, null, null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createRelation("r", "db:/primarySrv/customers", "db:/foreignSrv/orders", null, null, null);
+			verify(svc).createRelation("r", "db:/primarySrv/customers", "db:/foreignSrv/orders", null, null, null, null);
 		}
 
 		@Test
@@ -784,14 +794,14 @@ class ServoyDevServerArtifactBranchesTest
 
 			ServoyProject project = projectNoRelation();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation(eq("r"), eq("db:/onlyserver"), eq("db:/srv/orders"), isNull(), isNull(), isNull()))
+			when(svc.createRelation(eq("r"), eq("db:/onlyserver"), eq("db:/srv/orders"), isNull(), isNull(), isNull(), isNull()))
 				.thenReturn("OK");
 
 			String result = modelServer(modelWith(project), sm, svc)
-				.createRelation("r", "db:/onlyserver", "db:/srv/orders", null, null, null);
+				.createRelation("r", "db:/onlyserver", "db:/srv/orders", null, null, null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createRelation("r", "db:/onlyserver", "db:/srv/orders", null, null, null);
+			verify(svc).createRelation("r", "db:/onlyserver", "db:/srv/orders", null, null, null, null);
 			// the length guard fires before any server is looked up
 			verify(sm, never()).getServer(anyString(), anyBoolean(), anyBoolean());
 		}
@@ -810,14 +820,14 @@ class ServoyDevServerArtifactBranchesTest
 
 			ServoyProject project = projectNoRelation();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createRelation(eq("r"), eq("db:/srv/customers"), eq("db:/srv/orders"), isNull(), isNull(), isNull()))
+			when(svc.createRelation(eq("r"), eq("db:/srv/customers"), eq("db:/srv/orders"), isNull(), isNull(), isNull(), isNull()))
 				.thenReturn("OK");
 
 			String result = modelServer(modelWith(project), sm, svc)
-				.createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null);
+				.createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null);
+			verify(svc).createRelation("r", "db:/srv/customers", "db:/srv/orders", null, null, null, null);
 		}
 	}
 
@@ -843,18 +853,25 @@ class ServoyDevServerArtifactBranchesTest
 		}
 
 		@Test
-		@DisplayName("createValueList returns the duplicate-name error when the editing solution already has the valuelist")
+		@DisplayName("createValueList returns the duplicate-name error, naming the owner, when the flattened solution already has the valuelist")
 		void duplicateNameRejected() throws Exception
 		{
-			ServoyProject project = projectWithValueList("vl", mock(ValueList.class));
+			ServoyProject project = projectWithValueList("vl", null);
+			ValueList existing = mock(ValueList.class);
+			Solution owner = mock(Solution.class);
+			doReturn("btn_fixture").when(owner).getName();
+			doReturn(owner).when(existing).getRootObject();
+			FlattenedSolution fs = mock(FlattenedSolution.class);
+			doReturn(existing).when(fs).getValueList("vl");
+			doReturn(fs).when(project).getEditingFlattenedSolution();
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
 
-			String result = modelServer(model, svc).createValueList("vl", "custom", "A\nB", null, null, null, null);
+			String result = modelServer(model, svc).createValueList("vl", "custom", "A\nB", null, null, null, null, null);
 
-			assertEquals("Error: ValueList 'vl' already exists in the active solution.", result);
-			verify(svc, never()).createValueList(anyString(), any(), any(), any(), any(), any(), any());
+			assertEquals("Error: ValueList 'vl' already exists in solution 'btn_fixture'.", result);
+			verify(svc, never()).createValueList(anyString(), any(), any(), any(), any(), any(), any(), any());
 		}
 
 		@Test
@@ -865,14 +882,14 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createValueList("vl", "custom", "Active\nInactive", null, null, null, null))
+			when(svc.createValueList("vl", "custom", "Active\nInactive", null, null, null, null, null))
 				.thenReturn("VALUELIST CREATED");
 
 			String result = modelServer(model, svc)
-				.createValueList("vl", "custom", "Active\nInactive", null, null, null, null);
+				.createValueList("vl", "custom", "Active\nInactive", null, null, null, null, null);
 
 			assertEquals("VALUELIST CREATED", result, "the collaborator result is passed through unchanged");
-			verify(svc).createValueList("vl", "custom", "Active\nInactive", null, null, null, null);
+			verify(svc).createValueList("vl", "custom", "Active\nInactive", null, null, null, null, null);
 		}
 
 		@Test
@@ -883,15 +900,15 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createValueList("countries", "database", null, "db:/s/country", null, "name", "code"))
+			when(svc.createValueList("countries", "database", null, "db:/s/country", null, "name", "code", null))
 				.thenReturn("OK");
 
 			String result = modelServer(model, svc)
-				.createValueList("countries", "database", null, "db:/s/country", null, "name", "code");
+				.createValueList("countries", "database", null, "db:/s/country", null, "name", "code", null);
 
 			assertEquals("OK", result);
 			// the server does NOT branch on type - it forwards every argument verbatim
-			verify(svc).createValueList("countries", "database", null, "db:/s/country", null, "name", "code");
+			verify(svc).createValueList("countries", "database", null, "db:/s/country", null, "name", "code", null);
 		}
 
 		@Test
@@ -902,14 +919,14 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createValueList("vl", "related", null, null, "orders_to_lines", "descr", "line_id"))
+			when(svc.createValueList("vl", "related", null, null, "orders_to_lines", "descr", "line_id", null))
 				.thenReturn("OK");
 
 			String result = modelServer(model, svc)
-				.createValueList("vl", "related", null, null, "orders_to_lines", "descr", "line_id");
+				.createValueList("vl", "related", null, null, "orders_to_lines", "descr", "line_id", null);
 
 			assertEquals("OK", result);
-			verify(svc).createValueList("vl", "related", null, null, "orders_to_lines", "descr", "line_id");
+			verify(svc).createValueList("vl", "related", null, null, "orders_to_lines", "descr", "line_id", null);
 		}
 
 		@Test
@@ -920,13 +937,13 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createValueList(eq("vl"), isNull(), eq("A\nB"), isNull(), isNull(), isNull(), isNull()))
+			when(svc.createValueList(eq("vl"), isNull(), eq("A\nB"), isNull(), isNull(), isNull(), isNull(), isNull()))
 				.thenReturn("OK");
 
-			String result = modelServer(model, svc).createValueList("vl", null, "A\nB", null, null, null, null);
+			String result = modelServer(model, svc).createValueList("vl", null, "A\nB", null, null, null, null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createValueList("vl", null, "A\nB", null, null, null, null);
+			verify(svc).createValueList("vl", null, "A\nB", null, null, null, null, null);
 		}
 
 		@Test
@@ -936,12 +953,12 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getActiveProject()).thenReturn(null);
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createValueList("vl", "custom", "A", null, null, null, null)).thenReturn("OK");
+			when(svc.createValueList("vl", "custom", "A", null, null, null, null, null)).thenReturn("OK");
 
-			String result = modelServer(model, svc).createValueList("vl", "custom", "A", null, null, null, null);
+			String result = modelServer(model, svc).createValueList("vl", "custom", "A", null, null, null, null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createValueList("vl", "custom", "A", null, null, null, null);
+			verify(svc).createValueList("vl", "custom", "A", null, null, null, null, null);
 		}
 
 		@Test
@@ -953,12 +970,12 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getActiveProject()).thenReturn(project);
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createValueList("vl", "custom", "A", null, null, null, null)).thenReturn("OK");
+			when(svc.createValueList("vl", "custom", "A", null, null, null, null, null)).thenReturn("OK");
 
-			String result = modelServer(model, svc).createValueList("vl", "custom", "A", null, null, null, null);
+			String result = modelServer(model, svc).createValueList("vl", "custom", "A", null, null, null, null, null);
 
 			assertEquals("OK", result);
-			verify(svc).createValueList("vl", "custom", "A", null, null, null, null);
+			verify(svc).createValueList("vl", "custom", "A", null, null, null, null, null);
 		}
 
 		@Test
@@ -969,12 +986,207 @@ class ServoyDevServerArtifactBranchesTest
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			doReturn(project).when(model).getActiveProject();
 			ServoyArtifactCreationService svc = mock(ServoyArtifactCreationService.class);
-			when(svc.createValueList(anyString(), any(), any(), any(), any(), any(), any()))
+			when(svc.createValueList(anyString(), any(), any(), any(), any(), any(), any(), any()))
 				.thenThrow(new com.servoy.j2db.persistence.RepositoryException("kaboom"));
 
-			String result = modelServer(model, svc).createValueList("vl", "custom", "A", null, null, null, null);
+			String result = modelServer(model, svc).createValueList("vl", "custom", "A", null, null, null, null, null);
 
 			assertTrue(result.startsWith("Error:") && result.contains("kaboom"), "got: " + result);
+		}
+	}
+
+	// =======================================================================
+	// SVY-21842: optional solutionName target, via the getArtifactService()
+	// seam (no reflection)
+	// =======================================================================
+
+	@Nested
+	class SolutionNameTarget
+	{
+		/** A server whose model, server-manager and artifact-service seams return the given mocks. */
+		private static final class SeamServer extends ServoyDevServer
+		{
+			private final IDeveloperServoyModel model;
+			private final IServerManagerInternal serverManager;
+			private final ServoyArtifactCreationService artifactService;
+
+			SeamServer(IDeveloperServoyModel model, IServerManagerInternal serverManager, ServoyArtifactCreationService artifactService)
+			{
+				this.model = model;
+				this.serverManager = serverManager;
+				this.artifactService = artifactService;
+			}
+
+			@Override
+			protected IDeveloperServoyModel getServoyModel()
+			{
+				return model;
+			}
+
+			@Override
+			protected IServerManagerInternal getServerManager()
+			{
+				return serverManager;
+			}
+
+			@Override
+			protected ServoyArtifactCreationService getArtifactService()
+			{
+				return artifactService;
+			}
+		}
+
+		private IDeveloperServoyModel model;
+		private ServoyProject activeProject;
+		private FlattenedSolution fs;
+		private ServoyProject moduleProject;
+		private Solution moduleSolution;
+		private IServerManagerInternal serverManager;
+		private ServoyArtifactCreationService svc;
+		private SeamServer server;
+
+		@org.junit.jupiter.api.BeforeEach
+		void setUp() throws Exception
+		{
+			fs = mock(FlattenedSolution.class);
+			activeProject = mock(ServoyProject.class);
+			doReturn(mock(Solution.class)).when(activeProject).getEditingSolution();
+			doReturn(fs).when(activeProject).getEditingFlattenedSolution();
+			moduleSolution = mock(Solution.class);
+			moduleProject = mock(ServoyProject.class);
+			doReturn(moduleSolution).when(moduleProject).getEditingSolution();
+			model = mock(IDeveloperServoyModel.class);
+			doReturn(activeProject).when(model).getActiveProject();
+			serverManager = mock(IServerManagerInternal.class);
+			svc = mock(ServoyArtifactCreationService.class);
+			doReturn(moduleProject).when(svc).resolveTargetProject("mod");
+			server = new SeamServer(model, serverManager, svc);
+		}
+
+		@Test
+		@DisplayName("createForm passes solutionName through to createForm and applyEventsToForm")
+		void createFormPassesSolutionName() throws Exception
+		{
+			when(svc.createForm("f", "css", 640, 480, null, null, null, "mod")).thenReturn("Form 'f' created successfully in solution 'mod'");
+			when(svc.applyEventsToForm(eq("f"), any(), eq("mod"))).thenReturn("Wired events: onShow -> onShow");
+
+			String result = server.createForm("f", null, null, null, null, null, "onShow", null, "mod");
+
+			verify(svc).createForm("f", "css", 640, 480, null, null, null, "mod");
+			verify(svc).applyEventsToForm(eq("f"), any(), eq("mod"));
+			assertTrue(result.contains("in solution 'mod'") && result.contains("Wired events"), "got: " + result);
+		}
+
+		@Test
+		@DisplayName("createForm with columns passes solutionName through to createFormWithFields")
+		void createFormWithColumnsPassesSolutionName() throws Exception
+		{
+			when(svc.createFormWithFields("f", "db:/s/t", "responsive", null, "mod")).thenReturn("OK");
+
+			String result = server.createForm("f", null, null, null, "db:/s/t", null, null, "*", "mod");
+
+			verify(svc).createFormWithFields("f", "db:/s/t", "responsive", null, "mod");
+			assertEquals("OK", result);
+		}
+
+		@Test
+		@DisplayName("createForm with an 'already exists in solution' result does not wire events")
+		void createFormAlreadyExistsSuppressesEvents() throws Exception
+		{
+			when(svc.createForm(anyString(), anyString(), anyInt(), anyInt(), any(), any(), any(), eq("mod")))
+				.thenReturn("Form 'f' already exists in solution 'other_mod'.");
+
+			String result = server.createForm("f", null, null, null, null, null, "onShow", null, "mod");
+
+			verify(svc, never()).applyEventsToForm(anyString(), any(), any());
+			assertTrue(result.startsWith("Form 'f' already exists in solution 'other_mod'."), "got: " + result);
+			assertTrue(result.contains("Events not applied: the form already exists and was left unchanged."), "got: " + result);
+		}
+
+		@Test
+		@DisplayName("createRelation passes solutionName through to the service")
+		void createRelationPassesSolutionName() throws Exception
+		{
+			when(svc.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", "mod")).thenReturn("REL");
+
+			String result = server.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", "mod");
+
+			verify(svc).resolveTargetProject("mod");
+			verify(svc).createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", "inner", "mod");
+			assertEquals("REL", result);
+		}
+
+		@Test
+		@DisplayName("createValueList passes solutionName through to the service")
+		void createValueListPassesSolutionName() throws Exception
+		{
+			when(svc.createValueList("v", "custom", "A", null, null, null, null, "mod")).thenReturn("VL");
+
+			String result = server.createValueList("v", "custom", "A", null, null, null, null, "mod");
+
+			verify(svc).resolveTargetProject("mod");
+			verify(svc).createValueList("v", "custom", "A", null, null, null, null, "mod");
+			assertEquals("VL", result);
+		}
+
+		@Test
+		@DisplayName("createRelation with an invalid solutionName returns the target error before the duplicate check and auto-detect")
+		void createRelationInvalidTargetFirst() throws Exception
+		{
+			doThrow(new com.servoy.j2db.persistence.RepositoryException("Solution 'x' not found in the workspace.")).when(svc)
+				.resolveTargetProject("x");
+
+			// both columns omitted: auto-detect would run if the target were not resolved first
+			String result = server.createRelation("r", "db:/s/p", "db:/s/f", null, null, null, "x");
+
+			assertEquals("Error: Solution 'x' not found in the workspace.", result);
+			verifyNoInteractions(fs, serverManager);
+			verify(svc, never()).createRelation(anyString(), anyString(), anyString(), any(), any(), any(), any());
+		}
+
+		@Test
+		@DisplayName("createValueList with an invalid solutionName returns the target error before the duplicate check")
+		void createValueListInvalidTargetFirst() throws Exception
+		{
+			doThrow(new com.servoy.j2db.persistence.RepositoryException("Solution 'x' not found in the workspace.")).when(svc)
+				.resolveTargetProject("x");
+
+			String result = server.createValueList("v", "custom", "A", null, null, null, null, "x");
+
+			assertEquals("Error: Solution 'x' not found in the workspace.", result);
+			verifyNoInteractions(fs);
+			verify(svc, never()).createValueList(anyString(), any(), any(), any(), any(), any(), any(), any());
+		}
+
+		@Test
+		@DisplayName("createRelation finds a clash in the target's own solution (import hook, not in the flattened solution)")
+		void createRelationClashInTargetOwnSolution() throws Exception
+		{
+			Relation existing = mock(Relation.class);
+			doReturn(moduleSolution).when(existing).getRootObject();
+			doReturn("hook").when(moduleSolution).getName();
+			doReturn(existing).when(moduleSolution).getRelation("r");
+
+			String result = server.createRelation("r", "db:/s/p", "db:/s/f", "pk", "fk", null, "mod");
+
+			assertEquals("Error: Relation 'r' already exists in solution 'hook'.", result);
+			verify(svc, never()).createRelation(anyString(), anyString(), anyString(), any(), any(), any(), any());
+		}
+
+		@Test
+		@DisplayName("createValueList finds a clash with a valuelist of a module through the flattened solution")
+		void createValueListClashInModule() throws Exception
+		{
+			ValueList existing = mock(ValueList.class);
+			Solution owner = mock(Solution.class);
+			doReturn("other_mod").when(owner).getName();
+			doReturn(owner).when(existing).getRootObject();
+			doReturn(existing).when(fs).getValueList("v");
+
+			String result = server.createValueList("v", "custom", "A", null, null, null, null, "mod");
+
+			assertEquals("Error: ValueList 'v' already exists in solution 'other_mod'.", result);
+			verify(svc, never()).createValueList(anyString(), any(), any(), any(), any(), any(), any(), any());
 		}
 	}
 }

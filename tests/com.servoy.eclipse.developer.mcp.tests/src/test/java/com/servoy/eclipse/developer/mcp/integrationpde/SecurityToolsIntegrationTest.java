@@ -65,7 +65,7 @@ public class SecurityToolsIntegrationTest extends TestUtilitiesClassCopy {
 		activeProject = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
 		assertNotNull(activeProject, "Active project required");
 
-		String formResult = devServer.createForm(TEST_FORM, null, "800", "600", null, null, null, null);
+		String formResult = devServer.createForm(TEST_FORM, null, "800", "600", null, null, null, null, null);
 		assertTrue(!formResult.startsWith("Error") || formResult.contains("already exists"),
 				"Form creation should succeed or already exist: " + formResult);
 	}

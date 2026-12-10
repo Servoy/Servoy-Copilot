@@ -148,6 +148,14 @@ public class ServoyDevServer {
 		return ApplicationServerRegistry.get().getServerManager();
 	}
 
+	/**
+	 * Seam over the artifact creation service used by createForm, createRelation and createValueList, so a
+	 * plain-JUnit test can override it with a Mockito-mocked service. Behaviour-preserving default (SVY-21842).
+	 */
+	protected ServoyArtifactCreationService getArtifactService() {
+		return artifactService;
+	}
+
 	@Tool(name = "ping", description = "Returns a simple pong response to verify the servoy-dev endpoint is alive.", type = "object")
 	public String ping() {
 		return "pong";
@@ -157,7 +165,7 @@ public class ServoyDevServer {
 	// Step 1: Create Eclipse projects + non-Servoy files
 	// -------------------------------------------------------------------------
 
-	private void createEclipseProjects(String solutionName) throws Exception {
+	private void createEclipseProjects(String solutionName, int solutionType) throws Exception {
 		// Resolve resources project - same logic as NewSolutionWizard:
 		// 1. Use active resources project if available
 		// 2. Find existing project named "resources"
@@ -199,7 +207,9 @@ public class ServoyDevServer {
 			IFolder ngFolder = sol.getFolder("ng_web_packages");
 			if (!ngFolder.exists())
 				ngFolder.create(true, true, monitor);
-			copyNgPackages(ngFolder, monitor);
+			// like the New Solution wizard, modules get no default web packages (SVY-21842)
+			if (shouldCopyNgPackages(solutionType))
+				copyNgPackages(ngFolder, monitor);
 
 		}, new NullProgressMonitor());
 
@@ -302,7 +312,11 @@ public class ServoyDevServer {
 		}
 	}
 
-	private void copyNgPackages(IFolder ngFolder, org.eclipse.core.runtime.IProgressMonitor monitor)
+	/**
+	 * Copies the default NG web packages into the new solution's ng_web_packages folder. Protected seam so a
+	 * plain-JUnit test can observe whether it is invoked without touching the ui Activator state on disk.
+	 */
+	protected void copyNgPackages(IFolder ngFolder, org.eclipse.core.runtime.IProgressMonitor monitor)
 			throws CoreException {
 		// Read directly from wizardpackages/ on disk - the source of truth populated at
 		// Servoy Developer startup.
@@ -784,16 +798,18 @@ public class ServoyDevServer {
 
 	@Tool(name = "createSolution", description = "Creates a new Servoy solution or module in the workspace, similar to the New Solution wizard. "
 			+ "Creates the Eclipse project with Servoy natures, a resources project reference, "
-			+ "and optionally activates the solution. The default theme (.less, variants) and web app manifest are added only to a main 'ng_client' solution; "
+			+ "and activates a main solution ('ng_client'/'service') unless activate=false. A module or import hook is added to its parent and is never activated, "
+			+ "and the active solution does not change (only with no active solution at all is a new module activated, as in the New Solution wizard). "
+			+ "Default NG web packages are copied for every type except 'module'/'ng_module'. The default theme (.less, variants) and web app manifest are added only to a main 'ng_client' solution; "
 			+ "modules, services and hooks get none of them (so attaching a module to a parent does not duplicate media). "
 			+ "When creating a module, use addToSolution to attach it to a parent solution. "
 			+ "Unlike createTestSolution, this creates a clean empty solution without test forms or scopes.", type = "object")
 	public String createSolution(
 			@ToolParam(name = "solutionName", description = "Name of the solution to create (e.g. 'my_app', 'customer_portal')", required = true) String solutionName,
 			@ToolParam(name = "solutionType", description = "Solution type: 'ng_client' (default), 'ng_module', 'service', 'pre_import_hook', 'post_import_hook', 'module'. Maps to SolutionMetaData constants.", required = false) String solutionType,
-			@ToolParam(name = "activate", description = "Whether to activate the solution after creation. Default: true.", required = false) String activate,
+			@ToolParam(name = "activate", description = "Whether to activate the new solution after creation. Only applies to 'ng_client' and 'service'. Modules ('module', 'ng_module') and import hooks are never activated when there is an active solution: they are added to the parent solution (addToSolution, default the active solution) and load with it. Only when there is no active solution and no addToSolution is the new module activated (as the New Solution wizard does). Default: true.", required = false) String activate,
 			@ToolParam(name = "addDefaultTheme", description = "Whether to add the default theme (.less, solution_properties.less, variants.json) and the web app manifest/icon. Only applies when solutionType is 'ng_client'; ignored (nothing added) for 'ng_module', 'module', 'service' and the import hooks, as in the New Solution wizard. Default: true.", required = false) String addDefaultTheme,
-			@ToolParam(name = "addToSolution", description = "Parent solution name to add this module to. Only applicable when solutionType is 'module' or 'ng_module'. The module will be added to the parent solution's modules list.", required = false) String addToSolution) {
+			@ToolParam(name = "addToSolution", description = "Parent solution to add this module or import hook to (default: the active solution). The active solution is never changed, even if this parent is not the active solution.", required = false) String addToSolution) {
 		if (solutionName == null || solutionName.isBlank()) {
 			return "Error: solutionName is required.";
 		}
@@ -802,9 +818,16 @@ public class ServoyDevServer {
 		boolean doAddTheme = Optional.ofNullable(addDefaultTheme).map(Boolean::parseBoolean).orElse(true);
 		int type = parseSolutionType(solutionType);
 
+		boolean moduleLike = isModuleLike(type);
+
 		try {
 			IProject existing = ResourcesPlugin.getWorkspace().getRoot().getProject(solutionName);
 			if (existing.exists()) {
+				if (moduleLike) {
+					// decided on the requested type: a module (or import hook) is never activated (SVY-21842)
+					return "Solution '" + solutionName + "' already exists. Not activated: a module (or import hook) is never activated; it loads with the active solution ("
+							+ activeSolutionName() + ").";
+				}
 				if (doActivate) {
 					doActivateSolution(solutionName, true);
 					return "Solution '" + solutionName + "' already exists. Activated.";
@@ -812,7 +835,7 @@ public class ServoyDevServer {
 				return "Solution '" + solutionName + "' already exists.";
 			}
 
-			createEclipseProjects(solutionName);
+			createEclipseProjects(solutionName, type);
 			createSolutionArtifacts(solutionName, type, doAddTheme);
 
 			String gitResult = null;
@@ -820,6 +843,10 @@ public class ServoyDevServer {
 				gitResult = gitService.initRepository(solutionName);
 			} catch (Exception gitEx) {
 				ServoyLog.logError("Git init after createSolution failed", gitEx);
+			}
+
+			if (moduleLike) {
+				return createModuleResult(solutionName, type, activate, doActivate, addToSolution, gitResult);
 			}
 
 			StringBuilder result = new StringBuilder();
@@ -856,6 +883,75 @@ public class ServoyDevServer {
 			ServoyLog.logError("createSolution failed", e);
 			return "Error creating solution: " + e.getMessage();
 		}
+	}
+
+	/**
+	 * Adds a just-created module or import hook to its parent and builds the result text. Never changes the
+	 * active solution; only with no active solution and no addToSolution is the new module activated, like the
+	 * New Solution wizard does (SVY-21842).
+	 */
+	private String createModuleResult(String solutionName, int type, String activate, boolean doActivate,
+			String addToSolution, String gitResult) throws InterruptedException {
+		String typeName = getSolutionTypeName(type);
+		ServoyProject activeBefore = getServoyModel().getActiveProject();
+		String parentSolution = addToSolution != null && !addToSolution.isBlank() ? addToSolution.trim()
+				: (activeBefore != null ? activeBefore.getProject().getName() : null);
+
+		StringBuilder result = new StringBuilder();
+		if (parentSolution == null) {
+			// no active solution and no addToSolution: activate it like the wizard does, unless activate=false
+			if (doActivate) {
+				String activation = doActivateSolution(solutionName, true);
+				if (activation != null && activation.startsWith("Error")) {
+					result.append("Created module '").append(solutionName).append("' (type: ").append(typeName)
+							.append("); there was no active solution, but activating it failed:\n").append(activation);
+				} else {
+					result.append("Created and activated module '").append(solutionName).append("' (type: ").append(typeName)
+							.append("); there was no active solution, so it was activated like the New Solution wizard does.");
+				}
+			} else {
+				result.append("Created module '").append(solutionName).append("' (type: ").append(typeName)
+						.append("); not added to any solution and not activated (no active solution).");
+			}
+		} else {
+			String addModuleResult = addModuleToSolution(solutionName, parentSolution);
+			boolean added = addModuleResult != null && !addModuleResult.startsWith("Warning:");
+			// read the active solution after adding, so the text reflects the real state
+			ServoyProject activeAfter = getServoyModel().getActiveProject();
+			String activeName = activeAfter != null ? activeAfter.getProject().getName() : "(none)";
+			if (added) {
+				result.append("Created module '").append(solutionName).append("' (type: ").append(typeName)
+						.append(") and added it to solution '").append(parentSolution).append("'");
+				if (activeAfter != null && parentSolution.equals(activeName)) {
+					result.append("; active solution unchanged (").append(activeName).append(").");
+				} else {
+					result.append(", which is not the active solution; active solution unchanged (").append(activeName)
+							.append("). The module loads only when '").append(parentSolution)
+							.append("' is (part of) the active solution.");
+				}
+				if (addModuleResult.contains("already in")) {
+					result.append("\n").append(addModuleResult);
+				}
+			} else {
+				result.append("Created module '").append(solutionName).append("' (type: ").append(typeName)
+						.append("); active solution unchanged (").append(activeName).append(").");
+				result.append("\n").append(addModuleResult);
+			}
+			if (activeAfter != null && activate != null && Boolean.parseBoolean(activate)) {
+				result.append(
+						"\nNote: 'activate' is ignored for modules and import hooks; they are never activated while a solution is active.");
+			}
+		}
+		if (gitResult != null) {
+			result.append(" ").append(gitResult);
+		}
+		return result.toString().trim();
+	}
+
+	/** The name of the active solution, or "(none)". */
+	private String activeSolutionName() {
+		ServoyProject activeProject = getServoyModel().getActiveProject();
+		return activeProject != null ? activeProject.getProject().getName() : "(none)";
 	}
 
 	private String addModuleToSolution(String moduleName, String parentSolutionName) {
@@ -900,6 +996,23 @@ public class ServoyDevServer {
 	/** Mirrors GenerateSolutionWizardPage.shouldAddDefaultTheme()/shouldAddDefaultWAM() (SVY-21898). */
 	static boolean shouldAddDefaultTheme(int solutionType, boolean requested) {
 		return requested && solutionType == SolutionMetaData.NG_CLIENT_ONLY;
+	}
+
+	/**
+	 * Whether a solution type is added to a parent solution instead of being activated. Mirrors
+	 * NewSolutionWizard.shouldAddAsModule() without its active-solution part (SVY-21842).
+	 */
+	static boolean isModuleLike(int solutionType) {
+		return solutionType == SolutionMetaData.MODULE || solutionType == SolutionMetaData.NG_MODULE
+				|| solutionType == SolutionMetaData.PRE_IMPORT_HOOK || solutionType == SolutionMetaData.POST_IMPORT_HOOK;
+	}
+
+	/**
+	 * Whether the default NG web packages are copied into a new solution. Mirrors NewSolutionWizard (line 390):
+	 * only 'module' and 'ng_module' get none; import hooks, services and ng_client do (SVY-21842).
+	 */
+	static boolean shouldCopyNgPackages(int solutionType) {
+		return solutionType != SolutionMetaData.MODULE && solutionType != SolutionMetaData.NG_MODULE;
 	}
 
 	private void createSolutionArtifacts(String solutionName, int solutionType, boolean addDefaultTheme)
@@ -1618,7 +1731,7 @@ public class ServoyDevServer {
 	// Servoy Artifact creation tools (Faza 4)
 	// -------------------------------------------------------------------------
 
-	@Tool(name = "createForm", description = "Creates a new Servoy form in the active solution. "
+	@Tool(name = "createForm", description = "Creates a new Servoy form in the active solution, or (with solutionName) in one of its modules, without changing the active solution. "
 			+ "Supports CSS-position and responsive layouts. "
 			+ "Optionally sets dataSource, parent form (inheritance), and event handlers. "
 			+ "Event handlers are auto-created as methods if they don't exist, and are honoured together with 'columns' in the same call. "
@@ -1637,7 +1750,9 @@ public class ServoyDevServer {
 			@ToolParam(name = "dataSource", description = "DataSource (format: 'db:/server_name/table_name')", required = false) String dataSource,
 			@ToolParam(name = "extendsForm", description = "Parent form name for inheritance", required = false) String extendsForm,
 			@ToolParam(name = "events", description = "Comma-separated event handlers. Each entry is either 'event:method' (e.g. 'onShow:refreshData') or a bare event name (e.g. 'onShow'), which uses the event name as the method name. Honoured together with 'columns'. Supported events: onLoad, onUnLoad, onShow, onHide, onBeforeHide, onRecordSelection, onBeforeRecordSelection, onRecordEditStart, onRecordEditStop, onElementDataChange, onElementFocusGained, onElementFocusLost, onResize, onSort.", required = false) String events,
-			@ToolParam(name = "columns", description = "Columns to generate label+field pairs for. Use '*' for all columns from the dataSource table, or a comma-separated list of column names. If omitted, the form is created empty (legacy behavior).", required = false) String columns) {
+			@ToolParam(name = "columns", description = "Columns to generate label+field pairs for. Use '*' for all columns from the dataSource table, or a comma-separated list of column names. If omitted, the form is created empty (legacy behavior).", required = false) String columns,
+			@ToolParam(name = "solutionName", description = "Solution to create the form in: the active solution (default) or one of its modules. "
+					+ "Use this to create in a module; never activate a module (setTarget/activateSolution) for this. Does not change the active solution.", required = false) String solutionName) {
 		try {
 			// Parse events leniently BEFORE the columns branch so they are honoured either way.
 			Map<String, String> eventMap = new java.util.LinkedHashMap<>();
@@ -1675,11 +1790,11 @@ public class ServoyDevServer {
 						if (!col.trim().isEmpty()) columnList.add(col.trim());
 					}
 				}
-				createResult = artifactService.createFormWithFields(name, dataSource, style != null ? style : "responsive", columnList);
+				createResult = getArtifactService().createFormWithFields(name, dataSource, style != null ? style : "responsive", columnList, solutionName);
 			} else {
 				int w = width != null ? Integer.parseInt(width) : 640;
 				int h = height != null ? Integer.parseInt(height) : 480;
-				createResult = artifactService.createForm(name, style != null ? style : "css", w, h, dataSource, extendsForm, null);
+				createResult = getArtifactService().createForm(name, style != null ? style : "css", w, h, dataSource, extendsForm, null, solutionName);
 			}
 
 			StringBuilder result = new StringBuilder(createResult);
@@ -1687,7 +1802,7 @@ public class ServoyDevServer {
 			// Wire events only on a form this call actually created: an "already exists" result must leave the existing form untouched.
 			boolean alreadyExisted = createResult != null && createResult.startsWith("Form '" + name + "' already exists");
 			if (!eventMap.isEmpty() && !alreadyExisted) {
-				String wired = artifactService.applyEventsToForm(name, eventMap);
+				String wired = getArtifactService().applyEventsToForm(name, eventMap, solutionName);
 				if (wired != null && !wired.isBlank()) result.append("\n  ").append(wired);
 			}
 			if (!eventMap.isEmpty() && alreadyExisted) {
@@ -1702,7 +1817,7 @@ public class ServoyDevServer {
 			return "Error: " + e.getMessage();
 		}
 	}
-	@Tool(name = "createRelation", description = "Creates a new Servoy relation in the active solution. "
+	@Tool(name = "createRelation", description = "Creates a new Servoy relation in the active solution, or (with solutionName) in one of its modules, without changing the active solution. "
 			+ "Requires primary and foreign dataSources. "
 			+ "Optionally maps columns and sets join type. "
 			+ "When primaryColumn/foreignColumn are omitted, auto-detects the FK by looking for "
@@ -1714,13 +1829,17 @@ public class ServoyDevServer {
 			@ToolParam(name = "foreignDataSource", description = "Foreign table datasource (format: 'db:/server_name/table_name')", required = true) String foreignDataSource,
 			@ToolParam(name = "primaryColumn", description = "Primary key column name for the join condition. If omitted, auto-detects from the primary table's PK.", required = false) String primaryColumn,
 			@ToolParam(name = "foreignColumn", description = "Foreign key column name for the join condition. If omitted, auto-detects by looking for '<primaryTable>_id' or the PK column name in the foreign table.", required = false) String foreignColumn,
-			@ToolParam(name = "joinType", description = "Join type: 'left outer' (default) or 'inner'", required = false) String joinType) {
+			@ToolParam(name = "joinType", description = "Join type: 'left outer' (default) or 'inner'", required = false) String joinType,
+			@ToolParam(name = "solutionName", description = "Solution to create the relation in: the active solution (default) or one of its modules. "
+					+ "Use this to create in a module; never activate a module (setTarget/activateSolution) for this. Does not change the active solution.", required = false) String solutionName) {
 		try {
-			IDeveloperServoyModel model = getServoyModel();
-			ServoyProject activeProject = model.getActiveProject();
-			if (activeProject != null && activeProject.getEditingSolution() != null
-					&& activeProject.getEditingSolution().getRelation(name) != null) {
-				return "Error: Relation '" + name + "' already exists in the active solution.";
+			// resolve the target first, so an invalid solutionName is reported before any name check or auto-detect
+			ServoyProject target = getArtifactService().resolveTargetProject(solutionName);
+			ServoyProject activeProject = getServoyModel().getActiveProject();
+			String owner = ServoyArtifactCreationService.findExistingOwner(activeProject, target, fs -> fs.getRelation(name),
+					s -> s.getRelation(name));
+			if (owner != null) {
+				return "Error: Relation '" + name + "' already exists in solution '" + owner + "'.";
 			}
 
 			String resolvedPrimaryCol = primaryColumn;
@@ -1736,8 +1855,8 @@ public class ServoyDevServer {
 				}
 			}
 
-			return artifactService.createRelation(name, primaryDataSource, foreignDataSource, resolvedPrimaryCol,
-					resolvedForeignCol, joinType);
+			return getArtifactService().createRelation(name, primaryDataSource, foreignDataSource, resolvedPrimaryCol,
+					resolvedForeignCol, joinType, solutionName);
 		} catch (Exception e) {
 			ServoyLog.logError("Error creating relation: " + name, e);
 			return "Error: " + e.getMessage();
@@ -1782,7 +1901,7 @@ public class ServoyDevServer {
 		}
 	}
 
-	@Tool(name = "createValueList", description = "Creates a new Servoy valuelist in the active solution. "
+	@Tool(name = "createValueList", description = "Creates a new Servoy valuelist in the active solution, or (with solutionName) in one of its modules, without changing the active solution. "
 			+ "Supports types: 'custom' (fixed values), 'database' (table values), 'related' (via relation), 'global_method'. "
 			+ "Returns an error if a valuelist with the same name already exists.", type = "object")
 	public String createValueList(
@@ -1792,16 +1911,20 @@ public class ServoyDevServer {
 			@ToolParam(name = "dataSource", description = "For database type: datasource (format: 'db:/server_name/table_name')", required = false) String dataSource,
 			@ToolParam(name = "relationName", description = "For related type: relation name", required = false) String relationName,
 			@ToolParam(name = "displayColumn", description = "Column to display", required = false) String displayColumn,
-			@ToolParam(name = "returnColumn", description = "Column to return as value", required = false) String returnColumn) {
+			@ToolParam(name = "returnColumn", description = "Column to return as value", required = false) String returnColumn,
+			@ToolParam(name = "solutionName", description = "Solution to create the valuelist in: the active solution (default) or one of its modules. "
+					+ "Use this to create in a module; never activate a module (setTarget/activateSolution) for this. Does not change the active solution.", required = false) String solutionName) {
 		try {
-			IDeveloperServoyModel model = getServoyModel();
-			ServoyProject activeProject = model.getActiveProject();
-			if (activeProject != null && activeProject.getEditingSolution() != null
-					&& activeProject.getEditingSolution().getValueList(name) != null) {
-				return "Error: ValueList '" + name + "' already exists in the active solution.";
+			// resolve the target first, so an invalid solutionName is reported before the name check
+			ServoyProject target = getArtifactService().resolveTargetProject(solutionName);
+			ServoyProject activeProject = getServoyModel().getActiveProject();
+			String owner = ServoyArtifactCreationService.findExistingOwner(activeProject, target, fs -> fs.getValueList(name),
+					s -> s.getValueList(name));
+			if (owner != null) {
+				return "Error: ValueList '" + name + "' already exists in solution '" + owner + "'.";
 			}
-			return artifactService.createValueList(name, type, customValues, dataSource, relationName, displayColumn,
-					returnColumn);
+			return getArtifactService().createValueList(name, type, customValues, dataSource, relationName, displayColumn,
+					returnColumn, solutionName);
 		} catch (Exception e) {
 			ServoyLog.logError("Error creating valuelist: " + name, e);
 			return "Error: " + e.getMessage();

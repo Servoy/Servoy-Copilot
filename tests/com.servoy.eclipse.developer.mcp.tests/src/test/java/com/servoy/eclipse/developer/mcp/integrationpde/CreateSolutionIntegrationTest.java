@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integrationpde;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -127,6 +128,46 @@ public class CreateSolutionIntegrationTest extends TestUtilitiesClassCopy {
 				IProject moduleProject = ResourcesPlugin.getWorkspace().getRoot().getProject(moduleName);
 				assertTrue(moduleProject.exists(), "Module project should exist");
 			});
+		} finally {
+			cleanupProject(moduleName);
+			cleanupProject(parentName);
+		}
+	}
+
+	/**
+	 * SVY-21842 canary: an ng_module created with the default activate and no
+	 * addToSolution is added to the active solution, which stays active, and gets
+	 * no default NG web packages.
+	 */
+	@Test
+	public void testCreateSolution_module_doesNotChangeActiveSolution() throws Exception {
+		String parentName = "testNoActParent_" + System.currentTimeMillis();
+		String moduleName = "testNoActModule_" + System.currentTimeMillis();
+
+		try {
+			devServer.createSolution(parentName, "ng_client", "true", "false", null);
+			pumpEventsUntil(ACTIVATE_SETTLE_MS, () -> {
+				ServoyProject active = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
+				assertNotNull(active, "the parent should be active");
+				assertEquals(parentName, active.getProject().getName());
+			});
+
+			String result = devServer.createSolution(moduleName, "ng_module", null, "false", null);
+
+			assertFalse(result.contains("activated solution"), "Must not claim an activation: " + result);
+			assertTrue(result.startsWith("Created module '" + moduleName + "'"), "got: " + result);
+			assertEquals(parentName,
+					ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject().getProject().getName(),
+					"the active solution must not change");
+			String modules = getEditingSolution(parentName).getModulesNames();
+			assertNotNull(modules, "parent should list modules");
+			assertTrue(java.util.Arrays.asList(modules.split(",")).contains(moduleName), "parent modules: " + modules);
+
+			IProject moduleProject = ResourcesPlugin.getWorkspace().getRoot().getProject(moduleName);
+			for (String pkg : new String[] { "12grid", "bootstrapcomponents", "fontawesome", "servoyextra" }) {
+				assertFalse(moduleProject.getFile("ng_web_packages/" + pkg + ".zip").exists(),
+						"module must not get the default package " + pkg);
+			}
 		} finally {
 			cleanupProject(moduleName);
 			cleanupProject(parentName);

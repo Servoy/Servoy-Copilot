@@ -16,9 +16,14 @@
 */
 package com.servoy.eclipse.developer.mcp.integrationpde;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.swt.widgets.Display;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +34,7 @@ import com.servoy.eclipse.developer.mcp.integrationpde.utils.TestUtilitiesClassC
 import com.servoy.eclipse.developer.mcp.servers.ServoyDevServer;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.Relation;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.ValueList;
@@ -70,7 +76,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 	public void testCreateForm_success() {
 		String formName = "testForm_" + System.currentTimeMillis();
 
-		String result = devServer.createForm(formName, "css", "640", "480", null, null, null, null);
+		String result = devServer.createForm(formName, "css", "640", "480", null, null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Created") || result.contains("success") || result.contains(formName),
@@ -84,7 +90,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 	public void testCreateForm_responsive() {
 		String formName = "testFormResp_" + System.currentTimeMillis();
 
-		String result = devServer.createForm(formName, "responsive", "800", "600", null, null, null, null);
+		String result = devServer.createForm(formName, "responsive", "800", "600", null, null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Created") || result.contains("success") || result.contains(formName),
@@ -98,8 +104,8 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 	public void testCreateForm_duplicate_returnsError() {
 		String formName = "testFormDup_" + System.currentTimeMillis();
 
-		devServer.createForm(formName, "css", "640", "480", null, null, null, null);
-		String result = devServer.createForm(formName, "css", "640", "480", null, null, null, null);
+		devServer.createForm(formName, "css", "640", "480", null, null, null, null, null);
+		String result = devServer.createForm(formName, "css", "640", "480", null, null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Error") || result.contains("already exists"),
@@ -111,7 +117,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 		String formName = "testFormEvents_" + System.currentTimeMillis();
 
 		String result = devServer.createForm(formName, "css", "640", "480", null, null,
-				"onLoad:initForm,onShow:refreshData", null);
+				"onLoad:initForm,onShow:refreshData", null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Created") || result.contains("success") || result.contains(formName),
@@ -123,7 +129,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testCreateForm_nullName_returnsError() {
-		String result = devServer.createForm(null, "css", "640", "480", null, null, null, null);
+		String result = devServer.createForm(null, "css", "640", "480", null, null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Error"), "Should return error for null name: " + result);
@@ -133,7 +139,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 	public void testCreateRelation_success() {
 		String relName = "testRel_" + System.currentTimeMillis();
 
-		String result = devServer.createRelation(relName, "db:/mem/table1", "db:/mem/table2", null, null, null);
+		String result = devServer.createRelation(relName, "db:/mem/table1", "db:/mem/table2", null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Created") || result.contains("success") || result.contains(relName),
@@ -149,7 +155,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 		String relName = "testRelCols_" + System.currentTimeMillis();
 
 		String result = devServer.createRelation(relName, "db:/mem/table1", "db:/mem/table2", "id", "parent_id",
-				"inner");
+				"inner", null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Created") || result.contains("success") || result.contains(relName),
@@ -163,8 +169,8 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 	public void testCreateRelation_duplicate_returnsError() {
 		String relName = "testRelDup_" + System.currentTimeMillis();
 
-		devServer.createRelation(relName, "db:/mem/table1", "db:/mem/table2", null, null, null);
-		String result = devServer.createRelation(relName, "db:/mem/table1", "db:/mem/table2", null, null, null);
+		devServer.createRelation(relName, "db:/mem/table1", "db:/mem/table2", null, null, null, null);
+		String result = devServer.createRelation(relName, "db:/mem/table1", "db:/mem/table2", null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Error") || result.contains("already exists"),
@@ -173,7 +179,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testCreateRelation_nullName_returnsError() {
-		String result = devServer.createRelation(null, "db:/mem/table1", "db:/mem/table2", null, null, null);
+		String result = devServer.createRelation(null, "db:/mem/table1", "db:/mem/table2", null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Error"), "Should return error for null name: " + result);
@@ -184,7 +190,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 		String vlName = "testVL_" + System.currentTimeMillis();
 
 		String result = devServer.createValueList(vlName, "custom", "Active\nInactive\nPending", null, null, null,
-				null);
+				null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Created") || result.contains("success") || result.contains(vlName),
@@ -199,7 +205,7 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 	public void testCreateValueList_database() {
 		String vlName = "testVLDB_" + System.currentTimeMillis();
 
-		String result = devServer.createValueList(vlName, "database", null, "db:/mem/table1", null, "name", "id");
+		String result = devServer.createValueList(vlName, "database", null, "db:/mem/table1", null, "name", "id", null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Created") || result.contains("success") || result.contains(vlName),
@@ -213,8 +219,8 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 	public void testCreateValueList_duplicate_returnsError() {
 		String vlName = "testVLDup_" + System.currentTimeMillis();
 
-		devServer.createValueList(vlName, "custom", "A\nB", null, null, null, null);
-		String result = devServer.createValueList(vlName, "custom", "C\nD", null, null, null, null);
+		devServer.createValueList(vlName, "custom", "A\nB", null, null, null, null, null);
+		String result = devServer.createValueList(vlName, "custom", "C\nD", null, null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Error") || result.contains("already exists"),
@@ -223,10 +229,55 @@ public class CreateArtifactsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testCreateValueList_nullName_returnsError() {
-		String result = devServer.createValueList(null, "custom", "A\nB", null, null, null, null);
+		String result = devServer.createValueList(null, "custom", "A\nB", null, null, null, null, null);
 
 		assertNotNull(result);
 		assertTrue(result.contains("Error"), "Should return error for null name: " + result);
+	}
+
+	/**
+	 * SVY-21842 canary: a form and a valuelist created with solutionName = a module
+	 * that was just added via createSolution land in that module, the active
+	 * solution does not change, and the flattened solution resolves the form (so a
+	 * just-added module is picked up immediately).
+	 */
+	@Test
+	public void testCreateInJustAddedModule_withSolutionName() throws Exception {
+		long now = System.currentTimeMillis();
+		String moduleName = "testArtMod_" + now;
+		String formName = "modForm_" + now;
+		String vlName = "modVL_" + now;
+		String originalModules = activeProject.getEditingSolution().getModulesNames();
+
+		try {
+			String created = devServer.createSolution(moduleName, "ng_module", null, "false", null);
+			assertTrue(created.startsWith("Created module '" + moduleName + "'"), "got: " + created);
+
+			String formResult = devServer.createForm(formName, "css", "640", "480", null, null, null, null, moduleName);
+			assertTrue(formResult.startsWith("Form '" + formName + "' created successfully in solution '" + moduleName + "'"),
+					"got: " + formResult);
+			String vlResult = devServer.createValueList(vlName, "custom", "A\nB", null, null, null, null, moduleName);
+			assertTrue(vlResult.startsWith("ValueList '" + vlName + "' created successfully in solution '" + moduleName + "'"),
+					"got: " + vlResult);
+
+			ServoyProject active = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
+			assertEquals(TEST_SOLUTION, active.getProject().getName(), "the active solution must not change");
+			assertNotNull(active.getEditingFlattenedSolution().getForm(formName),
+					"the flattened solution should resolve the module form");
+			assertNull(active.getEditingSolution().getForm(formName), "the form must not land in the active solution");
+
+			IProject moduleProject = ResourcesPlugin.getWorkspace().getRoot().getProject(moduleName);
+			pumpEventsUntil(10_000, () -> {
+				assertTrue(moduleProject.getFile("forms/" + formName + ".frm").exists(), "the .frm should be in the module");
+				assertTrue(moduleProject.getFile("valuelists/" + vlName + ".val").exists(), "the .val should be in the module");
+			});
+		} finally {
+			Solution parent = activeProject.getEditingSolution();
+			parent.setModulesNames(originalModules);
+			activeProject.saveEditingSolutionNodes(new IPersist[] { parent }, true);
+			IProject moduleProject = ResourcesPlugin.getWorkspace().getRoot().getProject(moduleName);
+			if (moduleProject.exists()) moduleProject.delete(true, new NullProgressMonitor());
+		}
 	}
 
 }

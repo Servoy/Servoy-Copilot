@@ -35,9 +35,13 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.Map;
 
+import org.eclipse.core.resources.IProject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 import com.servoy.base.query.IQueryConstants;
@@ -168,13 +172,16 @@ class ServoyArtifactCreationServiceModelTest {
 		@DisplayName("createForm returns the already-exists message when the editing solution has the form")
 		void duplicateFormReported() throws Exception {
 			Solution solution = mock(Solution.class);
-			doReturn(mock(Form.class)).when(solution).getForm("frm");
+			doReturn("main").when(solution).getName();
+			Form existing = mock(Form.class);
+			doReturn(solution).when(existing).getRootObject();
+			doReturn(existing).when(solution).getForm("frm");
 			ServoyProject project = mock(ServoyProject.class);
 			doReturn(solution).when(project).getEditingSolution();
 
 			String result = serviceWith(modelWith(project)).createForm("frm", null, 0, 0, null, null, null);
 
-			assertEquals("Form 'frm' already exists in the active solution.", result);
+			assertEquals("Form 'frm' already exists in solution 'main'.", result);
 		}
 
 		@Test
@@ -751,6 +758,321 @@ class ServoyArtifactCreationServiceModelTest {
 			// args are (left=10, right=-1, top=20, bottom=-1, width=150, height=30)
 			assertEquals("20px,-1,-1,10px,150px,30px", position(10, -1, 20, -1, 150, 30));
 			assertEquals("0px,0px,0px,0px,0px,0px", position(0, 0, 0, 0, 0, 0));
+		}
+	}
+
+	// -----------------------------------------------------------------------
+	// SVY-21842: create in a module / import hook via solutionName
+	// -----------------------------------------------------------------------
+
+	@Nested
+	class TargetSolution {
+		private ServoyProject activeProject;
+		private Solution activeSolution;
+		private FlattenedSolution fs;
+		private ServoyProject moduleProject;
+		private Solution moduleSolution;
+		private ServoyProject hookProject;
+		private Solution hookSolution;
+		private IDeveloperServoyModel model;
+
+		private ServoyProject project(String name, Solution solution) {
+			IProject p = mock(IProject.class);
+			doReturn(name).when(p).getName();
+			ServoyProject sp = mock(ServoyProject.class);
+			doReturn(p).when(sp).getProject();
+			doReturn(solution).when(sp).getEditingSolution();
+			return sp;
+		}
+
+		private Solution solution(String name) {
+			Solution s = mock(Solution.class);
+			doReturn(name).when(s).getName();
+			return s;
+		}
+
+		/** A persist of the given type whose root object is a solution of the given name. */
+		private <T extends IPersist> T ownedBy(Class<T> type, String owner) {
+			T persist = mock(type);
+			Solution root = solution(owner);
+			doReturn(root).when(persist).getRootObject();
+			return persist;
+		}
+
+		/**
+		 * Active solution 'main' with module 'mod' and import hook 'hook' (all three
+		 * in getModulesOfActiveProject), plus a workspace solution 'other' that is
+		 * not part of the active solution.
+		 */
+		@org.junit.jupiter.api.BeforeEach
+		void setUp() {
+			activeSolution = solution("main");
+			activeProject = project("main", activeSolution);
+			fs = mock(FlattenedSolution.class);
+			doReturn(fs).when(activeProject).getEditingFlattenedSolution();
+			moduleSolution = solution("mod");
+			moduleProject = project("mod", moduleSolution);
+			hookSolution = solution("hook");
+			hookProject = project("hook", hookSolution);
+			model = modelWith(activeProject);
+			doReturn(new ServoyProject[] { activeProject, moduleProject, hookProject }).when(model).getModulesOfActiveProject();
+			ServoyProject other = project("other", solution("other"));
+			doReturn(other).when(model).getServoyProject("other");
+		}
+
+		// ---- resolveTargetProject -------------------------------------------------
+
+		@ParameterizedTest
+		@NullAndEmptySource
+		@ValueSource(strings = { "   " })
+		@DisplayName("resolveTargetProject returns the active project for a null/blank solutionName")
+		void nullOrBlankResolvesToActive(String solutionName) throws Exception {
+			assertSame(activeProject, serviceWith(model).resolveTargetProject(solutionName));
+		}
+
+		@Test
+		@DisplayName("resolveTargetProject returns a module of the active solution by its (trimmed) name")
+		void moduleNameResolvesToModule() throws Exception {
+			assertSame(moduleProject, serviceWith(model).resolveTargetProject(" mod "));
+		}
+
+		@Test
+		@DisplayName("resolveTargetProject accepts an import hook of the active solution")
+		void importHookResolves() throws Exception {
+			assertSame(hookProject, serviceWith(model).resolveTargetProject("hook"));
+		}
+
+		@Test
+		@DisplayName("resolveTargetProject rejects a workspace solution that is not the active solution or one of its modules")
+		void nonModuleWorkspaceSolutionRejected() {
+			RepositoryException ex = assertThrows(RepositoryException.class, () -> serviceWith(model).resolveTargetProject("other"));
+			assertEquals("Solution 'other' is not the active solution or one of its modules (active solution: 'main'). " +
+				"Add it as a module of 'main' first; do not activate it.", ex.getMessage());
+			verify(model, never()).setActiveProject(any(), org.mockito.ArgumentMatchers.anyBoolean());
+		}
+
+		@Test
+		@DisplayName("resolveTargetProject reports an unknown name as not found in the workspace")
+		void unknownNameNotFound() {
+			RepositoryException ex = assertThrows(RepositoryException.class, () -> serviceWith(model).resolveTargetProject("nope"));
+			assertEquals("Solution 'nope' not found in the workspace.", ex.getMessage());
+		}
+
+		@Test
+		@DisplayName("resolveTargetProject throws the existing error when there is no active project")
+		void noActiveProject() {
+			IDeveloperServoyModel noActive = modelWith(null);
+			RepositoryException ex = assertThrows(RepositoryException.class, () -> serviceWith(noActive).resolveTargetProject("mod"));
+			assertEquals("No active Servoy solution project found", ex.getMessage());
+		}
+
+		@Test
+		@DisplayName("resolveTargetProject rejects a module whose editing solution is null")
+		void moduleWithoutEditingSolution() {
+			doReturn(null).when(moduleProject).getEditingSolution();
+			RepositoryException ex = assertThrows(RepositoryException.class, () -> serviceWith(model).resolveTargetProject("mod"));
+			assertEquals("Cannot get editing solution for 'mod'", ex.getMessage());
+		}
+
+		// ---- creation in the module ----------------------------------------------
+
+		@Test
+		@DisplayName("createForm with solutionName=module creates and saves in the module, names it, and activates nothing")
+		void createFormInModule() throws Exception {
+			Form form = mock(Form.class);
+			doReturn(form).when(moduleSolution).createNewForm(any(), any(), anyString(), any(), org.mockito.ArgumentMatchers.anyBoolean(),
+				any());
+
+			String result = serviceWith(model).createForm("f", null, 0, 0, null, null, null, "mod");
+
+			verify(moduleSolution).createNewForm(any(), any(), eq("f"), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+			verify(activeSolution, never()).createNewForm(any(), any(), anyString(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+			verify(moduleProject).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			verify(activeProject, never()).saveEditingSolutionNodes(any(IPersist[].class), org.mockito.ArgumentMatchers.anyBoolean());
+			verify(model, never()).setActiveProject(any(), org.mockito.ArgumentMatchers.anyBoolean());
+			assertEquals("Form 'f' created successfully in solution 'mod' (css, 640x480)", result);
+		}
+
+		@Test
+		@DisplayName("createForm with solutionName=the active solution keeps the unchanged success text")
+		void createFormInActiveKeepsText() throws Exception {
+			doReturn(mock(Form.class)).when(activeSolution).createNewForm(any(), any(), anyString(), any(),
+				org.mockito.ArgumentMatchers.anyBoolean(), any());
+
+			String result = serviceWith(model).createForm("f", null, 0, 0, null, null, null, "main");
+
+			assertEquals("Form 'f' created successfully (css, 640x480)", result);
+		}
+
+		@Test
+		@DisplayName("createFormWithFields with solutionName=module creates and saves in the module")
+		void createFormWithFieldsInModule() throws Exception {
+			Form form = mock(Form.class);
+			doReturn(mock(com.servoy.j2db.persistence.WebComponent.class)).when(form).createNewWebComponent(anyString(), anyString());
+			doReturn(form).when(moduleSolution).createNewForm(any(), any(), anyString(), any(), org.mockito.ArgumentMatchers.anyBoolean(),
+				any());
+			com.servoy.j2db.persistence.Column column = mock(com.servoy.j2db.persistence.Column.class);
+			doReturn("name").when(column).getName();
+			com.servoy.j2db.query.ColumnType columnType = mock(com.servoy.j2db.query.ColumnType.class);
+			doReturn(Integer.valueOf(java.sql.Types.VARCHAR)).when(columnType).getSqlType();
+			doReturn(columnType).when(column).getColumnType();
+			ITable table = mock(ITable.class);
+			doReturn(java.util.List.of(column)).when(table).getColumns();
+			com.servoy.eclipse.model.extensions.IDataSourceManager dsm = mock(com.servoy.eclipse.model.extensions.IDataSourceManager.class);
+			doReturn(table).when(dsm).getDataSource("db:/srv/t");
+			com.servoy.eclipse.model.extensions.IServoyModel finderModel = mock(com.servoy.eclipse.model.extensions.IServoyModel.class);
+			doReturn(dsm).when(finderModel).getDataSourceManager();
+
+			String result;
+			try (org.mockito.MockedStatic<com.servoy.eclipse.model.ServoyModelFinder> finder = org.mockito.Mockito
+				.mockStatic(com.servoy.eclipse.model.ServoyModelFinder.class)) {
+				finder.when(com.servoy.eclipse.model.ServoyModelFinder::getServoyModel).thenReturn(finderModel);
+				result = serviceWith(model).createFormWithFields("f", "db:/srv/t", "css", null, "mod");
+			}
+
+			verify(moduleSolution).createNewForm(any(), any(), eq("f"), eq("db:/srv/t"), eq(true), any());
+			verify(activeSolution, never()).createNewForm(any(), any(), anyString(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+			verify(moduleProject).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			verify(model, never()).setActiveProject(any(), org.mockito.ArgumentMatchers.anyBoolean());
+			assertTrue(result.startsWith("Form 'f' created successfully in solution 'mod' (css-position)"), result);
+		}
+
+		@Test
+		@DisplayName("createRelation with solutionName=module creates and saves in the module")
+		void createRelationInModule() throws Exception {
+			doReturn(mock(Relation.class)).when(moduleSolution).createNewRelation(any(), anyString(), anyString(), anyString(), anyInt());
+
+			String result = serviceWith(model).createRelation("r", "db:/s/p", "db:/s/f", null, null, null, "mod");
+
+			verify(moduleSolution).createNewRelation(any(), eq("r"), eq("db:/s/p"), eq("db:/s/f"), anyInt());
+			verify(activeSolution, never()).createNewRelation(any(), anyString(), anyString(), anyString(), anyInt());
+			verify(moduleProject).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			verify(model, never()).setActiveProject(any(), org.mockito.ArgumentMatchers.anyBoolean());
+			assertTrue(result.startsWith("Relation 'r' created successfully in solution 'mod'\n"), result);
+		}
+
+		@Test
+		@DisplayName("createValueList with solutionName=module creates and saves in the module")
+		void createValueListInModule() throws Exception {
+			doReturn(mock(ValueList.class)).when(moduleSolution).createNewValueList(any(), anyString());
+
+			String result = serviceWith(model).createValueList("v", "custom", "A", null, null, null, null, "mod");
+
+			verify(moduleSolution).createNewValueList(any(), eq("v"));
+			verify(activeSolution, never()).createNewValueList(any(), anyString());
+			verify(moduleProject).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			verify(model, never()).setActiveProject(any(), org.mockito.ArgumentMatchers.anyBoolean());
+			assertEquals("ValueList 'v' created successfully in solution 'mod' (type: custom)", result);
+		}
+
+		@Test
+		@DisplayName("createValueList with an invalid solutionName throws before anything is created")
+		void createValueListInvalidTarget() throws Exception {
+			RepositoryException ex = assertThrows(RepositoryException.class,
+				() -> serviceWith(model).createValueList("v", "custom", "A", null, null, null, null, "other"));
+			assertTrue(ex.getMessage().startsWith("Solution 'other' is not the active solution or one of its modules"), ex.getMessage());
+			verify(activeSolution, never()).createNewValueList(any(), anyString());
+		}
+
+		// ---- duplicates across the flattened solution ------------------------------
+
+		@Test
+		@DisplayName("createForm reports a form of a sibling module (via the flattened solution) as already existing and creates nothing")
+		void duplicateInSiblingModule() throws Exception {
+			Form existing = ownedBy(Form.class, "other_mod");
+			doReturn(existing).when(fs).getForm("n");
+
+			String result = serviceWith(model).createForm("n", null, 0, 0, null, null, null, "mod");
+
+			assertEquals("Form 'n' already exists in solution 'other_mod'.", result);
+			verify(moduleSolution, never()).createNewForm(any(), any(), anyString(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+			verify(moduleProject, never()).saveEditingSolutionNodes(any(IPersist[].class), org.mockito.ArgumentMatchers.anyBoolean());
+		}
+
+		@Test
+		@DisplayName("createForm without solutionName also reports a clash with a form in a module of the active solution")
+		void duplicateInModuleWithoutSolutionName() throws Exception {
+			Form existing = ownedBy(Form.class, "mod");
+			doReturn(existing).when(fs).getForm("n");
+
+			String result = serviceWith(model).createForm("n", null, 0, 0, null, null, null);
+
+			assertEquals("Form 'n' already exists in solution 'mod'.", result);
+			verify(activeSolution, never()).createNewForm(any(), any(), anyString(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+		}
+
+		@Test
+		@DisplayName("createForm in an import hook reports a form of the hook's own solution (not in the flattened solution) as existing")
+		void duplicateInImportHookOwnSolution() throws Exception {
+			Form existing = ownedBy(Form.class, "hook");
+			doReturn(existing).when(hookSolution).getForm("n");
+
+			String result = serviceWith(model).createForm("n", null, 0, 0, null, null, null, "hook");
+
+			assertEquals("Form 'n' already exists in solution 'hook'.", result);
+			verify(hookSolution, never()).createNewForm(any(), any(), anyString(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+		}
+
+		// ---- applyEventsToForm ---------------------------------------------------
+
+		private Form formWithNewMethod() throws Exception {
+			Form form = mock(Form.class);
+			doReturn(Collections.<ScriptMethod> emptyList().iterator()).when(form).getScriptMethods(false);
+			ScriptMethod method = mock(ScriptMethod.class);
+			doReturn(UUID.randomUUID()).when(method).getUUID();
+			doReturn(method).when(form).createNewScriptMethod(any(), anyString());
+			return form;
+		}
+
+		@Test
+		@DisplayName("applyEventsToForm without solutionName saves a module form via the module project")
+		void applyEventsSavesViaOwningModule() throws Exception {
+			Form form = formWithNewMethod();
+			doReturn(moduleSolution).when(form).getRootObject();
+			doReturn(form).when(fs).getForm("mf");
+
+			String result = serviceWith(model).applyEventsToForm("mf", Map.of("onShow", "doShow"));
+
+			verify(form).setOnShowMethodID(anyString());
+			verify(moduleProject).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			verify(activeProject, never()).saveEditingSolutionNodes(any(IPersist[].class), org.mockito.ArgumentMatchers.anyBoolean());
+			assertEquals("Wired events: onShow -> doShow", result);
+		}
+
+		@Test
+		@DisplayName("applyEventsToForm with solutionName=module saves via the module project")
+		void applyEventsWithModuleTarget() throws Exception {
+			Form form = formWithNewMethod();
+			doReturn(form).when(moduleSolution).getForm("mf");
+
+			serviceWith(model).applyEventsToForm("mf", Map.of("onShow", "doShow"), "mod");
+
+			verify(moduleProject).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			verify(activeProject, never()).saveEditingSolutionNodes(any(IPersist[].class), org.mockito.ArgumentMatchers.anyBoolean());
+		}
+
+		@Test
+		@DisplayName("applyEventsToForm with an import-hook target finds the form in the hook's own editing solution, not the flattened one")
+		void applyEventsWithImportHookTarget() throws Exception {
+			Form form = formWithNewMethod();
+			doReturn(form).when(hookSolution).getForm("hf");
+			// the hook is not part of the flattened solution
+			doReturn(null).when(fs).getForm("hf");
+
+			String result = serviceWith(model).applyEventsToForm("hf", Map.of("onShow", "doShow"), "hook");
+
+			verify(form).setOnShowMethodID(anyString());
+			verify(hookProject).saveEditingSolutionNodes(any(IPersist[].class), eq(true));
+			verify(activeProject, never()).saveEditingSolutionNodes(any(IPersist[].class), org.mockito.ArgumentMatchers.anyBoolean());
+			assertEquals("Wired events: onShow -> doShow", result);
+		}
+
+		@Test
+		@DisplayName("applyEventsToForm with a target that lacks the form reports it as not found in that solution")
+		void applyEventsFormNotInTarget() {
+			RepositoryException ex = assertThrows(RepositoryException.class,
+				() -> serviceWith(model).applyEventsToForm("missing", Map.of("onShow", "doShow"), "mod"));
+			assertEquals("Form 'missing' not found in solution 'mod'", ex.getMessage());
 		}
 	}
 

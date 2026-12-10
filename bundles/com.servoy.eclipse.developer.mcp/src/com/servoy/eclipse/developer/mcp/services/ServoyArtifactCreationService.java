@@ -30,6 +30,7 @@ import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IColumnTypes;
 import com.servoy.j2db.persistence.IDataProvider;
 import com.servoy.j2db.persistence.IPersist;
+import com.servoy.j2db.persistence.IRootObject;
 import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.IValidateName;
 import com.servoy.j2db.persistence.LayoutContainer;
@@ -37,6 +38,7 @@ import com.servoy.j2db.persistence.Part;
 import com.servoy.j2db.persistence.Relation;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.ScriptMethod;
+import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.ValueList;
 import com.servoy.j2db.persistence.WebComponent;
 import com.servoy.j2db.util.DataSourceUtils;
@@ -72,23 +74,126 @@ public class ServoyArtifactCreationService
 	}
 
 	// -------------------------------------------------------------------------
+	// Target solution resolution (SVY-21842)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Resolves the solution an artifact is created in: the active solution (when {@code solutionName} is
+	 * null/blank) or one of the solutions returned by {@link IDeveloperServoyModel#getModulesOfActiveProject()}
+	 * (the active solution, its modules and its import hooks), so an artifact can be created in a module
+	 * without changing the active solution.
+	 *
+	 * @param solutionName the target solution name, or null/blank for the active solution
+	 * @return the target project, never null
+	 * @throws RepositoryException when there is no active solution, or the name is not the active solution or
+	 *             one of its modules/import hooks
+	 */
+	public ServoyProject resolveTargetProject(String solutionName) throws RepositoryException
+	{
+		IDeveloperServoyModel servoyModel = getServoyModel();
+		ServoyProject activeProject = servoyModel.getActiveProject();
+		if (activeProject == null)
+			throw new RepositoryException("No active Servoy solution project found");
+		if (solutionName == null || solutionName.isBlank()) return activeProject;
+
+		String name = solutionName.trim();
+		ServoyProject[] modules = servoyModel.getModulesOfActiveProject();
+		if (modules != null)
+		{
+			for (ServoyProject module : modules)
+			{
+				if (module != null && module.getProject() != null && name.equals(module.getProject().getName()))
+				{
+					if (module.getEditingSolution() == null)
+						throw new RepositoryException("Cannot get editing solution for '" + name + "'");
+					return module;
+				}
+			}
+		}
+
+		if (servoyModel.getServoyProject(name) != null)
+		{
+			String activeName = activeProject.getProject().getName();
+			throw new RepositoryException("Solution '" + name + "' is not the active solution or one of its modules (active solution: '" +
+				activeName + "'). Add it as a module of '" + activeName + "' first; do not activate it.");
+		}
+		throw new RepositoryException("Solution '" + name + "' not found in the workspace.");
+	}
+
+	/**
+	 * Looks up a root object (form, relation, valuelist) by name in a source (a flattened solution or a solution).
+	 */
+	@FunctionalInterface
+	public interface PersistLookup<T>
+	{
+		IPersist find(T source) throws RepositoryException;
+	}
+
+	/**
+	 * Returns the name of the solution that already owns a root object with the looked-up name, or null when
+	 * there is none. Checks the active project's editing flattened solution (the active solution plus all its
+	 * modules, where Servoy requires root-object names to be unique) and then the target's own editing solution
+	 * (for import-hook targets, which are not part of the flattened solution).
+	 *
+	 * @param activeProject the active project (may be null)
+	 * @param target the target project (may be null)
+	 * @param inFlattened the lookup in the flattened solution
+	 * @param inTarget the lookup in the target's own editing solution
+	 * @return the owning solution name, or null
+	 * @throws RepositoryException when a lookup fails
+	 */
+	public static String findExistingOwner(ServoyProject activeProject, ServoyProject target,
+		PersistLookup<com.servoy.j2db.FlattenedSolution> inFlattened, PersistLookup<Solution> inTarget) throws RepositoryException
+	{
+		com.servoy.j2db.FlattenedSolution fs = activeProject != null ? activeProject.getEditingFlattenedSolution() : null;
+		IPersist existing = fs != null ? inFlattened.find(fs) : null;
+		ServoyProject fallbackOwner = activeProject;
+		if (existing == null && target != null && target.getEditingSolution() != null)
+		{
+			existing = inTarget.find(target.getEditingSolution());
+			fallbackOwner = target;
+		}
+		if (existing == null) return null;
+		IRootObject root = existing.getRootObject();
+		if (root != null && root.getName() != null) return root.getName();
+		return fallbackOwner != null && fallbackOwner.getProject() != null ? fallbackOwner.getProject().getName() : "?";
+	}
+
+	/** Returns " in solution '&lt;target&gt;'" when the target is not the active solution, otherwise "". */
+	private static String inSolutionSuffix(ServoyProject target, ServoyProject activeProject)
+	{
+		if (target == null || target.getProject() == null) return "";
+		if (activeProject != null && activeProject.getProject() != null &&
+			target.getProject().getName().equals(activeProject.getProject().getName())) return "";
+		return " in solution '" + target.getProject().getName() + "'";
+	}
+
+	// -------------------------------------------------------------------------
 	// Form creation
 	// -------------------------------------------------------------------------
 
 	public String createForm(String name, String style, int width, int height, String dataSource,
 		String extendsForm, Map<String, String> events) throws RepositoryException
 	{
+		return createForm(name, style, width, height, dataSource, extendsForm, events, null);
+	}
+
+	public String createForm(String name, String style, int width, int height, String dataSource,
+		String extendsForm, Map<String, String> events, String solutionName) throws RepositoryException
+	{
 		IDeveloperServoyModel servoyModel = getServoyModel();
-		ServoyProject project = servoyModel.getActiveProject();
-		if (project == null || project.getEditingSolution() == null)
+		ServoyProject project = resolveTargetProject(solutionName);
+		ServoyProject activeProject = servoyModel.getActiveProject();
+		if (project.getEditingSolution() == null)
 			throw new RepositoryException("No active Servoy solution project found");
 
 		if (name == null || name.isBlank())
 			throw new RepositoryException("Form name is required");
 
-		// Check if form already exists
-		if (project.getEditingSolution().getForm(name) != null)
-			return "Form '" + name + "' already exists in the active solution.";
+		// Check if form already exists anywhere in the active solution, its modules or the target
+		String owner = findExistingOwner(activeProject, project, fs -> fs.getForm(name), s -> s.getForm(name));
+		if (owner != null)
+			return "Form '" + name + "' already exists in solution '" + owner + "'.";
 
 		IValidateName validator = servoyModel.getNameValidator();
 		Dimension size = new Dimension(width > 0 ? width : 640, height > 0 ? height : 480);
@@ -114,7 +219,7 @@ public class ServoyArtifactCreationService
 		// solution's own getForm misses module forms).
 		if (extendsForm != null && !extendsForm.isBlank())
 		{
-			com.servoy.j2db.FlattenedSolution fs = project.getEditingFlattenedSolution();
+			com.servoy.j2db.FlattenedSolution fs = activeProject != null ? activeProject.getEditingFlattenedSolution() : null;
 			Form parentForm = fs != null ? fs.getForm(extendsForm) : null;
 			if (parentForm != null)
 			{
@@ -145,7 +250,7 @@ public class ServoyArtifactCreationService
 		project.saveEditingSolutionNodes(new IPersist[] { form }, true);
 
 		StringBuilder result = new StringBuilder();
-		result.append("Form '").append(name).append("' created successfully");
+		result.append("Form '").append(name).append("' created successfully").append(inSolutionSuffix(project, activeProject));
 		result.append(" (").append(isResponsive ? "responsive" : "css").append(", ").append(size.width).append("x").append(size.height).append(")");
 		if (dataSource != null) result.append("\n  DataSource: ").append(dataSource);
 		if (extendsForm != null && !extendsForm.isBlank()) result.append("\n  Extends: ").append(extendsForm);
@@ -159,9 +264,16 @@ public class ServoyArtifactCreationService
 	public String createRelation(String name, String primaryDataSource, String foreignDataSource,
 		String primaryColumn, String foreignColumn, String joinType) throws RepositoryException
 	{
+		return createRelation(name, primaryDataSource, foreignDataSource, primaryColumn, foreignColumn, joinType, null);
+	}
+
+	public String createRelation(String name, String primaryDataSource, String foreignDataSource,
+		String primaryColumn, String foreignColumn, String joinType, String solutionName) throws RepositoryException
+	{
 		IDeveloperServoyModel servoyModel = getServoyModel();
-		ServoyProject project = servoyModel.getActiveProject();
-		if (project == null || project.getEditingSolution() == null)
+		ServoyProject project = resolveTargetProject(solutionName);
+		ServoyProject activeProject = servoyModel.getActiveProject();
+		if (project.getEditingSolution() == null)
 			throw new RepositoryException("No active Servoy solution project found");
 
 		if (name == null || name.isBlank())
@@ -231,7 +343,7 @@ public class ServoyArtifactCreationService
 		project.saveEditingSolutionNodes(new IPersist[] { relation }, true);
 
 		StringBuilder result = new StringBuilder();
-		result.append("Relation '").append(name).append("' created successfully");
+		result.append("Relation '").append(name).append("' created successfully").append(inSolutionSuffix(project, activeProject));
 		result.append("\n  Primary: ").append(primaryDataSource);
 		result.append("\n  Foreign: ").append(foreignDataSource);
 		if (primaryColumn != null && foreignColumn != null)
@@ -257,9 +369,16 @@ public class ServoyArtifactCreationService
 	public String createValueList(String name, String type, String customValues, String dataSource,
 		String relationName, String displayColumn, String returnColumn) throws RepositoryException
 	{
+		return createValueList(name, type, customValues, dataSource, relationName, displayColumn, returnColumn, null);
+	}
+
+	public String createValueList(String name, String type, String customValues, String dataSource,
+		String relationName, String displayColumn, String returnColumn, String solutionName) throws RepositoryException
+	{
 		IDeveloperServoyModel servoyModel = getServoyModel();
-		ServoyProject project = servoyModel.getActiveProject();
-		if (project == null || project.getEditingSolution() == null)
+		ServoyProject project = resolveTargetProject(solutionName);
+		ServoyProject activeProject = servoyModel.getActiveProject();
+		if (project.getEditingSolution() == null)
 			throw new RepositoryException("No active Servoy solution project found");
 
 		if (name == null || name.isBlank())
@@ -306,7 +425,7 @@ public class ServoyArtifactCreationService
 
 		project.saveEditingSolutionNodes(new IPersist[] { vl }, true);
 
-		String vlResult = "ValueList '" + name + "' created successfully (type: " + vlType + ")";
+		String vlResult = "ValueList '" + name + "' created successfully" + inSolutionSuffix(project, activeProject) + " (type: " + vlType + ")";
 		if (tableWarning != null) vlResult += "\n  WARNING: " + tableWarning;
 		return vlResult;
 	}
@@ -317,9 +436,16 @@ public class ServoyArtifactCreationService
 
 	public String createFormWithFields(String name, String dataSource, String style, List<String> columns) throws RepositoryException
 	{
+		return createFormWithFields(name, dataSource, style, columns, null);
+	}
+
+	public String createFormWithFields(String name, String dataSource, String style, List<String> columns, String solutionName)
+		throws RepositoryException
+	{
 		IDeveloperServoyModel servoyModel = getServoyModel();
-		ServoyProject project = servoyModel.getActiveProject();
-		if (project == null || project.getEditingSolution() == null)
+		ServoyProject project = resolveTargetProject(solutionName);
+		ServoyProject activeProject = servoyModel.getActiveProject();
+		if (project.getEditingSolution() == null)
 			throw new RepositoryException("No active Servoy solution project found");
 
 		if (name == null || name.isBlank())
@@ -329,8 +455,9 @@ public class ServoyArtifactCreationService
 
 		dataSource = correctDataSource(dataSource);
 
-		if (project.getEditingSolution().getForm(name) != null)
-			return "Form '" + name + "' already exists in the active solution.";
+		String owner = findExistingOwner(activeProject, project, fs -> fs.getForm(name), s -> s.getForm(name));
+		if (owner != null)
+			return "Form '" + name + "' already exists in solution '" + owner + "'.";
 
 		String tableName = DataSourceUtils.getDataSourceTableName(dataSource);
 
@@ -438,7 +565,7 @@ public class ServoyArtifactCreationService
 		project.saveEditingSolutionNodes(new IPersist[] { form }, true);
 
 		StringBuilder result = new StringBuilder();
-		result.append("Form '").append(name).append("' created successfully");
+		result.append("Form '").append(name).append("' created successfully").append(inSolutionSuffix(project, activeProject));
 		result.append(" (").append(isResponsive ? "responsive 12grid" : "css-position").append(")");
 		result.append("\n  DataSource: ").append(dataSource);
 		result.append("\n  Fields (").append(addedFields.size()).append("): ").append(String.join(", ", addedFields));
@@ -663,15 +790,39 @@ public class ServoyArtifactCreationService
 	 */
 	public String applyEventsToForm(String formName, Map<String, String> events) throws RepositoryException
 	{
+		return applyEventsToForm(formName, events, null);
+	}
+
+	/**
+	 * Same as {@link #applyEventsToForm(String, Map)}, saving through the project that owns the form: the
+	 * {@code solutionName} target when given, otherwise the solution of the form (matched against
+	 * {@link IDeveloperServoyModel#getModulesOfActiveProject()}), falling back to the active project.
+	 */
+	public String applyEventsToForm(String formName, Map<String, String> events, String solutionName) throws RepositoryException
+	{
 		if (events == null || events.isEmpty()) return "";
 
 		IDeveloperServoyModel servoyModel = getServoyModel();
-		ServoyProject project = servoyModel.getActiveProject();
-		if (project == null) throw new RepositoryException("No active Servoy solution project found");
+		ServoyProject activeProject = servoyModel.getActiveProject();
+		if (activeProject == null) throw new RepositoryException("No active Servoy solution project found");
 
-		com.servoy.j2db.FlattenedSolution fs = project.getEditingFlattenedSolution();
-		Form form = fs != null ? fs.getForm(formName) : null;
-		if (form == null) throw new RepositoryException("Form '" + formName + "' not found in the active solution");
+		Form form;
+		ServoyProject project;
+		if (solutionName != null && !solutionName.isBlank())
+		{
+			// look in the target's own solution: import hooks and just-added modules may not be in the flattened solution
+			project = resolveTargetProject(solutionName);
+			Solution targetSolution = project.getEditingSolution();
+			form = targetSolution != null ? targetSolution.getForm(formName) : null;
+			if (form == null) throw new RepositoryException("Form '" + formName + "' not found in solution '" + solutionName.trim() + "'");
+		}
+		else
+		{
+			com.servoy.j2db.FlattenedSolution fs = activeProject.getEditingFlattenedSolution();
+			form = fs != null ? fs.getForm(formName) : null;
+			if (form == null) throw new RepositoryException("Form '" + formName + "' not found in the active solution");
+			project = findOwnerProject(servoyModel, form, activeProject);
+		}
 
 		IValidateName validator = servoyModel.getNameValidator();
 		List<String> wired = new ArrayList<>();
@@ -709,6 +860,22 @@ public class ServoyArtifactCreationService
 			result.append("Failed to wire events: ").append(String.join("; ", failed));
 		}
 		return result.toString();
+	}
+
+	/** The project of getModulesOfActiveProject() whose name is the form's solution, or the active project. */
+	private static ServoyProject findOwnerProject(IDeveloperServoyModel servoyModel, Form form, ServoyProject activeProject)
+	{
+		IRootObject root = form.getRootObject();
+		String ownerName = root != null ? root.getName() : null;
+		ServoyProject[] modules = ownerName != null ? servoyModel.getModulesOfActiveProject() : null;
+		if (modules != null)
+		{
+			for (ServoyProject module : modules)
+			{
+				if (module != null && module.getProject() != null && ownerName.equals(module.getProject().getName())) return module;
+			}
+		}
+		return activeProject;
 	}
 
 	/**
