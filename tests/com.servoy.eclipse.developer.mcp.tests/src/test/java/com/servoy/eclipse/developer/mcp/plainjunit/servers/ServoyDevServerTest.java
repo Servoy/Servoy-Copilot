@@ -64,6 +64,7 @@ import com.servoy.eclipse.developer.mcp.services.ServoyScriptResolver;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.nature.ServoyResourcesProject;
 import com.servoy.eclipse.model.repository.EclipseRepository;
+import com.servoy.eclipse.ui.views.solutionexplorer.actions.CreateMediaWebAppManifest;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Solution;
@@ -311,11 +312,16 @@ class ServoyDevServerTest
 			IApplicationServerSingleton registry = mock(IApplicationServerSingleton.class);
 			when(registry.getDeveloperRepository()).thenReturn(repository);
 
+			// CreateMediaWebAppManifest.getIcon() reads the icon through com.servoy.eclipse.ui.Activator, which is
+			// null in the plain surefire run (no OSGi), so its statics are mocked too (the media are mocks anyway)
 			try (MockedStatic<ResourcesPlugin> resourcesPlugin = mockStatic(ResourcesPlugin.class);
-				MockedStatic<ApplicationServerRegistry> appServer = mockStatic(ApplicationServerRegistry.class))
+				MockedStatic<ApplicationServerRegistry> appServer = mockStatic(ApplicationServerRegistry.class);
+				MockedStatic<CreateMediaWebAppManifest> webAppManifest = mockStatic(CreateMediaWebAppManifest.class))
 			{
 				resourcesPlugin.when(ResourcesPlugin::getWorkspace).thenReturn(workspace);
 				appServer.when(ApplicationServerRegistry::get).thenReturn(registry);
+				webAppManifest.when(CreateMediaWebAppManifest::getIcon).thenReturn(new byte[0]);
+				webAppManifest.when(() -> CreateMediaWebAppManifest.createManifest(anyString())).thenReturn(new byte[0]);
 				return new ModelServer(model).createSolution("sol_under_test", solutionType, "false", addDefaultTheme, null);
 			}
 		}
