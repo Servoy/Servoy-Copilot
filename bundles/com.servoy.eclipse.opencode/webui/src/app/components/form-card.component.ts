@@ -76,12 +76,14 @@ export class FormCardComponent {
       this.answerSig.set(initialAnswer(form));
       this.customDrafts.set({});
     });
-    // Move keyboard focus to the first focusable control when the card renders.
+    // Move keyboard focus into the card when it renders so Enter/Esc work. Never
+    // focus an option button: the browser focus ring on it looks exactly like a
+    // selected option, misleading the user into hitting Send with nothing chosen.
     afterNextRender(() => {
-      const first = this.card().nativeElement.querySelector<HTMLElement>(
-        'input, button.option, textarea, a.external-link'
-      );
-      first?.focus();
+      const card = this.card().nativeElement;
+      const target =
+        card.querySelector<HTMLElement>('input[type=text], input[type=number], textarea') ?? card;
+      target.focus();
     });
   }
 

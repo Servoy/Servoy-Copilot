@@ -1,4 +1,4 @@
-<div #card class="form-card" role="group" [attr.aria-label]="form().title" (keydown)="onKeydown($event)">
+<div #card class="form-card" tabindex="-1" role="group" [attr.aria-label]="form().title" (keydown)="onKeydown($event)">
   <div class="form-title">{{ form().title }}</div>
 
   <div class="fields">

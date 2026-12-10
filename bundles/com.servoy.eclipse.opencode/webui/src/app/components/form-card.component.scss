@@ -3,6 +3,10 @@
 }
 
 .form-card {
+  &:focus {
+    outline: none;
+  }
+
   max-width: var(--svy-chat-max-w);
   margin: 0.6rem auto;
   padding: 0.85rem 1rem;
