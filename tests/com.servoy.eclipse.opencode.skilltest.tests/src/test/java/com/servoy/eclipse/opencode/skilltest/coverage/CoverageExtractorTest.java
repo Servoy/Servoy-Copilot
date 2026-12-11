@@ -211,6 +211,21 @@ public class CoverageExtractorTest {
 		}
 
 		@Test
+		@DisplayName("a skill load and an MCP call made by a subagent session are counted like the root's")
+		void subagentCallsCount() {
+			// Root calls first, then the subagents' calls, as SkillTestResult.getCoverageCalls() hands them over.
+			CoverageObservation obs = CoverageExtractor.observe("b1",
+					List.of(call(null, "skill", Map.of("id", "servoy-orchestrator")),
+							call(null, "subagent", Map.of("subagent_type", "Developer")),
+							call(null, "skill", Map.of("id", "servoy-developer")),
+							call("servoy-model", "createRelation", Map.of())),
+					"Orchestrator");
+			assertAll(() -> assertTrue(obs.skills().containsAll(List.of("servoy-orchestrator", "servoy-developer"))),
+					() -> assertTrue(obs.agents().containsAll(List.of("Orchestrator", "Developer"))),
+					() -> assertTrue(obs.mcpTools().contains("servoy-model_createRelation")));
+		}
+
+		@Test
 		@DisplayName("the baseline id is carried onto the observation")
 		void carriesBaselineId() {
 			CoverageObservation obs = CoverageExtractor.observe("create-valuelist-basic", List.of(), "build");

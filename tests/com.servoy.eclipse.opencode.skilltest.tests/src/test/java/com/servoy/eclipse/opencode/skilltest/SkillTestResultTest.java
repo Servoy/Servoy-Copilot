@@ -81,6 +81,44 @@ class SkillTestResultTest {
 	}
 
 	@Nested
+	class CoverageCalls {
+		// The coverage report reads the whole session tree; the budgets read only the root's calls.
+
+		private McpToolCall call(String tool) {
+			return new McpToolCall(null, tool, java.util.Map.of(), null);
+		}
+
+		@Test
+		@DisplayName("coverage calls are the root calls followed by the subagent calls; the root list is untouched")
+		void rootThenSubagent() {
+			SkillTestResult r = SkillTestResult.pass("cv", 1)
+					.withTranscript("p", java.util.List.of(), java.util.List.of(call("root1"), call("root2")))
+					.withSubagentCalls(java.util.List.of(call("sub1")));
+			assertAll(
+					() -> assertEquals(java.util.List.of("root1", "root2", "sub1"),
+							r.getCoverageCalls().stream().map(McpToolCall::tool).toList()),
+					// The budgets and metrics count getActualCalls(): it must not include the subagents.
+					() -> assertEquals(2, r.getActualCalls().size()),
+					() -> assertEquals(1, r.getSubagentCalls().size()));
+		}
+
+		@Test
+		@DisplayName("subagent calls alone still give coverage calls when the root captured none")
+		void subagentOnly() {
+			SkillTestResult r = SkillTestResult.pass("cv", 1).withSubagentCalls(java.util.List.of(call("sub1")));
+			assertEquals(1, r.getCoverageCalls().size());
+		}
+
+		@Test
+		@DisplayName("no root calls and no subagent calls: coverage calls are null and the subagent list is empty")
+		void none() {
+			SkillTestResult r = SkillTestResult.pass("cv", 1).withSubagentCalls(null);
+			assertAll(() -> org.junit.jupiter.api.Assertions.assertNull(r.getCoverageCalls()),
+					() -> assertTrue(r.getSubagentCalls().isEmpty()));
+		}
+	}
+
+	@Nested
 	class Skipped {
 
 		@Test

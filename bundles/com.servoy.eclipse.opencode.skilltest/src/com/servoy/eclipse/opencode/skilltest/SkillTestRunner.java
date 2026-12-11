@@ -206,6 +206,8 @@ public final class SkillTestRunner {
 
 		String lastDiff = "(no attempt produced a comparable transcript)"; //$NON-NLS-1$
 		List<McpToolCall> lastActualCalls = null;
+		// The tool calls of the subagent sessions of the last trial, for the coverage report only.
+		List<McpToolCall> lastSubagentCalls = List.of();
 		List<PersistOutcomeChecker.Node> lastOutcomeNodes = null;
 		JsUnitVerifier.Result lastJsUnit = null;
 		int attempts = 0;
@@ -322,6 +324,7 @@ public final class SkillTestRunner {
 				List<String> sessionTree = new ArrayList<>();
 				sessionTree.add(sessionId);
 				sessionTree.addAll(client.descendants(sessionId));
+				lastSubagentCalls = readSubagentCalls(client, sessionTree.subList(1, sessionTree.size()));
 				RunMetrics trialMetrics = new RunMetrics(actual.getToolCalls().size(), actual.getTokens(),
 						creditReader.usageForSessions(sessionTree).orElse(null), null, requestTokens);
 
@@ -547,13 +550,13 @@ public final class SkillTestRunner {
 
 		if (passCount == maxAttempts) {
 			return SkillTestResult.pass(baseline.id(), attempts).withTranscript(prompt, expectedCalls, lastActualCalls)
-					.withOutcomeNodes(keptOutcomeNodes).withJsUnit(jsUnitReport, jsUnitPass)
+					.withSubagentCalls(lastSubagentCalls).withOutcomeNodes(keptOutcomeNodes).withJsUnit(jsUnitReport, jsUnitPass)
 					.withJudge(judgeReportOut, judgePassOut).withTrials(trials)
 					.withAgent(effectiveAgent).withMetrics(headlineMetrics);
 		}
 		String failDiff = distribution + (keptDiff != null && !keptDiff.isBlank() ? "\n" + keptDiff : ""); //$NON-NLS-1$ //$NON-NLS-2$
 		return SkillTestResult.fail(baseline.id(), attempts, failDiff)
-				.withTranscript(prompt, expectedCalls, lastActualCalls)
+				.withTranscript(prompt, expectedCalls, lastActualCalls).withSubagentCalls(lastSubagentCalls)
 				.withOutcomeNodes(keptOutcomeNodes != null ? keptOutcomeNodes : lastOutcomeNodes)
 				.withJsUnit(jsUnitReport, jsUnitPass).withJudge(judgeReportOut, judgePassOut).withTrials(trials)
 				.withAgent(effectiveAgent).withMetrics(headlineMetrics);
@@ -911,6 +914,33 @@ public final class SkillTestRunner {
 					+ ex.getMessage());
 			return null;
 		}
+	}
+
+	/**
+	 * Reads the tool calls of the subagent sessions (Developer, Reviewer, ...) of a
+	 * trial from their exports, for the coverage report: a delegating run does its
+	 * skill loads and MCP calls there, not in the root session. Best effort: a
+	 * session whose export cannot be read is logged and skipped, so coverage can
+	 * only miss calls, never fail the run.
+	 *
+	 * @param client     the opencode client
+	 * @param subSessions the descendant session ids (may be empty)
+	 * @return the calls of all readable subagent sessions, in session order
+	 */
+	private List<McpToolCall> readSubagentCalls(OpencodeHttpClient client, List<String> subSessions) {
+		List<McpToolCall> calls = new ArrayList<>();
+		for (String sub : subSessions) {
+			try {
+				calls.addAll(SessionTranscript.fromExport(client.getExport(sub)).getToolCalls());
+			} catch (InterruptedException ie) {
+				Thread.currentThread().interrupt();
+				break;
+			} catch (IOException | RuntimeException ex) {
+				logger.log("[skilltest] could not read the tool calls of subagent session " + sub //$NON-NLS-1$
+						+ " for the coverage report: " + ex.getMessage()); //$NON-NLS-1$
+			}
+		}
+		return calls;
 	}
 
 	/**

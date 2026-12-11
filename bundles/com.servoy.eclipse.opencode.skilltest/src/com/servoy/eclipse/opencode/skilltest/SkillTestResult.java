@@ -309,6 +309,49 @@ public final class SkillTestResult {
 	}
 
 	/**
+	 * The tool calls made inside the subagent sessions (Developer, Reviewer, ...) of
+	 * the kept trial, for the coverage report only. Kept apart from
+	 * {@link #getActualCalls()} on purpose: that list is the root session's calls,
+	 * which the tool-call budgets, the metrics and the transcript comparison count,
+	 * so mixing the subagents' calls into it would change those numbers. Empty when
+	 * the run delegated nothing or the result was reconstructed from disk.
+	 */
+	private java.util.List<McpToolCall> subagentCalls = java.util.List.of();
+
+	/**
+	 * Attaches the tool calls of the run's subagent sessions (coverage only).
+	 *
+	 * @param subagentCalls the calls, in session order (may be {@code null})
+	 * @return this result
+	 */
+	public SkillTestResult withSubagentCalls(java.util.List<McpToolCall> subagentCalls) {
+		this.subagentCalls = subagentCalls != null ? java.util.List.copyOf(subagentCalls) : java.util.List.of();
+		return this;
+	}
+
+	/** @return the subagent sessions' tool calls (never {@code null}) */
+	public java.util.List<McpToolCall> getSubagentCalls() {
+		return subagentCalls;
+	}
+
+	/**
+	 * @return every tool call of the run's session tree for the coverage report: the
+	 *         root session's calls followed by the subagent sessions' calls, or
+	 *         {@code null} when the run captured no root calls and no subagent calls
+	 */
+	public java.util.List<McpToolCall> getCoverageCalls() {
+		if (actualCalls == null && subagentCalls.isEmpty()) {
+			return null;
+		}
+		java.util.List<McpToolCall> all = new java.util.ArrayList<>();
+		if (actualCalls != null) {
+			all.addAll(actualCalls);
+		}
+		all.addAll(subagentCalls);
+		return all;
+	}
+
+	/**
 	 * The run's cost/efficiency metrics (SVY-21660), or {@code null} when none were
 	 * captured or the result was reconstructed from an older
 	 * {@code last-results.json} (then every metric surface reads "unknown").

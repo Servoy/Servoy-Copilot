@@ -102,7 +102,9 @@ public final class CoverageReportHtml {
 			java.util.List<CoverageObservation> observations = new java.util.ArrayList<>();
 			if (results != null) {
 				for (com.servoy.eclipse.opencode.skilltest.SkillTestResult r : results) {
-					observations.add(CoverageExtractor.observe(r.getBaselineId(), r.getActualCalls(), r.getAgent()));
+					// The whole session tree, not just the root: a delegating run does its
+					// skill loads and MCP calls inside the Developer/Reviewer/... sessions.
+					observations.add(CoverageExtractor.observe(r.getBaselineId(), r.getCoverageCalls(), r.getAgent()));
 				}
 			}
 			PackCatalog catalog = PackCatalogReader.read();
