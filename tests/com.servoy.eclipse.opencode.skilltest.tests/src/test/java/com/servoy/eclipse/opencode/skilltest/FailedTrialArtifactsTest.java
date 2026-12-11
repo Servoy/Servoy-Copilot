@@ -28,6 +28,9 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,4 +82,50 @@ class FailedTrialArtifactsTest {
 		assertEquals("a_b_.._c", FailedTrialArtifacts.safe("a/b\\..:c")); //$NON-NLS-1$ //$NON-NLS-2$
 		assertEquals("unknown", FailedTrialArtifacts.safe(" ")); //$NON-NLS-1$ //$NON-NLS-2$
 	}
+
+	@Test
+	@DisplayName("writes the session export and the final answer")
+	void writesTranscript() throws IOException {
+		Path target = tmp.resolve("out"); //$NON-NLS-1$
+		JsonNode export = new ObjectMapper().readTree("{\"info\":{\"id\":\"ses_x\"},\"messages\":[]}"); //$NON-NLS-1$
+
+		List<String> written = FailedTrialArtifacts.writeTranscript(target, "batching-queries", export, //$NON-NLS-1$
+				"Plan: change reports.js. Shall I go ahead?"); //$NON-NLS-1$
+
+		assertEquals(List.of("batching-queries.final-answer.md", "batching-queries.session-export.json"), written); //$NON-NLS-1$ //$NON-NLS-2$
+		assertEquals("Plan: change reports.js. Shall I go ahead?", //$NON-NLS-1$
+				Files.readString(target.resolve("batching-queries.final-answer.md"), StandardCharsets.UTF_8)); //$NON-NLS-1$
+		assertEquals("ses_x", new ObjectMapper() //$NON-NLS-1$
+				.readTree(Files.readString(target.resolve("batching-queries.session-export.json"), StandardCharsets.UTF_8)) //$NON-NLS-1$
+				.get("info").get("id").asText()); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+	}
+
+	@Test
+	@DisplayName("no export and no final answer: nothing written and no target folder left behind")
+	void noTranscript() throws IOException {
+		Path target = tmp.resolve("out"); //$NON-NLS-1$
+		assertTrue(FailedTrialArtifacts.writeTranscript(target, "x", null, "  ").isEmpty()); //$NON-NLS-1$ //$NON-NLS-2$
+		assertFalse(Files.exists(target));
+	}
+
+	@Test
+	@DisplayName("only a final answer: only the final-answer file is written")
+	void onlyFinalAnswer() throws IOException {
+		Path target = tmp.resolve("out"); //$NON-NLS-1$
+		assertEquals(List.of("a.final-answer.md"), FailedTrialArtifacts.writeTranscript(target, "a", null, "done")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		assertFalse(Files.exists(target.resolve("a.session-export.json"))); //$NON-NLS-1$
+	}
+
+
+	@Test
+	@DisplayName("two scenarios get distinct file names, and an unsafe id is made path-safe")
+	void fileNamesCarryTheScenarioId() throws IOException {
+		JsonNode export = new ObjectMapper().readTree("{}"); //$NON-NLS-1$
+		List<String> a = FailedTrialArtifacts.writeTranscript(tmp.resolve("a"), "order_tabs-form", export, "x"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		List<String> b = FailedTrialArtifacts.writeTranscript(tmp.resolve("b"), "batching", export, "x"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		assertFalse(a.stream().anyMatch(b::contains));
+		assertEquals(List.of("a_b.final-answer.md", "a_b.session-export.json"), //$NON-NLS-1$ //$NON-NLS-2$
+				FailedTrialArtifacts.writeTranscript(tmp.resolve("c"), "a/b", export, "x")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+	}
 }
+

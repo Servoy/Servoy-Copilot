@@ -462,6 +462,7 @@ public final class SkillTestRunner {
 							+ " diverged:\n" + diff); //$NON-NLS-1$
 					saveFailedTrialScopes(baseline, attempt);
 					saveFailedTrialCypressFiles(baseline, attempt);
+					saveFailedTrialTranscript(client, sessionId, baseline, attempt);
 					// The first failure's detail wins and is not overwritten by later trials.
 					if (!keptIsFailure) {
 						keptOutcomeNodes = outcomeNodes;
@@ -909,6 +910,31 @@ public final class SkillTestRunner {
 			logger.log("[skilltest] " + baseline.id() + ": could not read the generated Cypress files for the judge: " //$NON-NLS-1$ //$NON-NLS-2$
 					+ ex.getMessage());
 			return null;
+		}
+	}
+
+	/**
+	 * Saves the agent's session export and its last message for a failed trial, so
+	 * a run that stopped before building anything (a plan or approval gate) can be
+	 * read from the CI artifacts: the session is deleted in the trial's finally.
+	 * Best effort, like {@link #saveFailedTrialScopes}.
+	 */
+	private void saveFailedTrialTranscript(OpencodeHttpClient client, String sessionId, Baseline baseline, int attempt) {
+		if (sessionId == null) {
+			return;
+		}
+		try {
+			JsonNode export = client.getExport(sessionId);
+			String finalAnswer = com.servoy.eclipse.opencode.skilltest.outcome.AcceptanceJudge.lastAssistantText(export);
+			java.nio.file.Path target = FailedTrialArtifacts.targetDir(FailedTrialArtifacts.configuredOutputDir(),
+					baseline.id(), attempt);
+			List<String> written = FailedTrialArtifacts.writeTranscript(target, baseline.id(), export, finalAnswer);
+			logger.log("[skilltest] " + baseline.id() + " failed trial: " //$NON-NLS-1$ //$NON-NLS-2$
+					+ (written.isEmpty() ? "no session transcript to save" : "saved session transcript " + written + " to " + target)); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+		} catch (InterruptedException ie) {
+			Thread.currentThread().interrupt();
+		} catch (IOException | RuntimeException ex) {
+			logger.log("[skilltest] " + baseline.id() + " failed trial: could not save the session transcript: " + ex.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 	}
 

@@ -19,6 +19,7 @@ package com.servoy.eclipse.opencode.skilltest;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,6 +30,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Saves the global scope files ({@code <solution>/<scope>.js}) of the active
@@ -43,6 +47,12 @@ final class FailedTrialArtifacts {
 
 	/** Sub-folder of the report output directory that holds the saved files. */
 	static final String DIR = "failed-trials"; //$NON-NLS-1$
+
+	/** Suffix of the saved session export; the file is {@code <baselineId>.session-export.json}. */
+	static final String TRANSCRIPT_SUFFIX = "session-export.json"; //$NON-NLS-1$
+
+	/** Suffix of the saved last assistant message; the file is {@code <baselineId>.final-answer.md}. */
+	static final String FINAL_ANSWER_SUFFIX = "final-answer.md"; //$NON-NLS-1$
 
 	private FailedTrialArtifacts() {
 	}
@@ -84,6 +94,43 @@ final class FailedTrialArtifacts {
 		}
 		copied.sort(null);
 		return copied;
+	}
+
+	/**
+	 * Writes the agent's session transcript of a failed trial into {@code targetDir}:
+	 * {@code <baselineId>.session-export.json} (the full {@code opencode export} shape)
+	 * and {@code <baselineId>.final-answer.md} (the agent's last message), so a run
+	 * that stopped before building anything (e.g. at a plan or approval gate) can be
+	 * read from the CI artifacts after the session is deleted. The baseline id is in
+	 * the file names because the Jenkins job page lists artifacts by file name only,
+	 * so two failing scenarios would otherwise show identical rows.
+	 *
+	 * @param targetDir   created if needed
+	 * @param baselineId  the baseline id, used as the file name prefix
+	 * @param export      the session export, may be {@code null}
+	 * @param finalAnswer the agent's last assistant text, may be {@code null}
+	 * @return the written file names, sorted
+	 * @throws IOException when writing fails
+	 */
+	static List<String> writeTranscript(Path targetDir, String baselineId, JsonNode export, String finalAnswer)
+			throws IOException {
+		List<String> written = new ArrayList<>();
+		if (export == null && (finalAnswer == null || finalAnswer.isBlank())) {
+			return written;
+		}
+		String prefix = safe(baselineId) + "."; //$NON-NLS-1$
+		Files.createDirectories(targetDir);
+		if (export != null) {
+			Files.writeString(targetDir.resolve(prefix + TRANSCRIPT_SUFFIX),
+					new ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(export), StandardCharsets.UTF_8);
+			written.add(prefix + TRANSCRIPT_SUFFIX);
+		}
+		if (finalAnswer != null && !finalAnswer.isBlank()) {
+			Files.writeString(targetDir.resolve(prefix + FINAL_ANSWER_SUFFIX), finalAnswer, StandardCharsets.UTF_8);
+			written.add(prefix + FINAL_ANSWER_SUFFIX);
+		}
+		written.sort(null);
+		return written;
 	}
 
 	/**
