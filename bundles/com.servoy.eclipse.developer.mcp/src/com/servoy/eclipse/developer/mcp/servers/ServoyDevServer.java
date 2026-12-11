@@ -61,6 +61,7 @@ import com.servoy.eclipse.developer.mcp.services.GitService;
 import com.servoy.eclipse.developer.mcp.services.JsCodeValidatorService;
 import com.servoy.eclipse.developer.mcp.services.MenuService;
 import com.servoy.eclipse.developer.mcp.services.PersistDuplicateService;
+import com.servoy.eclipse.developer.mcp.services.PersistMoveService;
 import com.servoy.eclipse.developer.mcp.services.PersistRenameService;
 import com.servoy.eclipse.developer.mcp.services.ScriptContextService;
 import com.servoy.eclipse.developer.mcp.services.ServoyArtifactCreationService;
@@ -789,6 +790,26 @@ public class ServoyDevServer {
 			@ToolParam(name = "solutionName", description = "Solution containing the source persist. If omitted, uses the active solution.", required = false) String solutionName,
 			@ToolParam(name = "destinationSolution", description = "Target solution for the duplicate. If omitted, uses the same solution as the source.", required = false) String destinationSolution) {
 		return persistDuplicateService.duplicatePersist(persistType, name, newName, solutionName, destinationSolution);
+	}
+
+	// -------------------------------------------------------------------------
+	// SVY-21866: movePersist MCP tool
+	// -------------------------------------------------------------------------
+
+	private final PersistMoveService persistMoveService = new PersistMoveService();
+
+	@Tool(name = "movePersist", description = "Moves a form, relation, valuelist, scope or media to another module of the active solution, "
+			+ "the way the Solution Explorer's Move actions do: references to it in every module are kept working "
+			+ "(forms/relations/valuelists/media get new UUIDs and every reference is rewritten; a scope's .js file is moved atomically, "
+			+ "so its method UUIDs and form event bindings stay valid). A form's .less/.sec files and its Cypress spec files move with it. "
+			+ "Refuses the move when a solution that references the item does not have the destination in its module tree, and names those solutions. "
+			+ "Waits for the build and reports problem markers that are new after the move. Never use moveResource or file writes to move these objects.", type = "object")
+	public String movePersist(
+			@ToolParam(name = "persistType", description = "Type to move: 'form', 'relation', 'valuelist', 'scope' or 'media'.", required = true) String persistType,
+			@ToolParam(name = "name", description = "Name of the form, relation, valuelist, scope (e.g. 'pricing') or media (e.g. 'logo.png').", required = true) String name,
+			@ToolParam(name = "solutionName", description = "Solution that currently holds the item. Optional; needed only when a scope name exists in more than one module.", required = false) String solutionName,
+			@ToolParam(name = "destinationSolution", description = "Solution to move it to: the active solution or one of its modules.", required = true) String destinationSolution) {
+		return persistMoveService.movePersist(persistType, name, solutionName, destinationSolution);
 	}
 
 	// -------------------------------------------------------------------------
