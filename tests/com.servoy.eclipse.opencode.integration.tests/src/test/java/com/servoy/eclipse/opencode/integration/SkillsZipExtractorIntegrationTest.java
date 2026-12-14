@@ -15,26 +15,25 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.integrationpde;
+package com.servoy.eclipse.opencode.integration;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.opencode.OpenCodeUtil;
 import com.servoy.eclipse.opencode.SkillsZipExtractor;
 
 /**
- * Unit tests for the {@link SkillsZipExtractor} and
- * {@link OpenCodeUtil} utility classes.
- * <p>
- * These are the ones that require the OSGi runtime.
- * </p>
+ * Integration tests for {@link SkillsZipExtractor}: the HTTP(S) branch of
+ * {@link SkillsZipExtractor#getSkillsZipSource()} appends the version of the
+ * started {@code com.servoy.eclipse.opencode} bundle, so it needs the OSGi
+ * runtime. The rest of the class is covered by the unit test
+ * {@code SkillsZipExtractorTest} in {@code com.servoy.eclipse.opencode.tests}.
  *
  * @author jcompagner
  * @since 2026.06
  */
-public class SkillsZipExtractorTest {
+public class SkillsZipExtractorIntegrationTest {
 
 	/** HTTPS URL is returned with plugin_version appended -- no file-existence check is performed. */
 	@Test
@@ -80,5 +79,4 @@ public class SkillsZipExtractorTest {
 			System.clearProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY);
 		}
 	}
-	
 }

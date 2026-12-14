@@ -169,7 +169,7 @@ pipeline {
                         configFile(fileId: 'maven_toolchain', variable: 'TOOLCHAIN')
                     ]) {
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                            sh 'mvn -B -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" verify -Pintegration -pl bundles/com.servoy.eclipse.developer.mcp,bundles/com.servoy.eclipse.opencode,tests/com.servoy.eclipse.developer.mcp.tests,tests/com.servoy.eclipse.opencode.tests -am $Dproperties'
+                            sh 'mvn -B -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" verify -Pintegration -pl bundles/com.servoy.eclipse.developer.mcp,bundles/com.servoy.eclipse.opencode,tests/com.servoy.eclipse.developer.mcp.tests,tests/com.servoy.eclipse.opencode.integration.tests -am $Dproperties'
                         }
                     }
                 }
@@ -183,7 +183,7 @@ pipeline {
         stage('Coverage Report') {
             // JaCoCo coverage for ALL Java tests - plainjunit AND the integrationpde PDE tests.
             // This runs AFTER 'Integration Tests' on purpose: the integration run writes
-            // target/jacoco-it.exec in each .tests module (the jacoco-prepare-agent-it execution
+            // target/jacoco-it.exec in each module that holds integration tests (the jacoco-prepare-agent-it execution
             // sets tycho.testArgLine, surfaced into the integration-profile tycho-surefire argLine
             // via the additionalTestArgLine indirection), and the plainjunit run in
             // 'Build with Tycho 5' already wrote target/jacoco.exec.

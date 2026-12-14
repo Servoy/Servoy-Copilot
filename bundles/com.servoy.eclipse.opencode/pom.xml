@@ -116,13 +116,15 @@
 		     Usage (from the repo root):
 		       mvn clean verify -Dtycho.localArtifacts=ignore -Dmaven.test.failure.ignore=true \
 		           -pl bundles/com.servoy.eclipse.opencode,tests/com.servoy.eclipse.opencode.tests -am
+		       mvn verify -Pintegration -Dtycho.localArtifacts=ignore \
+		           -pl bundles/com.servoy.eclipse.opencode,tests/com.servoy.eclipse.opencode.integration.tests -am
 		       mvn -Pcoverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report \
 		           -pl bundles/com.servoy.eclipse.opencode -Dtycho.localArtifacts=ignore -o
 		     Output: bundles/com.servoy.eclipse.opencode/target/site/jacoco/jacoco.xml (and html).
 
-		     Phase 2: coverage now merges BOTH exec files from the test fragment - jacoco.exec
-		     (plainjunit) and jacoco-it.exec (integrationpde PDE tests, written only when the
-		     integration profile ran). The 'merge' goal combines whichever exist into
+		     Phase 2: coverage now merges BOTH exec files - jacoco.exec (unit tests, from the
+		     com.servoy.eclipse.opencode.tests fragment) and jacoco-it.exec (integration tests, from
+		     com.servoy.eclipse.opencode.integration.tests, written only when the integration profile ran). The 'merge' goal combines whichever exist into
 		     target/jacoco-merged.exec; the 'report' goal analyzes this bundle's own classes
 		     against that merged data. One plugin-level <configuration> serves both direct goals:
 		     'merge' reads <fileSets>/<destFile> and ignores <dataFile>; 'report' reads <dataFile>
@@ -142,10 +144,17 @@
 							     test fragment's forked JVMs. A listed file that does not exist is
 							     simply skipped. -->
 							<fileSets>
+								<!-- the unit tests (com.servoy.eclipse.opencode.tests, normal build) -->
 								<fileSet>
 									<directory>${project.basedir}/../../tests/com.servoy.eclipse.opencode.tests/target</directory>
 									<includes>
 										<include>jacoco.exec</include>
+									</includes>
+								</fileSet>
+								<!-- the integration tests (com.servoy.eclipse.opencode.integration.tests, -Pintegration) -->
+								<fileSet>
+									<directory>${project.basedir}/../../tests/com.servoy.eclipse.opencode.integration.tests/target</directory>
+									<includes>
 										<include>jacoco-it.exec</include>
 									</includes>
 								</fileSet>

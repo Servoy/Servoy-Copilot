@@ -49,7 +49,7 @@
 					</execution>
 				</executions>
 			</plugin>
-			<!-- plainjunit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime -->
+			<!-- The unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
@@ -72,21 +72,16 @@
 					</execution>
 				</executions>
 				<configuration>
+					<!-- Every class of the project is handed to JUnit, which finds the tests by their @Test.
+					     Each test sits in the package of the class it tests (package-private access, no bridge
+					     classes); the tests that need an OSGi runtime are in com.servoy.eclipse.opencode.integration.tests. -->
 					<includes>
-						<include>**/plainjunit/**/*.java</include>
-						<!-- New tests live in the SAME package as the class under test (package-private
-						     access, no bridge classes); everything there that is not an integrationpde
-						     test is a plain JUnit test and runs here. -->
-						<include>com/servoy/eclipse/opencode/**/*Test.java</include>
+						<include>**/*.java</include>
 					</includes>
-					<excludes>
-						<exclude>**/integrationpde/**</exclude>
-					</excludes>
 					<!-- Test against the host bundle's compiled CLASSES, not its packaged jar.
 					     The parent pom signs every module's jar (maven-jarsigner-plugin), and a
-					     test class that lives in a production package (e.g. ServletTestAccess in
-					     com.servoy.eclipse.opencode.tomcat, deliberately there for package-private
-					     access) is unsigned, so the JVM refuses to mix it with the signed classes of
+					     test class that lives in a production package (every test here, for
+					     package-private access) is unsigned, so the JVM refuses to mix it with the signed classes of
 					     that package: "signer information does not match signer information of other
 					     classes in the same package". Exclude the jar and put target/classes
 					     of the host bundle on the classpath instead (unsigned, same package, so the
@@ -103,7 +98,8 @@
 					<argLine>@{jacocoArgLine} -Xms128m -Xmx512m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED</argLine>
 				</configuration>
 			</plugin>
-			<!-- tycho-surefire always starts an OSGi runtime; it is only used by the integration profile -->
+			<!-- tycho-surefire always starts an OSGi runtime; it never runs here (the tests that need one are in
+			     com.servoy.eclipse.opencode.integration.tests), but the eclipse-test-plugin lifecycle binds it -->
 			<plugin>
 				<groupId>org.eclipse.tycho</groupId>
 				<artifactId>tycho-surefire-plugin</artifactId>
@@ -119,100 +115,4 @@
 			</plugin>
 		</plugins>
 	</build>
-	<profiles>
-		<profile>
-			<id>integration</id>
-			<!-- additionalTestArgLine is the tycho/jacoco double-indirection token (the documented
-			     Lorenzo Bettini pattern). It holds the LITERAL string ${tycho.testArgLine}, which
-			     Maven does NOT expand here - it is expanded only when the tycho-surefire <argLine>
-			     dereferences ${additionalTestArgLine}, at mojo-execution time, by which point
-			     jacoco:prepare-agent has set tycho.testArgLine to the -javaagent arg. This extra
-			     level of indirection is REQUIRED: tycho resolves a property that argLine references
-			     directly (e.g. ${tycho.testArgLine}) too early - before prepare-agent runs - so a
-			     direct reference, or an empty default, would freeze an empty value and the agent
-			     would never reach the fork (which is exactly why the first attempt wrote no exec). -->
-			<properties>
-				<additionalTestArgLine>${tycho.testArgLine}</additionalTestArgLine>
-			</properties>
-			<build>
-				<plugins>
-					<plugin>
-						<groupId>org.apache.maven.plugins</groupId>
-						<artifactId>maven-surefire-plugin</artifactId>
-						<version>${surefire-plugin-version}</version>
-						<configuration>
-							<skip>true</skip>
-						</configuration>
-					</plugin>
-					<!-- JaCoCo code coverage for the integrationpde PDE tests (Phase 2).
-					     This is a SEPARATE prepare-agent from the plainjunit one in the base build.
-					     For an eclipse-test-plugin, jacoco:prepare-agent writes the -javaagent string
-					     into the DEFAULT property tycho.testArgLine (not argLine) - we keep that default
-					     here and only redirect its destFile to a SEPARATE jacoco-it.exec so it never
-					     collides with the unit jacoco.exec. tycho-surefire would normally pick up
-					     tycho.testArgLine automatically, but this module sets a custom <argLine>, which
-					     would otherwise overwrite it. The tycho pitfall (and the reason the first
-					     attempt wrote no exec): a <argLine> referencing a property is resolved by tycho
-					     BEFORE jacoco:prepare-agent runs, so a property given an empty default simply
-					     freezes empty. The documented fix is one more level of indirection:
-					       - prepare-agent sets tycho.testArgLine (done below, with its own destFile),
-					       - the execution's <configuration> sets additionalTestArgLine=${tycho.testArgLine}
-					         (resolved late, when the agent string already exists),
-					       - the tycho-surefire <argLine> references ${additionalTestArgLine}.
-					     The agent flushes jacoco-it.exec on the workbench JVM's clean shutdown
-					     (dumponexit, default true). The exec is merged with jacoco.exec and reported in
-					     the HOST bundle's module (see its coverage-report profile). -->
-					<plugin>
-						<groupId>org.jacoco</groupId>
-						<artifactId>jacoco-maven-plugin</artifactId>
-						<version>0.8.13</version>
-						<executions>
-							<execution>
-								<id>jacoco-prepare-agent-it</id>
-								<goals>
-									<goal>prepare-agent</goal>
-								</goals>
-								<configuration>
-									<!-- default propertyName for eclipse-test-plugin is tycho.testArgLine;
-									     only the destFile is redirected so it does not collide with the
-									     plainjunit jacoco.exec -->
-									<destFile>${project.build.directory}/jacoco-it.exec</destFile>
-								</configuration>
-							</execution>
-						</executions>
-					</plugin>
-					<plugin>
-						<groupId>org.eclipse.tycho</groupId>
-						<artifactId>tycho-surefire-plugin</artifactId>
-						<version>${tycho-version}</version>
-						<configuration>
-							<skip>false</skip>
-		                    <!-- Force the JUnit Platform (junit6) provider. The Eclipse target platform
-		                         always contributes org.junit (JUnit 4) to the test runtime, so Tycho's
-		                         automatic framework detection would otherwise pick the junit4 provider
-		                         and report "No tests found" for these pure-Jupiter tests. -->
-		                    <providerHint>junit6</providerHint>
-							<includes>
-								<include>**/integrationpde/**/*.java</include>
-							</includes>
-							<useUIHarness>true</useUIHarness>
-							<useUIThread>false</useUIThread>
-							<product>com.servoy.eclipse.core.ide</product>
-							<application>org.eclipse.ui.ide.workbench</application>
-							<!-- ${additionalTestArgLine} carries the JaCoCo agent (see the jacoco plugin
-							     above); prepended so it reaches the forked workbench JVM. -->
-							<argLine>${additionalTestArgLine} -Xms256m -Xmx2048m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED -Dorg.osgi.framework.system.packages.extra=sun.security.x509 -Dservoy.cloud.skipCheckout=true -Dchromium.integration.eclipse.disable=true -Dorg.eclipse.ui.testing=true</argLine>
-							<deleteOsgiDataDirectory>false</deleteOsgiDataDirectory>
-							<dependencies>
-								<dependency>
-									<type>eclipse-plugin</type>
-									<artifactId>com.servoy.eclipse.extension.compatibility</artifactId>
-								</dependency>
-							</dependencies>
-						</configuration>
-					</plugin>
-				</plugins>
-			</build>
-		</profile>
-	</profiles>
 </project>

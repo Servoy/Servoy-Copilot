@@ -1,0 +1,10 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: Integration tests for com.servoy.eclipse.opencode
+Bundle-SymbolicName: com.servoy.eclipse.opencode.integration.tests
+Bundle-Version: 2026.3.2.qualifier
+Bundle-Vendor: Servoy
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Require-Bundle: com.servoy.eclipse.opencode
+Import-Package: org.junit.jupiter.api;version="[6.0.0,7.0.0)"
+Automatic-Module-Name: com.servoy.eclipse.opencode.integration.tests
