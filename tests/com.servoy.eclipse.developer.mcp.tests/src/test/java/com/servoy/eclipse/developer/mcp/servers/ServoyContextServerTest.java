@@ -24,11 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -52,14 +53,15 @@ import com.servoy.eclipse.developer.mcp.services.LocalHistoryService;
  * logic - without a live Eclipse workspace or real Local History.
  * <p>
  * {@code ServoyContextServer} is a thin MCP tool wrapper over two collaborators:
- * the process-scoped {@link ServoyResourceCache} singleton (for the cache tools)
- * and a {@link LocalHistoryService} (for the Local History tools). It owns no
+ * the {@link ServoyResourceCache} (for the cache tools) and a
+ * {@link LocalHistoryService} (for the Local History tools). It owns no
  * {@code ServoyModelManager} lookup, so there is no {@code getServoyModel()} seam
- * to add; the server exposes a package-visible testing constructor
- * {@code ServoyContextServer(LocalHistoryService)} which these tests use to supply
- * a Mockito mock (no production change needed). The {@code cache} tools run against
- * the real in-memory singleton - it is a plain {@link java.util.LinkedHashMap}, no
- * workspace or OSGi state - cleared before each test via reflection.
+ * to add; the server exposes package-visible testing constructors
+ * ({@code ServoyContextServer(LocalHistoryService)} and
+ * {@code ServoyContextServer(LocalHistoryService, ServoyResourceCache)}) which these
+ * tests use to supply a Mockito mock of the history service and a cache of their own
+ * for every test. The {@code cache} tools run against that real in-memory cache - a
+ * plain {@link java.util.LinkedHashMap}, no workspace or OSGi state.
  * </p>
  * <p>
  * The server's branches exercised here:
@@ -95,24 +97,16 @@ public class ServoyContextServerTest
 
 	private ServoyContextServer server;
 	private LocalHistoryService history;
+	/** A cache of its own for every test (the production one is a process-wide singleton). */
+	private ServoyResourceCache cache;
 
 	@BeforeEach
 	public void setUp() throws Exception
 	{
 		history = mock(LocalHistoryService.class);
-		server = new ServoyContextServer(history);
-		clearCache();
-	}
-
-	/** Clears the singleton cache's backing map between tests (no workspace). */
-	private static void clearCache() throws Exception
-	{
-		ServoyResourceCache cache = ServoyResourceCache.getInstance();
-		// the cache is in another package (com.servoy.eclipse.developer.mcp.cache) and has no public clear(), so its map is
-		// reached by reflection here; the test of the cache itself clears it directly
-		Field entriesField = ServoyResourceCache.class.getDeclaredField("entries");
-		entriesField.setAccessible(true);
-		((Map< ? , ? >)entriesField.get(cache)).clear();
+		// the constructor of the cache is private (singleton): Mockito calls it, and every method keeps its real behaviour
+		cache = mock(ServoyResourceCache.class, withSettings().useConstructor().defaultAnswer(CALLS_REAL_METHODS));
+		server = new ServoyContextServer(history, cache);
 	}
 
 	// =======================================================================
@@ -191,9 +185,9 @@ public class ServoyContextServerTest
 		@DisplayName("listCachedResources renders the header, stats line and a per-entry row with the timestamp and token estimate")
 		void nonEmptyTable()
 		{
-			ServoyResourceCache.getInstance().put("workspace:///MyProject/scopes/globals.js", "globals.js", "WORKSPACE_FILE",
+			cache.put("workspace:///MyProject/scopes/globals.js", "globals.js", "WORKSPACE_FILE",
 				"var x = 1;");
-			CachedEntry entry = ServoyResourceCache.getInstance().get("workspace:///MyProject/scopes/globals.js").get();
+			CachedEntry entry = cache.get("workspace:///MyProject/scopes/globals.js").get();
 
 			String result = server.listCachedResources();
 			assertNotNull(result);
@@ -210,7 +204,7 @@ public class ServoyContextServerTest
 		void longUriTruncated()
 		{
 			String longUri = "workspace:///VeryLongProjectName/some/deeply/nested/directory/structure/finalFile.js";
-			ServoyResourceCache.getInstance().put(longUri, "finalFile.js", "WORKSPACE_FILE", "x");
+			cache.put(longUri, "finalFile.js", "WORKSPACE_FILE", "x");
 
 			String result = server.listCachedResources();
 			// 50-char cap keeps the last 47 chars of the URI, prefixed with the "..." ellipsis.
@@ -241,8 +235,8 @@ public class ServoyContextServerTest
 		@DisplayName("getCachedResource renders the displayName, version, cachedAt and the raw content for a hit")
 		void foundRendersEntry()
 		{
-			ServoyResourceCache.getInstance().put("workspace:///P/test.js", "test.js", "WORKSPACE_FILE", "// test content");
-			CachedEntry entry = ServoyResourceCache.getInstance().get("workspace:///P/test.js").get();
+			cache.put("workspace:///P/test.js", "test.js", "WORKSPACE_FILE", "// test content");
+			CachedEntry entry = cache.get("workspace:///P/test.js").get();
 
 			String result = server.getCachedResource("workspace:///P/test.js");
 			assertNotNull(result);
@@ -275,7 +269,7 @@ public class ServoyContextServerTest
 		@DisplayName("getCacheStats appends the Entries summary when the cache is non-empty")
 		void nonEmptyStats()
 		{
-			ServoyResourceCache.getInstance().put("workspace:///P/x.js", "x.js", "WORKSPACE_FILE", "hello world");
+			cache.put("workspace:///P/x.js", "x.js", "WORKSPACE_FILE", "hello world");
 
 			String result = server.getCacheStats();
 			assertNotNull(result);

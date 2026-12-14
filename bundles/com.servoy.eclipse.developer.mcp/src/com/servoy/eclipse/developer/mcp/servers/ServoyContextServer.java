@@ -60,17 +60,24 @@ public class ServoyContextServer {
 	private static final DateTimeFormatter TIMESTAMP_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 			.withZone(ZoneId.systemDefault());
 
-	private final ServoyResourceCache cache = ServoyResourceCache.getInstance();
+	private final ServoyResourceCache cache;
 	@Inject
 	LocalHistoryService localHistoryService;
 
 	/** Default constructor - required by E4 DI (ContextInjectionFactory.make). */
 	public ServoyContextServer() {
+		this(null, ServoyResourceCache.getInstance());
 	}
 
 	/** Testing constructor - initialises services directly without E4 DI. */
 	public ServoyContextServer(LocalHistoryService localHistoryService) {
+		this(localHistoryService, ServoyResourceCache.getInstance());
+	}
+
+	/** Testing constructor: the cache is supplied too, so a test does not share the process-wide singleton. */
+	ServoyContextServer(LocalHistoryService localHistoryService, ServoyResourceCache cache) {
 		this.localHistoryService = localHistoryService;
+		this.cache = cache;
 	}
 
 	// --- Cache tools ---
