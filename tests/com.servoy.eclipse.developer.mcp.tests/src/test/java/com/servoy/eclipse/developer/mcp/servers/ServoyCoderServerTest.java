@@ -695,23 +695,10 @@ class ServoyCoderServerTest
 			ServoyCoderServer server = new ServoyCoderServer(editing);
 			assertNotNull(server, "server should construct with the injected editing service");
 			// the default solution/validator collaborators are created eagerly and are non-null
-			assertSame(editing, readField(server, "codeEditingService"));
-			assertNotNull(readField(server, "solutionService"));
-			assertNotNull(readField(server, "jsValidator"));
+			assertSame(editing, server.codeEditingService);
+			assertNotNull(server.solutionService);
+			assertNotNull(server.jsValidator);
 		}
 
-		private Object readField(Object target, String name)
-		{
-			try
-			{
-				Field f = ServoyCoderServer.class.getDeclaredField(name);
-				f.setAccessible(true);
-				return f.get(target);
-			}
-			catch (ReflectiveOperationException e)
-			{
-				throw new RuntimeException(e);
-			}
-		}
 	}
 }

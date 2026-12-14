@@ -349,21 +349,13 @@ public class PersistDuplicateServiceTest
 	@DisplayName("resolveNewName helper")
 	class ResolveNewNameHelper
 	{
-		private Method resolveNewName() throws Exception
-		{
-			Method m = PersistDuplicateService.class.getDeclaredMethod("resolveNewName", String.class, String.class,
-				String.class, ServoyProject.class);
-			m.setAccessible(true);
-			return m;
-		}
-
 		@ParameterizedTest(name = "invalid identifier ''{0}'' is rejected for a non-media type")
 		@ValueSource(strings = { "has space", "123start", "special@char" })
 		@DisplayName("rejects non-identifier names for non-media persists without touching the project")
 		void rejectsInvalidIdentifiers(String invalidName) throws Exception
 		{
 			// project is null: the identifier guard returns before any project lookup
-			String result = (String) resolveNewName().invoke(serviceWith(null), invalidName, "original", "form", null);
+			String result = (serviceWith(null)).resolveNewName(invalidName, "original", "form", null);
 			assertTrue(result.startsWith("Error: Invalid name"), "got: " + result);
 		}
 
@@ -377,7 +369,7 @@ public class PersistDuplicateServiceTest
 			doReturn(java.util.Collections.<com.servoy.j2db.persistence.Media> emptyIterator())
 				.when(solution).getMedias(false);
 
-			String result = (String) resolveNewName().invoke(serviceWith(null), mediaName, "orig", "media", project);
+			String result = (serviceWith(null)).resolveNewName(mediaName, "orig", "media", project);
 
 			// not rejected as an invalid identifier; the (unique) media name is accepted and trimmed
 			assertFalse(result.startsWith("Error:"), "media name must not be identifier-rejected; got: " + result);
@@ -391,7 +383,7 @@ public class PersistDuplicateServiceTest
 			ServoyProject project = projectNamed("mySolution");
 			emptyEditingSolution(project); // getForm(..) returns null => unique
 
-			String result = (String) resolveNewName().invoke(serviceWith(null), "  validName  ", "orig", "form", project);
+			String result = (serviceWith(null)).resolveNewName("  validName  ", "orig", "form", project);
 
 			assertEquals("validName", result);
 		}
@@ -403,7 +395,7 @@ public class PersistDuplicateServiceTest
 			ServoyProject project = projectNamed("mySolution");
 			emptyEditingSolution(project); // nothing exists => first candidate is free
 
-			String result = (String) resolveNewName().invoke(serviceWith(null), "   ", "myForm", "form", project);
+			String result = (serviceWith(null)).resolveNewName("   ", "myForm", "form", project);
 
 			assertEquals("myForm_copy", result);
 		}
@@ -417,7 +409,7 @@ public class PersistDuplicateServiceTest
 			doReturn(mock(Form.class)).when(solution).getForm("myForm_copy"); // first candidate taken
 			// myForm_copy2 is free (unstubbed getForm returns null)
 
-			String result = (String) resolveNewName().invoke(serviceWith(null), null, "myForm", "form", project);
+			String result = (serviceWith(null)).resolveNewName(null, "myForm", "form", project);
 
 			assertEquals("myForm_copy2", result);
 		}
@@ -427,14 +419,6 @@ public class PersistDuplicateServiceTest
 	@DisplayName("checkNameExists helper")
 	class CheckNameExistsHelper
 	{
-		private Method checkNameExists() throws Exception
-		{
-			Method m = PersistDuplicateService.class.getDeclaredMethod("checkNameExists", String.class, String.class,
-				ServoyProject.class);
-			m.setAccessible(true);
-			return m;
-		}
-
 		@Test
 		@DisplayName("returns null (no clash) when the destination has no editing solution")
 		void nullEditingSolutionIsNoClash() throws Exception
@@ -442,7 +426,7 @@ public class PersistDuplicateServiceTest
 			ServoyProject project = mock(ServoyProject.class);
 			doReturn(null).when(project).getEditingSolution();
 
-			Object result = checkNameExists().invoke(serviceWith(null), "anyName", "form", project);
+			Object result = (serviceWith(null)).checkNameExists("anyName", "form", project);
 
 			assertNotNull(project);
 			assertEquals(null, result, "a missing editing solution counts as 'not existing'");
@@ -457,7 +441,7 @@ public class PersistDuplicateServiceTest
 			doReturn(solution).when(project).getEditingSolution();
 			doReturn(mock(Form.class)).when(solution).getForm("dup");
 
-			Object result = checkNameExists().invoke(serviceWith(null), "dup", "form", project);
+			Object result = (serviceWith(null)).checkNameExists("dup", "form", project);
 
 			assertEquals("Error: A form named 'dup' already exists.", result);
 		}
@@ -471,7 +455,7 @@ public class PersistDuplicateServiceTest
 			doReturn(solution).when(project).getEditingSolution();
 			doReturn(mock(Relation.class)).when(solution).getRelation("dup");
 
-			Object result = checkNameExists().invoke(serviceWith(null), "dup", "relation", project);
+			Object result = (serviceWith(null)).checkNameExists("dup", "relation", project);
 
 			assertEquals("Error: A relation named 'dup' already exists.", result);
 		}
@@ -485,7 +469,7 @@ public class PersistDuplicateServiceTest
 			doReturn(solution).when(project).getEditingSolution();
 			doReturn(mock(ValueList.class)).when(solution).getValueList("dup");
 
-			Object result = checkNameExists().invoke(serviceWith(null), "dup", "valuelist", project);
+			Object result = (serviceWith(null)).checkNameExists("dup", "valuelist", project);
 
 			assertEquals("Error: A valuelist named 'dup' already exists.", result);
 		}
@@ -498,7 +482,7 @@ public class PersistDuplicateServiceTest
 			Solution solution = mock(Solution.class);
 			doReturn(solution).when(project).getEditingSolution();
 
-			Object result = checkNameExists().invoke(serviceWith(null), "whatever", "bogusType", project);
+			Object result = (serviceWith(null)).checkNameExists("whatever", "bogusType", project);
 
 			assertEquals(null, result);
 		}
@@ -508,13 +492,6 @@ public class PersistDuplicateServiceTest
 	@DisplayName("findMedia helper")
 	class FindMediaHelper
 	{
-		private Method findMedia() throws Exception
-		{
-			Method m = PersistDuplicateService.class.getDeclaredMethod("findMedia", Solution.class, String.class);
-			m.setAccessible(true);
-			return m;
-		}
-
 		@Test
 		@DisplayName("returns the media whose name matches and null when none match")
 		void matchesByName() throws Exception
@@ -526,12 +503,12 @@ public class PersistDuplicateServiceTest
 			Solution solution = mock(Solution.class);
 			doReturn(java.util.List.of(other, wanted).iterator()).when(solution).getMedias(false);
 
-			Object hit = findMedia().invoke(serviceWith(null), solution, "logo.png");
+			Object hit = (serviceWith(null)).findMedia(solution, "logo.png");
 			assertEquals(wanted, hit);
 
 			Solution solution2 = mock(Solution.class);
 			doReturn(java.util.List.of(other).iterator()).when(solution2).getMedias(false);
-			Object miss = findMedia().invoke(serviceWith(null), solution2, "logo.png");
+			Object miss = (serviceWith(null)).findMedia(solution2, "logo.png");
 			assertEquals(null, miss);
 		}
 	}
@@ -548,11 +525,8 @@ public class PersistDuplicateServiceTest
 		@DisplayName("successJson returns the expected ok envelope")
 		void successJsonFormat() throws Exception
 		{
-			Method successJson = PersistDuplicateService.class.getDeclaredMethod("successJson", String.class,
-				String.class, String.class);
-			successJson.setAccessible(true);
 
-			String result = (String) successJson.invoke(serviceWith(null), "myForm_copy", "form", "mySolution");
+			String result = (serviceWith(null)).successJson("myForm_copy", "form", "mySolution");
 			assertEquals(
 				"{\"status\":\"ok\",\"duplicated\":\"myForm_copy\",\"persistType\":\"form\",\"solution\":\"mySolution\"}",
 				result);
@@ -562,8 +536,6 @@ public class PersistDuplicateServiceTest
 		@DisplayName("escapeJson escapes backslashes and quotes and maps null to the empty string")
 		void escapeJsonHandlesSpecialChars() throws Exception
 		{
-			Method escapeJson = PersistDuplicateService.class.getDeclaredMethod("escapeJson", String.class);
-			escapeJson.setAccessible(true);
 			PersistDuplicateService svc = serviceWith(null);
 
 			assertAll(() -> assertEquals("", svc.escapeJson((String) null), "null -> empty"),

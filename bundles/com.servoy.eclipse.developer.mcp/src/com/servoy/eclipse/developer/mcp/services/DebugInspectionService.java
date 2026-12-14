@@ -398,7 +398,7 @@ public class DebugInspectionService
 		return last;
 	}
 
-	private boolean sameLocation(IThread a, IThread b)
+	boolean sameLocation(IThread a, IThread b)
 	{
 		if (a == null || b == null)
 		{
@@ -690,7 +690,7 @@ public class DebugInspectionService
 			"s. It may still be starting (check the browser); re-check with debugStatus shortly.";
 	}
 
-	private static String describeSolution(IApplication client)
+	static String describeSolution(IApplication client)
 	{
 		try
 		{
@@ -885,7 +885,7 @@ public class DebugInspectionService
 	}
 
 	/** True when a breakpoint carries the agent-created marker attribute, i.e. this tool set it (not the developer by hand). */
-	private static boolean isAiCreated(IBreakpoint bp)
+	static boolean isAiCreated(IBreakpoint bp)
 	{
 		try
 		{
@@ -1000,7 +1000,7 @@ public class DebugInspectionService
 	}
 
 	/** Re-reads a named variable's value string from the frame (fresh lookup, since a handle from before an assignment may be stale). */
-	private String readVariableValue(IStackFrame frame, String variableName)
+	String readVariableValue(IStackFrame frame, String variableName)
 	{
 		try
 		{
@@ -1020,7 +1020,7 @@ public class DebugInspectionService
 		return "(unknown)";
 	}
 
-	private String describeLocation(IThread thread)
+	String describeLocation(IThread thread)
 	{
 		try
 		{
@@ -1038,7 +1038,7 @@ public class DebugInspectionService
 		}
 	}
 
-	private void renderVariable(StringBuilder sb, IVariable variable, int level, int maxDepth)
+	void renderVariable(StringBuilder sb, IVariable variable, int level, int maxDepth)
 	{
 		indent(sb, level);
 		try

@@ -64,16 +64,10 @@ import com.servoy.j2db.documentation.IParameterDocumentation;
 class CodeContextServiceTest {
 	private static final CodeContextService SERVICE = new CodeContextService();
 
-	private static Object invokePrivate(String name, Class<?>[] types, Object... args) throws Exception {
-		Method m = CodeContextService.class.getDeclaredMethod(name, types);
-		m.setAccessible(true);
-		return m.invoke(SERVICE, args);
-	}
-
 	@Nested
 	class DetermineIdentifierKind {
 		private IdentifierKind kind(String typeName) throws Exception {
-			return (IdentifierKind) invokePrivate("determineIdentifierKind", new Class<?>[] { String.class }, typeName);
+			return (IdentifierKind) SERVICE.determineIdentifierKind(typeName);
 		}
 
 		@Test
@@ -97,7 +91,7 @@ class CodeContextServiceTest {
 	@Nested
 	class MapClassNameToScriptingName {
 		private String map(String className) throws Exception {
-			return (String) invokePrivate("mapClassNameToScriptingName", new Class<?>[] { String.class }, className);
+			return (String) SERVICE.mapClassNameToScriptingName(className);
 		}
 
 		@Test
@@ -124,7 +118,7 @@ class CodeContextServiceTest {
 	@Nested
 	class FormatSolutionFunctionDoc {
 		private String format(String doc) throws Exception {
-			return (String) invokePrivate("formatSolutionFunctionDoc", new Class<?>[] { String.class }, doc);
+			return (String) SERVICE.formatSolutionFunctionDoc(doc);
 		}
 
 		@Test
@@ -152,7 +146,7 @@ class CodeContextServiceTest {
 	@Nested
 	class ContainsIdentifier {
 		private boolean contains(String[] filters, String name) throws Exception {
-			return (boolean) invokePrivate("containsIdentifier", new Class<?>[] { String[].class, String.class }, filters, name);
+			return (boolean) SERVICE.containsIdentifier(filters, name);
 		}
 
 		@Test
@@ -193,7 +187,7 @@ class CodeContextServiceTest {
 	@Nested
 	class ExtractSignature {
 		private String extract(IFunctionDocumentation fdoc) throws Exception {
-			return (String) invokePrivate("extractSignature", new Class<?>[] { IFunctionDocumentation.class }, fdoc);
+			return (String) SERVICE.extractSignature(fdoc);
 		}
 
 		@Test
@@ -232,8 +226,7 @@ class CodeContextServiceTest {
 	@Nested
 	class FormatFunctionSignatureAndDocs {
 		private String format(IFunctionDocumentation fdoc, int mandatory, String id) throws Exception {
-			return (String) invokePrivate("formatFunctionSignatureAndDocs",
-					new Class<?>[] { IFunctionDocumentation.class, int.class, String.class }, fdoc, mandatory, id);
+			return (String) SERVICE.formatFunctionSignatureAndDocs(fdoc, mandatory, id);
 		}
 
 		/** A minimal function doc: not deprecated, no return, no parameters, no sample. */
@@ -317,8 +310,7 @@ class CodeContextServiceTest {
 	@Nested
 	class FormatWebObjectMethod {
 		private String format(org.eclipse.dltk.javascript.typeinfo.model.Method method, String id) throws Exception {
-			return (String) invokePrivate("formatWebObjectMethod",
-					new Class<?>[] { org.eclipse.dltk.javascript.typeinfo.model.Method.class, String.class }, method, id);
+			return (String) SERVICE.formatWebObjectMethod(method, id);
 		}
 
 		private Parameter param(String name, ParameterKind kind) {
@@ -373,8 +365,7 @@ class CodeContextServiceTest {
 	@Nested
 	class FormatWebObjectProperty {
 		private String format(Property property, String id) throws Exception {
-			return (String) invokePrivate("formatWebObjectProperty",
-					new Class<?>[] { Property.class, String.class }, property, id);
+			return (String) SERVICE.formatWebObjectProperty(property, id);
 		}
 
 		@Test

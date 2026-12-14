@@ -62,7 +62,7 @@ public class ServoyContextServer {
 
 	private final ServoyResourceCache cache = ServoyResourceCache.getInstance();
 	@Inject
-	private LocalHistoryService localHistoryService;
+	LocalHistoryService localHistoryService;
 
 	/** Default constructor - required by E4 DI (ContextInjectionFactory.make). */
 	public ServoyContextServer() {

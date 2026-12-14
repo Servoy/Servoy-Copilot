@@ -26,7 +26,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import java.lang.reflect.Method;
 
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.debug.core.ILaunch;
@@ -158,12 +157,6 @@ class DebugInspectionServiceTest {
 	// Reflection helpers for the private rendering/formatting helpers
 	// ---------------------------------------------------------------------------------------------
 
-	private static Object invoke(DebugInspectionService svc, String method, Class<?>[] types, Object... args) throws Exception {
-		Method m = DebugInspectionService.class.getDeclaredMethod(method, types);
-		m.setAccessible(true);
-		return m.invoke(svc, args);
-	}
-
 	// =============================================================================================
 	// status()
 	// =============================================================================================
@@ -281,7 +274,7 @@ class DebugInspectionServiceTest {
 	class RenderVariable {
 		private String render(DebugInspectionService svc, IVariable v, int level, int maxDepth) throws Exception {
 			StringBuilder sb = new StringBuilder();
-			invoke(svc, "renderVariable", new Class<?>[] { StringBuilder.class, IVariable.class, int.class, int.class }, sb, v, level, maxDepth);
+			svc.renderVariable(sb, v, level, maxDepth);
 			return sb.toString();
 		}
 
@@ -377,7 +370,7 @@ class DebugInspectionServiceTest {
 		void describeLocationWithLine() throws Exception {
 			DebugInspectionService svc = serviceWith();
 			IThread t = suspendedThread(frame("myForm.doIt", 42));
-			Object r = invoke(svc, "describeLocation", new Class<?>[] { IThread.class }, t);
+			Object r = svc.describeLocation(t);
 			assertEquals("myForm.doIt line 42", r);
 		}
 
@@ -386,7 +379,7 @@ class DebugInspectionServiceTest {
 		void describeLocationNoLine() throws Exception {
 			DebugInspectionService svc = serviceWith();
 			IThread t = suspendedThread(frame("myForm.doIt", -1));
-			Object r = invoke(svc, "describeLocation", new Class<?>[] { IThread.class }, t);
+			Object r = svc.describeLocation(t);
 			assertEquals("myForm.doIt", r);
 		}
 
@@ -396,7 +389,7 @@ class DebugInspectionServiceTest {
 			DebugInspectionService svc = serviceWith();
 			IThread t = mock(IThread.class);
 			doReturn(null).when(t).getTopStackFrame();
-			Object r = invoke(svc, "describeLocation", new Class<?>[] { IThread.class }, t);
+			Object r = svc.describeLocation(t);
 			assertNull(r);
 		}
 
@@ -406,7 +399,7 @@ class DebugInspectionServiceTest {
 			DebugInspectionService svc = serviceWith();
 			IThread a = suspendedThread(frame("myForm.doIt", 42));
 			IThread b = suspendedThread(frame("myForm.doIt", 42));
-			Object r = invoke(svc, "sameLocation", new Class<?>[] { IThread.class, IThread.class }, a, b);
+			Object r = svc.sameLocation(a, b);
 			assertEquals(Boolean.TRUE, r);
 		}
 
@@ -416,7 +409,7 @@ class DebugInspectionServiceTest {
 			DebugInspectionService svc = serviceWith();
 			IThread a = suspendedThread(frame("myForm.doIt", 42));
 			IThread b = suspendedThread(frame("myForm.doIt", 43));
-			Object r = invoke(svc, "sameLocation", new Class<?>[] { IThread.class, IThread.class }, a, b);
+			Object r = svc.sameLocation(a, b);
 			assertEquals(Boolean.FALSE, r);
 		}
 
@@ -425,8 +418,8 @@ class DebugInspectionServiceTest {
 		void sameLocationNulls() throws Exception {
 			DebugInspectionService svc = serviceWith();
 			IThread a = suspendedThread(frame("x", 1));
-			Object both = invoke(svc, "sameLocation", new Class<?>[] { IThread.class, IThread.class }, null, null);
-			Object one = invoke(svc, "sameLocation", new Class<?>[] { IThread.class, IThread.class }, a, null);
+			Object both = svc.sameLocation(null, null);
+			Object one = svc.sameLocation(a, null);
 			assertEquals(Boolean.TRUE, both);
 			assertEquals(Boolean.FALSE, one);
 		}
@@ -436,7 +429,7 @@ class DebugInspectionServiceTest {
 		void readVariableValueFound() throws Exception {
 			DebugInspectionService svc = serviceWith();
 			IStackFrame f = frame("fr", 1, variable("count", leafValue("Number", "5")));
-			Object r = invoke(svc, "readVariableValue", new Class<?>[] { IStackFrame.class, String.class }, f, "count");
+			Object r = svc.readVariableValue(f, "count");
 			assertEquals("5", r);
 		}
 
@@ -445,7 +438,7 @@ class DebugInspectionServiceTest {
 		void readVariableValueNotFound() throws Exception {
 			DebugInspectionService svc = serviceWith();
 			IStackFrame f = frame("fr", 1, variable("count", leafValue("Number", "5")));
-			Object r = invoke(svc, "readVariableValue", new Class<?>[] { IStackFrame.class, String.class }, f, "other");
+			Object r = svc.readVariableValue(f, "other");
 			assertEquals("(unknown)", r);
 		}
 
@@ -457,7 +450,7 @@ class DebugInspectionServiceTest {
 			doReturn("v").when(v).getName();
 			doReturn(null).when(v).getValue();
 			IStackFrame f = frame("fr", 1, v);
-			Object r = invoke(svc, "readVariableValue", new Class<?>[] { IStackFrame.class, String.class }, f, "v");
+			Object r = svc.readVariableValue(f, "v");
 			assertEquals("null", r);
 		}
 
@@ -469,7 +462,7 @@ class DebugInspectionServiceTest {
 			Solution sol = mock(Solution.class);
 			doReturn("mySolution").when(sol).getName();
 			doReturn(sol).when(client).getSolution();
-			Object r = invoke(svc, "describeSolution", new Class<?>[] { IApplication.class }, client);
+			Object r = svc.describeSolution(client);
 			assertEquals("solution: mySolution", r);
 		}
 
@@ -479,7 +472,7 @@ class DebugInspectionServiceTest {
 			DebugInspectionService svc = serviceWith();
 			IApplication client = mock(IApplication.class);
 			doReturn(null).when(client).getSolution();
-			Object r = invoke(svc, "describeSolution", new Class<?>[] { IApplication.class }, client);
+			Object r = svc.describeSolution(client);
 			assertEquals("no solution loaded", r);
 		}
 
@@ -491,7 +484,7 @@ class DebugInspectionServiceTest {
 			IMarker marker = mock(IMarker.class);
 			doReturn(marker).when(bp).getMarker();
 			doReturn(true).when(marker).getAttribute("com.servoy.eclipse.developer.mcp.aiCreated", false);
-			Object r = invoke(svc, "isAiCreated", new Class<?>[] { IBreakpoint.class }, bp);
+			Object r = svc.isAiCreated(bp);
 			assertEquals(Boolean.TRUE, r);
 		}
 
@@ -503,7 +496,7 @@ class DebugInspectionServiceTest {
 			IMarker marker = mock(IMarker.class);
 			doReturn(marker).when(bp).getMarker();
 			doReturn(false).when(marker).getAttribute("com.servoy.eclipse.developer.mcp.aiCreated", false);
-			Object r = invoke(svc, "isAiCreated", new Class<?>[] { IBreakpoint.class }, bp);
+			Object r = svc.isAiCreated(bp);
 			assertEquals(Boolean.FALSE, r);
 		}
 
@@ -513,7 +506,7 @@ class DebugInspectionServiceTest {
 			DebugInspectionService svc = serviceWith();
 			IBreakpoint bp = mock(IBreakpoint.class);
 			doReturn(null).when(bp).getMarker();
-			Object r = invoke(svc, "isAiCreated", new Class<?>[] { IBreakpoint.class }, bp);
+			Object r = svc.isAiCreated(bp);
 			assertEquals(Boolean.FALSE, r);
 		}
 	}
@@ -679,10 +672,10 @@ class DebugInspectionServiceTest {
 		@Test
 		@DisplayName("hasAnyDebugTarget is false with no launches and true when a target exists")
 		void hasAnyDebugTarget() throws Exception {
-			assertEquals(Boolean.FALSE, invoke(serviceWith(), "hasAnyDebugTarget", new Class<?>[] {}), "no launches");
+			assertEquals(Boolean.FALSE, serviceWith().hasAnyDebugTarget(), "no launches");
 			IThread running = mock(IThread.class);
 			doReturn(false).when(running).isSuspended();
-			assertEquals(Boolean.TRUE, invoke(serviceWith(launch(target(running))), "hasAnyDebugTarget", new Class<?>[] {}), "one target");
+			assertEquals(Boolean.TRUE, (serviceWith(launch(target(running)))).hasAnyDebugTarget(), "one target");
 		}
 
 	}

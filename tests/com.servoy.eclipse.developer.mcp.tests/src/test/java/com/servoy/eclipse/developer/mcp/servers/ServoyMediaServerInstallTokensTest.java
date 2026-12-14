@@ -466,17 +466,11 @@ class ServoyMediaServerInstallTokensTest {
 	}
 
 	private static String text(Object edit) throws Exception {
-		return (String) recordComponent(edit, "text");
+		return ((ServoyMediaServer.ImportEdit) edit).text();
 	}
 
-	private static String outcome(Object edit) throws Exception {
-		return (String) recordComponent(edit, "outcome");
-	}
-
-	private static Object recordComponent(Object record, String name) throws Exception {
-		Method accessor = record.getClass().getDeclaredMethod(name);
-		accessor.setAccessible(true);
-		return accessor.invoke(record);
+	private static String outcome(Object edit) {
+		return ((ServoyMediaServer.ImportEdit) edit).outcome();
 	}
 
 	private String validateMediaName(String name) throws Exception {

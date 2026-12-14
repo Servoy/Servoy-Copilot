@@ -177,7 +177,7 @@ public class CodeContextService
 		return null;
 	}
 
-	private IdentifierKind determineIdentifierKind(String typeName)
+	IdentifierKind determineIdentifierKind(String typeName)
 	{
 		if (typeName.startsWith("RuntimeWebComponent<")) return IdentifierKind.WEB_COMPONENT;
 		if (typeName.startsWith("WebService<")) return IdentifierKind.WEB_SERVICE;
@@ -212,7 +212,7 @@ public class CodeContextService
 		return "";
 	}
 
-	private String formatSolutionFunctionDoc(String doc)
+	String formatSolutionFunctionDoc(String doc)
 	{
 		if (doc == null || doc.trim().isEmpty()) return "";
 		StringBuilder sb = new StringBuilder();
@@ -286,7 +286,7 @@ public class CodeContextService
 		return sb.toString().trim();
 	}
 
-	private String mapClassNameToScriptingName(String className)
+	String mapClassNameToScriptingName(String className)
 	{
 		if (className == null) return null;
 		return switch (className)
@@ -339,7 +339,7 @@ public class CodeContextService
 		return "";
 	}
 
-	private String extractSignature(IFunctionDocumentation function)
+	String extractSignature(IFunctionDocumentation function)
 	{
 		if (function == null) return "";
 		String fullSignature = function.getFullJSTranslatedSignature(true, false);
@@ -351,7 +351,7 @@ public class CodeContextService
 		return function.getMainName() + "()";
 	}
 
-	private String formatFunctionSignatureAndDocs(IFunctionDocumentation fdoc, int mandatoryParams, String identifierName)
+	String formatFunctionSignatureAndDocs(IFunctionDocumentation fdoc, int mandatoryParams, String identifierName)
 	{
 		if (fdoc == null) return "";
 
@@ -457,7 +457,7 @@ public class CodeContextService
 		return "";
 	}
 
-	private String formatWebObjectMethod(Method method, String identifierName)
+	String formatWebObjectMethod(Method method, String identifierName)
 	{
 		if (method == null) return "";
 		StringBuilder sb = new StringBuilder();
@@ -479,7 +479,7 @@ public class CodeContextService
 		return sb.toString();
 	}
 
-	private String formatWebObjectProperty(Property property, String identifierName)
+	String formatWebObjectProperty(Property property, String identifierName)
 	{
 		if (property == null) return "";
 		StringBuilder sb = new StringBuilder();
@@ -548,7 +548,7 @@ public class CodeContextService
 		}
 	}
 
-	private boolean containsIdentifier(String[] filterIdentifiers, String identifierName)
+	boolean containsIdentifier(String[] filterIdentifiers, String identifierName)
 	{
 		if (filterIdentifiers == null || identifierName == null) return false;
 		for (String filter : filterIdentifiers)

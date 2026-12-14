@@ -45,7 +45,7 @@ public class ServoyResourceCache
 	private static final ServoyResourceCache INSTANCE = new ServoyResourceCache();
 
 	/** Access-order LRU map. */
-	private final Map<String, CachedEntry> entries = Collections.synchronizedMap(
+	final Map<String, CachedEntry> entries = Collections.synchronizedMap(
 		new LinkedHashMap<>(16, 0.75f, true)
 		{
 			@Override

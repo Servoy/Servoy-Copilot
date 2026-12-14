@@ -44,28 +44,28 @@ import com.servoy.j2db.server.ngclient.property.types.FormPropertyType;
 
 @Creatable
 public class FormNavigationGraphService {
-	private static final Pattern FORM_PROPERTY_ASSIGNMENT = Pattern
+	static final Pattern FORM_PROPERTY_ASSIGNMENT = Pattern
 			.compile("elements\\.(\\w+)\\.(\\w+)\\s*=\\s*(?:forms\\.(\\w+)|['\"]([\\w]+)['\"])", Pattern.MULTILINE);
 
-	private static final Pattern SHOW_FORM_IN_DIALOG = Pattern
+	static final Pattern SHOW_FORM_IN_DIALOG = Pattern
 			.compile("application\\.createWindow\\s*\\([^)]*\\)\\.show\\s*\\(\\s*forms\\.(\\w+)", Pattern.MULTILINE);
 
-	private static final Pattern WINDOW_VAR_ASSIGNMENT = Pattern
+	static final Pattern WINDOW_VAR_ASSIGNMENT = Pattern
 			.compile("(\\w+)\\s*=\\s*application\\.createWindow\\s*\\(", Pattern.MULTILINE);
 
-	private static final Pattern SHOW_FORM_POPUP = Pattern
+	static final Pattern SHOW_FORM_POPUP = Pattern
 			.compile("plugins\\.window\\.showFormPopup\\s*\\(\\s*[^,]*,\\s*forms\\.(\\w+)", Pattern.MULTILINE);
 
 
 
 	// any call ending in navigateToForm(forms.X) â matches regardless of scope chain prefix
 	// e.g. scopes.navigation.navigateToForm(forms.X), myNav.navigateToForm(forms.X), navigateToForm(forms.X)
-	private static final Pattern NAVIGATE_TO_FORM = Pattern
+	static final Pattern NAVIGATE_TO_FORM = Pattern
 			.compile("navigateToForm\\s*\\(\\s*forms\\.(\\w+)", Pattern.MULTILINE);
 
 	// JSForm.NAMES.formName â always a form reference, regardless of context
 	// covers: navigateToForm(JSForm.NAMES.X), someVar = JSForm.NAMES.X, JSForm.NAMES.appDetails, etc.
-	private static final Pattern JSFORM_NAMES_REF = Pattern
+	static final Pattern JSFORM_NAMES_REF = Pattern
 			.compile("JSForm\\.NAMES\\.(\\w+)", Pattern.MULTILINE);
 
 

@@ -191,7 +191,7 @@ public class PersistDuplicateService {
 		}
 	}
 
-	private String resolveNewName(String newName, String originalName, String persistType, ServoyProject destProject) {
+	String resolveNewName(String newName, String originalName, String persistType, ServoyProject destProject) {
 		if (newName != null && !newName.isBlank()) {
 			String trimmed = newName.trim();
 			if (!"media".equalsIgnoreCase(persistType) && !IdentDocumentValidator.isJavaIdentifier(trimmed))
@@ -217,7 +217,7 @@ public class PersistDuplicateService {
 		return "Error: Could not generate a unique name for the duplicate.";
 	}
 
-	private String checkNameExists(String candidateName, String persistType, ServoyProject project) {
+	String checkNameExists(String candidateName, String persistType, ServoyProject project) {
 		Solution solution = project.getEditingSolution();
 		if (solution == null)
 			return null;
@@ -236,7 +236,7 @@ public class PersistDuplicateService {
 		return null;
 	}
 
-	private Media findMedia(Solution solution, String name) {
+	Media findMedia(Solution solution, String name) {
 		Iterator<Media> mediaIter = solution.getMedias(false);
 		while (mediaIter.hasNext()) {
 			Media m = mediaIter.next();

@@ -174,7 +174,7 @@ public class FormLayoutInspectionService
 	 * {@code null} for the whole form.
 	 * </p>
 	 */
-	private static final String READ_JS_TEMPLATE = "" +
+	static final String READ_JS_TEMPLATE = "" +
 		"return (function(){\n" +
 		"  try {\n" +
 		"    var expected = %1$s;\n" +
@@ -236,7 +236,7 @@ public class FormLayoutInspectionService
 	 * hover/active {@code matchedRules}/{@code appliedProps}/{@code skippedSheets}/{@code truncated});
 	 * never throws.
 	 */
-	private static final String PSEUDO_JS_TEMPLATE = "" +
+	static final String PSEUDO_JS_TEMPLATE = "" +
 		"return (function(){\n" +
 		"  try {\n" +
 		"    var sel = %1$s; var action = %2$s; var CAP = %3$s;\n" +
@@ -301,7 +301,7 @@ public class FormLayoutInspectionService
 	 * so {@code .sheet} is populated for them. With no solution sheet the set is empty and the check
 	 * is a no-op. The check runs only after the form-name, fresh-nav and laid-out-node checks pass.
 	 */
-	private static final String READINESS_JS_TEMPLATE = "" +
+	static final String READINESS_JS_TEMPLATE = "" +
 		"return (function(){\n" +
 		"  var expected = %1$s;\n" +
 		"  if (String(window.formtemplateName) !== String(expected)) return false;\n" +

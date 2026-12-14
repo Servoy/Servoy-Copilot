@@ -35,7 +35,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -137,20 +136,6 @@ class ServoyDevServerTest
 		}
 	}
 
-	private static Object invokePrivate(Object target, String name, Class< ? >[] types, Object... args)
-	{
-		try
-		{
-			Method m = ServoyDevServer.class.getDeclaredMethod(name, types);
-			m.setAccessible(true);
-			return m.invoke(target, args);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException("failed to invoke '" + name + "'", e);
-		}
-	}
-
 	/** A real {@link DefaultProblem} - carries final getters Mockito cannot stub. */
 	private static DefaultProblem problem(int line, String message)
 	{
@@ -207,13 +192,12 @@ class ServoyDevServerTest
 	{
 		private int parseSolutionType(String type)
 		{
-			return (int)invokePrivate(new ServoyDevServer(), "parseSolutionType", new Class[] { String.class }, type);
+			return (int)(new ServoyDevServer()).parseSolutionType(type);
 		}
 
 		private String getSolutionTypeName(int type)
 		{
-			return (String)invokePrivate(new ServoyDevServer(), "getSolutionTypeName", new Class[] { int.class },
-				Integer.valueOf(type));
+			return (String)(new ServoyDevServer()).getSolutionTypeName(Integer.valueOf(type));
 		}
 
 		@Test
@@ -695,12 +679,12 @@ class ServoyDevServerTest
 	{
 		private String escapeJson(String s)
 		{
-			return (String)invokePrivate(new ServoyDevServer(), "escapeJson", new Class[] { String.class }, s);
+			return (String)(new ServoyDevServer()).escapeJson(s);
 		}
 
 		private String toJsonArray(List<String> list)
 		{
-			return (String)invokePrivate(new ServoyDevServer(), "toJsonArray", new Class[] { List.class }, list);
+			return (String)(new ServoyDevServer()).toJsonArray(list);
 		}
 
 		@Test
@@ -1172,10 +1156,7 @@ class ServoyDevServerTest
 	{
 		private String addColumnsFromSpec(com.servoy.j2db.persistence.ITable table, String spec)
 		{
-			return (String)invokePrivate(new ServoyDevServer(), "addColumnsFromSpec",
-				new Class[] { com.servoy.j2db.persistence.ITable.class, String.class,
-					com.servoy.j2db.persistence.IValidateName.class },
-				table, spec, mock(com.servoy.j2db.persistence.IValidateName.class));
+			return (String)(new ServoyDevServer()).addColumnsFromSpec(table, spec, mock(com.servoy.j2db.persistence.IValidateName.class));
 		}
 
 		@Test

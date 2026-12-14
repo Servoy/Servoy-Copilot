@@ -453,13 +453,9 @@ class ServoySolutionServiceTest {
 		@Test
 		@DisplayName("TIER is index 0 and WORD_MATCHES is index 1 of the score array")
 		void indices() throws Exception {
-			java.lang.reflect.Field tier = ServoySolutionService.class.getDeclaredField("TIER");
-			java.lang.reflect.Field words = ServoySolutionService.class.getDeclaredField("WORD_MATCHES");
-			tier.setAccessible(true);
-			words.setAccessible(true);
-			assertEquals(0, tier.getInt(null));
-			assertEquals(1, words.getInt(null));
-			assertFalse(tier.getInt(null) == words.getInt(null));
+			assertEquals(0, ServoySolutionService.TIER);
+			assertEquals(1, ServoySolutionService.WORD_MATCHES);
+			assertFalse(ServoySolutionService.TIER == ServoySolutionService.WORD_MATCHES);
 		}
 	}
 

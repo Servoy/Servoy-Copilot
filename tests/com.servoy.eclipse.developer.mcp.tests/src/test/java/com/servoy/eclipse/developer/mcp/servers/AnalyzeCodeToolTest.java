@@ -11,7 +11,6 @@ package com.servoy.eclipse.developer.mcp.servers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,14 +26,10 @@ import com.servoy.eclipse.developer.mcp.servers.ServoyTestingServer;
  */
 public class AnalyzeCodeToolTest
 {
-	private Method extractFunctionName;
 
 	@BeforeEach
 	public void setUp() throws Exception
 	{
-		extractFunctionName = ServoyTestingServer.class.getDeclaredMethod("extractFunctionName",
-			String.class);
-		extractFunctionName.setAccessible(true);
 	}
 
 	@Test

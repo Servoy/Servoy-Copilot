@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -44,9 +43,7 @@ public class ServoyResourceCacheTest
 	{
 		// Reset the singleton's internal map between tests via reflection
 		cache = ServoyResourceCache.getInstance();
-		Field entriesField = ServoyResourceCache.class.getDeclaredField("entries");
-		entriesField.setAccessible(true);
-		((Map<?, ?>)entriesField.get(cache)).clear();
+		cache.entries.clear();
 	}
 
 	@Test

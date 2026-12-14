@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,17 +48,11 @@ public class FormNavigationGraphServiceTest {
 	@BeforeEach
 	void setUp() throws Exception {
 		service = new FormNavigationGraphService();
-		formPropertyAssignment = getPatternField("FORM_PROPERTY_ASSIGNMENT");
-		showFormInDialog = getPatternField("SHOW_FORM_IN_DIALOG");
-		showFormPopup = getPatternField("SHOW_FORM_POPUP");
-		navigateToForm = getPatternField("NAVIGATE_TO_FORM");
-		jsFormNamesRef = getPatternField("JSFORM_NAMES_REF");
-	}
-
-	private Pattern getPatternField(String fieldName) throws Exception {
-		Field field = FormNavigationGraphService.class.getDeclaredField(fieldName);
-		field.setAccessible(true);
-		return (Pattern) field.get(null);
+		formPropertyAssignment = FormNavigationGraphService.FORM_PROPERTY_ASSIGNMENT;
+		showFormInDialog = FormNavigationGraphService.SHOW_FORM_IN_DIALOG;
+		showFormPopup = FormNavigationGraphService.SHOW_FORM_POPUP;
+		navigateToForm = FormNavigationGraphService.NAVIGATE_TO_FORM;
+		jsFormNamesRef = FormNavigationGraphService.JSFORM_NAMES_REF;
 	}
 
 	@Nested
@@ -615,7 +608,7 @@ public class FormNavigationGraphServiceTest {
 
 		@BeforeEach
 		void setUp() throws Exception {
-			windowVarAssignment = getPatternField("WINDOW_VAR_ASSIGNMENT");
+			windowVarAssignment = FormNavigationGraphService.WINDOW_VAR_ASSIGNMENT;
 		}
 
 		@Test

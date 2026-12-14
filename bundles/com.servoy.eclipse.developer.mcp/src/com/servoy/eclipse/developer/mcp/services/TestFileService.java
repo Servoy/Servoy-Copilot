@@ -35,7 +35,7 @@ public class TestFileService
 {
 	private static final TestFileService INSTANCE = new TestFileService();
 
-	private TestFileService()
+	TestFileService()
 	{
 	}
 

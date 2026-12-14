@@ -29,7 +29,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -136,9 +135,7 @@ class ServoyGitServerTest
 		{
 			GitService delegate = mock(GitService.class);
 			ServoyGitServer s = new ServoyGitServer(delegate);
-			Field f = ServoyGitServer.class.getDeclaredField("gitService");
-			f.setAccessible(true);
-			assertSame(delegate, f.get(s), "constructor must store the supplied GitService");
+			assertSame(delegate, s.gitService, "constructor must store the supplied GitService");
 		}
 	}
 

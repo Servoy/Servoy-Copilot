@@ -11,7 +11,6 @@ package com.servoy.eclipse.developer.mcp.services;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -34,9 +33,7 @@ class FormLayoutPseudoStateTemplateTest {
 
 	@BeforeAll
 	static void loadTemplate() throws Exception {
-		Field f = FormLayoutInspectionService.class.getDeclaredField("PSEUDO_JS_TEMPLATE");
-		f.setAccessible(true);
-		pseudo = (String) f.get(null);
+		pseudo = FormLayoutInspectionService.PSEUDO_JS_TEMPLATE;
 	}
 
 	@Test
@@ -119,9 +116,7 @@ class FormLayoutPseudoStateTemplateTest {
 	@Test
 	@DisplayName("the cap placeholder (%3$s) is filled by the service with MAX_PSEUDO_RULES")
 	void capConstantIsExposed() throws Exception {
-		Field f = FormLayoutInspectionService.class.getDeclaredField("MAX_PSEUDO_RULES");
-		f.setAccessible(true);
-		int cap = f.getInt(null);
+		int cap = FormLayoutInspectionService.MAX_PSEUDO_RULES;
 		assertTrue(cap > 0, "MAX_PSEUDO_RULES must be a positive cap, was " + cap);
 		// the template references the cap via the CAP local bound to the %3$s placeholder
 		assertTrue(pseudo.contains("var CAP = %3$s"), "the template binds CAP to the %3$s placeholder: " + pseudo);
@@ -130,14 +125,9 @@ class FormLayoutPseudoStateTemplateTest {
 	@Test
 	@DisplayName("the action constants are the three documented values")
 	void actionConstants() throws Exception {
-		assertEquals("focus", constant("ACTION_FOCUS"));
-		assertEquals("hover", constant("ACTION_HOVER"));
-		assertEquals("active", constant("ACTION_ACTIVE"));
+		assertEquals("focus", FormLayoutInspectionService.ACTION_FOCUS);
+		assertEquals("hover", FormLayoutInspectionService.ACTION_HOVER);
+		assertEquals("active", FormLayoutInspectionService.ACTION_ACTIVE);
 	}
 
-	private static String constant(String name) throws Exception {
-		Field f = FormLayoutInspectionService.class.getDeclaredField(name);
-		f.setAccessible(true);
-		return (String) f.get(null);
-	}
 }

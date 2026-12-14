@@ -10,7 +10,6 @@ package com.servoy.eclipse.developer.mcp.services;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -44,14 +43,8 @@ class FormLayoutReadinessTemplateTest {
 
 	@BeforeAll
 	static void loadTemplates() throws Exception {
-		readiness = constant("READINESS_JS_TEMPLATE");
-		read = constant("READ_JS_TEMPLATE");
-	}
-
-	private static String constant(String name) throws Exception {
-		Field f = FormLayoutInspectionService.class.getDeclaredField(name);
-		f.setAccessible(true);
-		return (String) f.get(null);
+		readiness = FormLayoutInspectionService.READINESS_JS_TEMPLATE;
+		read = FormLayoutInspectionService.READ_JS_TEMPLATE;
 	}
 
 	@Test

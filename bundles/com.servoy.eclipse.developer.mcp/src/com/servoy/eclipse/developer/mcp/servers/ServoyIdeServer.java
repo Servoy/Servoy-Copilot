@@ -67,19 +67,19 @@ import jakarta.inject.Inject;
 @McpServer(name = "servoy-ide")
 public class ServoyIdeServer {
 	@Inject
-	private ProjectService projectService;
+	ProjectService projectService;
 	@Inject
-	private WorkspaceService workspaceService;
+	WorkspaceService workspaceService;
 	@Inject
-	private MarkdownService markdownService;
+	MarkdownService markdownService;
 	@Inject
-	private IdeStateService ideStateService;
+	IdeStateService ideStateService;
 	@Inject
-	private ServoyScriptResolver servoyScriptResolver;
+	ServoyScriptResolver servoyScriptResolver;
 	@Inject
-	private FileStructureService fileStructureService;
+	FileStructureService fileStructureService;
 	@Inject
-	private CodeAnalysisService codeAnalysisService;
+	CodeAnalysisService codeAnalysisService;
 
 	/** Default constructor - required by E4 DI (ContextInjectionFactory.make). */
 	public ServoyIdeServer() {

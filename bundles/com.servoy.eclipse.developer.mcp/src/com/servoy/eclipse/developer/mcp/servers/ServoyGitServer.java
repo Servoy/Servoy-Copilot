@@ -41,7 +41,7 @@ import com.servoy.eclipse.developer.mcp.services.GitService;
 public class ServoyGitServer
 {
 	@Inject
-	private GitService gitService;
+	GitService gitService;
 
 	/** Default constructor - required by E4 DI (ContextInjectionFactory.make). */
 	public ServoyGitServer() { }

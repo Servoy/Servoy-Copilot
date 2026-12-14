@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -56,22 +55,8 @@ import com.servoy.eclipse.developer.mcp.services.FormLayoutInspectionService;
  */
 class FormLayoutInspectionServiceTest
 {
-	private static final int MIN_VIEWPORT_SIZE = readIntConstant("MIN_VIEWPORT_SIZE");
-	private static final int MAX_VIEWPORT_SIZE = readIntConstant("MAX_VIEWPORT_SIZE");
-
-	private static int readIntConstant(String name)
-	{
-		try
-		{
-			Field f = FormLayoutInspectionService.class.getDeclaredField(name);
-			f.setAccessible(true);
-			return f.getInt(null);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new IllegalStateException("could not read constant " + name, e);
-		}
-	}
+	private static final int MIN_VIEWPORT_SIZE = FormLayoutInspectionService.MIN_VIEWPORT_SIZE;
+	private static final int MAX_VIEWPORT_SIZE = FormLayoutInspectionService.MAX_VIEWPORT_SIZE;
 
 	private static String validateViewport(String paramName, Integer value) throws Exception
 	{

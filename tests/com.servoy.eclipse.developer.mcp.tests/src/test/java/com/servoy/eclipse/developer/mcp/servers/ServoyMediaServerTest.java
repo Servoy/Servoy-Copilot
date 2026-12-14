@@ -25,7 +25,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -267,10 +266,8 @@ class ServoyMediaServerTest {
 		return server.applyImport(stylesheet, stylesheetName, media);
 	}
 
-	private static String outcome(Object edit) throws Exception {
-		Method accessor = edit.getClass().getDeclaredMethod("outcome");
-		accessor.setAccessible(true);
-		return (String) accessor.invoke(edit);
+	private static String outcome(Object edit) {
+		return ((ServoyMediaServer.ImportEdit) edit).outcome();
 	}
 
 	/** A {@link ServoyProject} whose wrapped {@link IProject} reports the given name. */

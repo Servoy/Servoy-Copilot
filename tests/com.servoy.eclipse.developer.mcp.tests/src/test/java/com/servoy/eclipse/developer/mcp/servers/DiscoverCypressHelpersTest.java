@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -27,16 +26,12 @@ import com.servoy.eclipse.developer.mcp.servers.ServoyTestingServer;
  */
 public class DiscoverCypressHelpersTest {
 
-	private Method discoverMethod;
 	private ServoyTestingServer server;
 	private Path tempDir;
 
 	@BeforeEach
 	public void setUp() throws Exception {
-		discoverMethod = ServoyTestingServer.class.getDeclaredMethod("discoverCypressHelpers",
-				java.nio.file.Path.class);
-		discoverMethod.setAccessible(true);
-		server = ServoyTestingServer.class.getDeclaredConstructor().newInstance();
+		server = new ServoyTestingServer();
 		tempDir = Files.createTempDirectory("discover-helpers-test");
 	}
 

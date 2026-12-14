@@ -56,10 +56,10 @@ import jakarta.inject.Inject;
 public class ServoyCoderServer
 {
 	@Inject
-	private CodeEditingService codeEditingService;
+	CodeEditingService codeEditingService;
 
-	private final ServoySolutionService solutionService = new ServoySolutionService();
-	private final JsCodeValidatorService jsValidator = new JsCodeValidatorService();
+	final ServoySolutionService solutionService = new ServoySolutionService();
+	final JsCodeValidatorService jsValidator = new JsCodeValidatorService();
 
 	/** Default constructor - required by E4 DI (ContextInjectionFactory.make). */
 	public ServoyCoderServer()

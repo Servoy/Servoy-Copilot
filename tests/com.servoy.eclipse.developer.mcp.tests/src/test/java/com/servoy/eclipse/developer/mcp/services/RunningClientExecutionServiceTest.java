@@ -24,8 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -76,50 +74,32 @@ public class RunningClientExecutionServiceTest {
 	// reflection helpers
 	// -----------------------------------------------------------------------
 
-	private static Object invokeStatic(String name, Class<?>[] sig, Object... args) throws Exception {
-		Method m = RunningClientExecutionService.class.getDeclaredMethod(name, sig);
-		m.setAccessible(true);
-		try {
-			return m.invoke(null, args);
-		} catch (InvocationTargetException ite) {
-			Throwable cause = ite.getCause();
-			if (cause instanceof Exception e)
-				throw e;
-			if (cause instanceof Error err)
-				throw err;
-			throw ite;
-		}
-	}
-
 	private static String buildScript(String script, String methodName, String argsJson) throws Exception {
-		return (String) invokeStatic("buildScript", new Class<?>[] { String.class, String.class, String.class }, script,
-				methodName, argsJson);
+		return (String) RunningClientExecutionService.buildScript(script, methodName, argsJson);
 	}
 
 	private static String buildArgumentList(String argsJson) throws Exception {
-		return (String) invokeStatic("buildArgumentList", new Class<?>[] { String.class }, argsJson);
+		return (String) RunningClientExecutionService.buildArgumentList(argsJson);
 	}
 
 	private static String serializeResult(Object value) throws Exception {
-		return (String) invokeStatic("serializeResult", new Class<?>[] { Object.class }, value);
+		return (String) RunningClientExecutionService.serializeResult(value);
 	}
 
 	private static RhinoException findRhinoException(Throwable t) throws Exception {
-		return (RhinoException) invokeStatic("findRhinoException", new Class<?>[] { Throwable.class }, t);
+		return (RhinoException) RunningClientExecutionService.findRhinoException(t);
 	}
 
 	private static String formatResult(String client, String result, String output) throws Exception {
-		return (String) invokeStatic("formatResult", new Class<?>[] { String.class, String.class, String.class },
-				client, result, output);
+		return (String) RunningClientExecutionService.formatResult(client, result, output);
 	}
 
 	private static String bareIdentifierHint(String message) throws Exception {
-		return (String) invokeStatic("bareIdentifierHint", new Class<?>[] { String.class }, message);
+		return (String) RunningClientExecutionService.bareIdentifierHint(message);
 	}
 
 	private static String applyValueCap(String rendered, StringBuilder valueFileOut) throws Exception {
-		return (String) invokeStatic("applyValueCap", new Class<?>[] { String.class, StringBuilder.class }, rendered,
-				valueFileOut);
+		return (String) RunningClientExecutionService.applyValueCap(rendered, valueFileOut);
 	}
 
 	// =======================================================================

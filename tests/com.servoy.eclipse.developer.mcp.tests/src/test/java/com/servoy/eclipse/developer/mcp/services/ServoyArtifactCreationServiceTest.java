@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,13 +46,10 @@ import com.servoy.j2db.util.DataSourceUtils;
  */
 public class ServoyArtifactCreationServiceTest {
 	private ServoyArtifactCreationService service;
-	private Method correctDataSource;
 
 	@BeforeEach
 	void setUp() throws Exception {
 		service = new ServoyArtifactCreationService();
-		correctDataSource = ServoyArtifactCreationService.class.getDeclaredMethod("correctDataSource", String.class);
-		correctDataSource.setAccessible(true);
 	}
 
 	/**

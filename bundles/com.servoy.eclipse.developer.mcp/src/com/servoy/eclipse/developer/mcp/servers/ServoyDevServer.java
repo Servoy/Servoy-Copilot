@@ -644,7 +644,7 @@ public class ServoyDevServer {
 		};
 	}
 
-	private String toJsonArray(List<String> list) {
+	String toJsonArray(List<String> list) {
 		StringBuilder sb = new StringBuilder("[");
 		for (int i = 0; i < list.size(); i++) {
 			if (i > 0)
@@ -672,7 +672,7 @@ public class ServoyDevServer {
 		return sb.toString();
 	}
 
-	private String escapeJson(String s) {
+	String escapeJson(String s) {
 		if (s == null)
 			return "";
 		return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t",
@@ -1092,7 +1092,7 @@ public class ServoyDevServer {
 		}
 	}
 
-	private int parseSolutionType(String solutionType) {
+	int parseSolutionType(String solutionType) {
 		if (solutionType == null || solutionType.isBlank())
 			return SolutionMetaData.NG_CLIENT_ONLY;
 		switch (solutionType.toLowerCase().trim()) {
@@ -1116,7 +1116,7 @@ public class ServoyDevServer {
 		}
 	}
 
-	private String getSolutionTypeName(int type) {
+	String getSolutionTypeName(int type) {
 		switch (type) {
 		case SolutionMetaData.MODULE:
 			return "module";

@@ -108,6 +108,8 @@ public class ServoyContextServerTest
 	private static void clearCache() throws Exception
 	{
 		ServoyResourceCache cache = ServoyResourceCache.getInstance();
+		// the cache is in another package (com.servoy.eclipse.developer.mcp.cache) and has no public clear(), so its map is
+		// reached by reflection here; the test of the cache itself clears it directly
 		Field entriesField = ServoyResourceCache.class.getDeclaredField("entries");
 		entriesField.setAccessible(true);
 		((Map< ? , ? >)entriesField.get(cache)).clear();
@@ -439,9 +441,7 @@ public class ServoyContextServerTest
 		{
 			LocalHistoryService svc = mock(LocalHistoryService.class);
 			ServoyContextServer s = new ServoyContextServer(svc);
-			Field f = ServoyContextServer.class.getDeclaredField("localHistoryService");
-			f.setAccessible(true);
-			assertSame(svc, f.get(s));
+			assertSame(svc, s.localHistoryService);
 		}
 
 		@Test

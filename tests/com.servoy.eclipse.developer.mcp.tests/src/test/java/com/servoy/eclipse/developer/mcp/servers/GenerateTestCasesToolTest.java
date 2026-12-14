@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,16 +29,12 @@ import com.servoy.eclipse.developer.mcp.servers.ServoyTestingServer;
 public class GenerateTestCasesToolTest
 {
 	private ServoyTestingServer server;
-	private Method extractTestParameters;
 
 	@BeforeEach
 	public void setUp() throws Exception
 	{
 		server = new ServoyTestingServer();
 
-		extractTestParameters = ServoyTestingServer.class.getDeclaredMethod("extractTestParameters",
-			String.class, String.class);
-		extractTestParameters.setAccessible(true);
 	}
 
 	// -----------------------------------------------------------------------

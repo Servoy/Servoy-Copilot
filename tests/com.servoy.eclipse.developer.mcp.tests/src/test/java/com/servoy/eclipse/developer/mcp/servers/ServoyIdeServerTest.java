@@ -34,7 +34,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -126,37 +125,9 @@ class ServoyIdeServerTest
 
 		server = new ServoyIdeServer(projectService, workspaceService, markdownService, ideStateService);
 		// swap the three eagerly-constructed collaborators for mocks
-		setField(server, "servoyScriptResolver", scriptResolver);
-		setField(server, "fileStructureService", fileStructureService);
-		setField(server, "codeAnalysisService", codeAnalysisService);
-	}
-
-	private static void setField(Object target, String name, Object value)
-	{
-		try
-		{
-			Field f = ServoyIdeServer.class.getDeclaredField(name);
-			f.setAccessible(true);
-			f.set(target, value);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException("failed to set field '" + name + "'", e);
-		}
-	}
-
-	private static Object readField(Object target, String name)
-	{
-		try
-		{
-			Field f = ServoyIdeServer.class.getDeclaredField(name);
-			f.setAccessible(true);
-			return f.get(target);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException(e);
-		}
+		server.servoyScriptResolver = scriptResolver;
+		server.fileStructureService = fileStructureService;
+		server.codeAnalysisService = codeAnalysisService;
 	}
 
 	/** A mocked {@link IFile} whose project name and project-relative path are stubbed. */
@@ -225,13 +196,13 @@ class ServoyIdeServerTest
 		void testingConstructorWiresDelegates()
 		{
 			ServoyIdeServer s = new ServoyIdeServer(projectService, workspaceService, markdownService, ideStateService);
-			assertSame(projectService, readField(s, "projectService"));
-			assertSame(workspaceService, readField(s, "workspaceService"));
-			assertSame(markdownService, readField(s, "markdownService"));
-			assertSame(ideStateService, readField(s, "ideStateService"));
-			assertNotNull(readField(s, "servoyScriptResolver"), "resolver should be created eagerly");
-			assertNotNull(readField(s, "fileStructureService"), "file-structure service should be created eagerly");
-			assertNotNull(readField(s, "codeAnalysisService"), "code-analysis service should be created eagerly");
+			assertSame(projectService, s.projectService);
+			assertSame(workspaceService, s.workspaceService);
+			assertSame(markdownService, s.markdownService);
+			assertSame(ideStateService, s.ideStateService);
+			assertNotNull(s.servoyScriptResolver, "resolver should be created eagerly");
+			assertNotNull(s.fileStructureService, "file-structure service should be created eagerly");
+			assertNotNull(s.codeAnalysisService, "code-analysis service should be created eagerly");
 		}
 	}
 

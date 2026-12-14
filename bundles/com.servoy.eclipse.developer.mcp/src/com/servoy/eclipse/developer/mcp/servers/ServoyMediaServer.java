@@ -68,7 +68,7 @@ public class ServoyMediaServer {
 	private static final String IMPORT_ALREADY_PRESENT = "alreadyPresent";
 	private static final String IMPORT_SKIPPED = "skipped";
 
-	private record ImportEdit(String text, String outcome) {
+	record ImportEdit(String text, String outcome) {
 	}
 
 	/**

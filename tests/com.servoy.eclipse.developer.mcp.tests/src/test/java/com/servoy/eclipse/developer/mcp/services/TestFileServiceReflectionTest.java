@@ -15,8 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,30 +39,16 @@ import com.servoy.eclipse.developer.mcp.services.TestFileService;
 public class TestFileServiceReflectionTest
 {
 	private TestFileService service;
-	private Method removeAllOccurrences;
-	private Method generateTestMethod;
-	private Method extractFunctionBody;
-	private Method generateTestFileHeader;
 
 	@BeforeEach
 	public void setUp() throws Exception
 	{
-		// Instantiate via reflection - constructor is private (singleton guard)
-		Constructor<TestFileService> ctor = TestFileService.class.getDeclaredConstructor();
-		ctor.setAccessible(true);
-		service = ctor.newInstance();
+		// the constructor is package-private (singleton guard), the test is in the same package
+		service = new TestFileService();
 
-		removeAllOccurrences = TestFileService.class.getDeclaredMethod("removeAllOccurrences", String.class, String.class);
-		removeAllOccurrences.setAccessible(true);
 
-		generateTestMethod = TestFileService.class.getDeclaredMethod("generateTestMethod", String.class, String.class);
-		generateTestMethod.setAccessible(true);
 
-		extractFunctionBody = TestFileService.class.getDeclaredMethod("extractFunctionBody", String.class, String.class);
-		extractFunctionBody.setAccessible(true);
 
-		generateTestFileHeader = TestFileService.class.getDeclaredMethod("generateTestFileHeader");
-		generateTestFileHeader.setAccessible(true);
 	}
 
 	// -----------------------------------------------------------------------
@@ -76,7 +60,7 @@ public class TestFileServiceReflectionTest
 	{
 		String content =
 			"/**\n * @properties={typeid:24,uuid:\"AAAA\"}\n */\nfunction test_foo() {\n    jsunit.assertTrue(true);\n}\n";
-		String result = (String)removeAllOccurrences.invoke(service, content, "test_foo");
+		String result = service.removeAllOccurrences(content, "test_foo");
 
 		assertFalse(result.contains("function test_foo("), "Function declaration should be removed");
 		assertFalse(result.contains("@properties={typeid:24,uuid:\"AAAA\"}"), "JSDoc @properties should be removed");
@@ -93,7 +77,7 @@ public class TestFileServiceReflectionTest
 			"/**\n * @properties={typeid:24,uuid:\"AAAA\"}\n */\nfunction test_foo() {\n    // v1\n}\n\n" +
 			"/**\n * @properties={typeid:24,uuid:\"BBBB\"}\n */\nfunction test_foo() {\n    // v2\n}\n";
 
-		String result = (String)removeAllOccurrences.invoke(service, content, "test_foo");
+		String result = service.removeAllOccurrences(content, "test_foo");
 
 		assertFalse(result.contains("function test_foo("), "Both occurrences of test_foo should be removed");
 		assertEquals("", result.trim(), "Remaining content should be blank");
@@ -103,7 +87,7 @@ public class TestFileServiceReflectionTest
 	public void testRemoveAllOccurrences_nameNotPresent_contentUnchanged() throws Exception
 	{
 		String content = "function test_bar() {\n    jsunit.assertTrue(true);\n}\n";
-		String result = (String)removeAllOccurrences.invoke(service, content, "test_foo");
+		String result = service.removeAllOccurrences(content, "test_foo");
 
 		assertEquals(content, result, "Content should be unchanged when name is not found");
 	}
@@ -115,7 +99,7 @@ public class TestFileServiceReflectionTest
 			"/**\n * @properties={typeid:24,uuid:\"AAAA\"}\n */\nfunction test_alpha() {\n    jsunit.assertEquals(1, 1);\n}\n\n" +
 			"/**\n * @properties={typeid:24,uuid:\"BBBB\"}\n */\nfunction test_beta() {\n    jsunit.assertEquals(2, 2);\n}\n";
 
-		String result = (String)removeAllOccurrences.invoke(service, content, "test_alpha");
+		String result = service.removeAllOccurrences(content, "test_alpha");
 
 		assertFalse(result.contains("function test_alpha("), "test_alpha should be removed");
 		assertTrue(result.contains("function test_beta("), "test_beta should remain intact");
@@ -127,7 +111,7 @@ public class TestFileServiceReflectionTest
 	{
 		// A function without any preceding JSDoc should still be removed
 		String content = "function test_foo() {\n    jsunit.assertTrue(true);\n}\n";
-		String result = (String)removeAllOccurrences.invoke(service, content, "test_foo");
+		String result = service.removeAllOccurrences(content, "test_foo");
 
 		assertFalse(result.contains("function test_foo("), "Function should be removed even without preceding JSDoc");
 	}
@@ -142,7 +126,7 @@ public class TestFileServiceReflectionTest
 			"    if (true) { jsunit.assertTrue(true); }\n" +
 			"}\n";
 
-		String result = (String)removeAllOccurrences.invoke(service, content, "test_nested");
+		String result = service.removeAllOccurrences(content, "test_nested");
 
 		assertFalse(result.contains("function test_nested("), "Function with nested braces should be fully removed");
 	}
@@ -154,7 +138,7 @@ public class TestFileServiceReflectionTest
 	@Test
 	public void testGenerateTestMethod_hasPropertiesAnnotationWithTypeid24() throws Exception
 	{
-		String result = (String)generateTestMethod.invoke(service, "test_myFunc", "    jsunit.assertTrue(true);");
+		String result = service.generateTestMethod("test_myFunc", "    jsunit.assertTrue(true);");
 
 		assertTrue(result.contains("@properties={typeid:24"), "Should contain @properties={typeid:24");
 	}
@@ -162,7 +146,7 @@ public class TestFileServiceReflectionTest
 	@Test
 	public void testGenerateTestMethod_hasUuidInAnnotation() throws Exception
 	{
-		String result = (String)generateTestMethod.invoke(service, "test_myFunc", "    jsunit.assertTrue(true);");
+		String result = service.generateTestMethod("test_myFunc", "    jsunit.assertTrue(true);");
 
 		assertTrue(result.contains(",uuid:\""), "Should contain uuid: key in @properties");
 		String uuid = extractUuid(result);
@@ -173,8 +157,8 @@ public class TestFileServiceReflectionTest
 	@Test
 	public void testGenerateTestMethod_eachCallGeneratesUniqueUuid() throws Exception
 	{
-		String result1 = (String)generateTestMethod.invoke(service, "test_a", "    jsunit.assertTrue(true);");
-		String result2 = (String)generateTestMethod.invoke(service, "test_b", "    jsunit.assertTrue(true);");
+		String result1 = service.generateTestMethod("test_a", "    jsunit.assertTrue(true);");
+		String result2 = service.generateTestMethod("test_b", "    jsunit.assertTrue(true);");
 
 		String uuid1 = extractUuid(result1);
 		String uuid2 = extractUuid(result2);
@@ -184,7 +168,7 @@ public class TestFileServiceReflectionTest
 	@Test
 	public void testGenerateTestMethod_functionDeclarationContainsMethodName() throws Exception
 	{
-		String result = (String)generateTestMethod.invoke(service, "test_myFunc", "    jsunit.assertTrue(true);");
+		String result = service.generateTestMethod("test_myFunc", "    jsunit.assertTrue(true);");
 
 		assertTrue(result.contains("function test_myFunc()"), "Should contain 'function test_myFunc()'");
 	}
@@ -193,7 +177,7 @@ public class TestFileServiceReflectionTest
 	public void testGenerateTestMethod_bodyIsEmbedded() throws Exception
 	{
 		String body = "    jsunit.assertEquals(\"expect\", 42, 40 + 2);";
-		String result = (String)generateTestMethod.invoke(service, "test_calc", body);
+		String result = service.generateTestMethod("test_calc", body);
 
 		assertTrue(result.contains(body), "Body content should appear inside the generated function");
 	}
@@ -203,7 +187,7 @@ public class TestFileServiceReflectionTest
 	{
 		// If AI passes a full function declaration, the body should be extracted
 		String fullDecl = "function test_calc() {\n    jsunit.assertEquals(5, 2 + 3);\n}";
-		String result = (String)generateTestMethod.invoke(service, "test_calc", fullDecl);
+		String result = service.generateTestMethod("test_calc", fullDecl);
 
 		// Only one function declaration should appear
 		int count = countOccurrences(result, "function test_calc(");
@@ -218,7 +202,7 @@ public class TestFileServiceReflectionTest
 	public void testExtractFunctionBody_stripsOuterDeclaration() throws Exception
 	{
 		String code = "function test_foo() {\n    jsunit.assertEquals(1, 1);\n}";
-		String result = (String)extractFunctionBody.invoke(service, code, "test_foo");
+		String result = service.extractFunctionBody(code, "test_foo");
 
 		assertFalse(result.trim().startsWith("function"), "Result should not start with 'function'");
 		assertTrue(result.contains("jsunit.assertEquals(1, 1)"), "Body content should be retained");
@@ -228,7 +212,7 @@ public class TestFileServiceReflectionTest
 	public void testExtractFunctionBody_bareBody_returnedUnchanged() throws Exception
 	{
 		String body = "    jsunit.assertEquals(1, 1);\n    jsunit.assertTrue(true);";
-		String result = (String)extractFunctionBody.invoke(service, body, "test_foo");
+		String result = service.extractFunctionBody(body, "test_foo");
 
 		assertEquals(body, result, "Bare body (no function wrapper) should be returned as-is");
 	}
@@ -237,7 +221,7 @@ public class TestFileServiceReflectionTest
 	public void testExtractFunctionBody_nestedBraces_outerPairUsed() throws Exception
 	{
 		String code = "function test_foo() {\n    if (x) { return { a: 1 }; }\n}";
-		String result = (String)extractFunctionBody.invoke(service, code, "test_foo");
+		String result = service.extractFunctionBody(code, "test_foo");
 
 		assertTrue(result.contains("if (x)"), "Nested if block should be in extracted body");
 		assertTrue(result.contains("return { a: 1 }"), "Nested object literal should be in extracted body");
@@ -247,7 +231,7 @@ public class TestFileServiceReflectionTest
 	public void testExtractFunctionBody_nullInput_returnsNull() throws Exception
 	{
 		// Pass null via Object array to avoid varargs ambiguity
-		String result = (String)extractFunctionBody.invoke(service, new Object[] { null, "test_foo" });
+		String result = service.extractFunctionBody(null, "test_foo");
 
 		assertNull(result, "null input should return null");
 	}
@@ -255,7 +239,7 @@ public class TestFileServiceReflectionTest
 	@Test
 	public void testExtractFunctionBody_emptyInput_returnsEmpty() throws Exception
 	{
-		String result = (String)extractFunctionBody.invoke(service, "", "test_foo");
+		String result = service.extractFunctionBody("", "test_foo");
 
 		// Empty string satisfies trim().isEmpty() check -> returned as-is
 		assertEquals("", result, "Empty string should be returned as-is");
