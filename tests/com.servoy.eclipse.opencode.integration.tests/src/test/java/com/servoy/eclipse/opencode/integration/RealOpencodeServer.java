@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit.integration;
+package com.servoy.eclipse.opencode.integration;
 
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -50,6 +50,15 @@ import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
 /**
  * A real {@code opencode serve} process for the integration tests in this
  * package, plus an {@link OpencodeChatServlet} wired to it.
+ * <p>
+ * These are integration tests, so they live in this project and run with the
+ * {@code integration} profile, not with the unit tests of
+ * {@code com.servoy.eclipse.opencode.tests}: they {@code npm install} the pinned
+ * {@code @opencode/cli} from the npm registry on the first run, start a real
+ * process and (the prompt test) call a real model, so they are slow and depend
+ * on the network. They need no OSGi workbench; the only thing they take from
+ * the host bundle is the exported package {@code com.servoy.eclipse.opencode.tomcat}.
+ * </p>
  * <p>
  * opencode is installed the way the bundle does it in Servoy Developer
  * ({@code OpencodeFolderCreatorJob}): {@code npm install} of the host bundle's

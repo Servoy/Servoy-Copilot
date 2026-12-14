@@ -15,9 +15,9 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit.integration;
+package com.servoy.eclipse.opencode.integration;
 
-import static com.servoy.eclipse.opencode.tests.plainjunit.integration.ServletCall.call;
+import static com.servoy.eclipse.opencode.integration.ServletCall.call;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -36,7 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.servoy.eclipse.opencode.tests.plainjunit.integration.ServletCall.Reply;
+import com.servoy.eclipse.opencode.integration.ServletCall.Reply;
 import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
 
 /**

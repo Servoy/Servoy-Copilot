@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit.integration;
+package com.servoy.eclipse.opencode.integration;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
