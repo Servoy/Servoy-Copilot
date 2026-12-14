@@ -26,6 +26,7 @@ import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PlatformUI;
 import org.sablo.specification.PropertyDescription;
+import org.sablo.specification.WebComponentSpecProvider;
 import org.sablo.specification.WebObjectSpecification;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
@@ -56,7 +57,6 @@ import com.servoy.j2db.persistence.ScriptVariable;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.WebComponent;
 import com.servoy.j2db.persistence.WebCustomType;
-import com.servoy.j2db.persistence.WebObjectImpl;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.UUID;
@@ -299,7 +299,7 @@ public class PersistMoveService {
 	private static String referencingProperty(IPersist o, String type, String name, Set<String> targets,
 			ContentSpec contentSpec) {
 		if (o instanceof WebComponent wc) {
-			PropertyDescription pd = ((WebObjectImpl)wc.getImplementation()).getPropertyDescription();
+			PropertyDescription pd = specOf(wc);
 			if (pd instanceof WebObjectSpecification spec) {
 				for (String handler : spec.getHandlers().keySet()) {
 					if (isTarget(wc.getProperty(handler), targets))
@@ -568,7 +568,7 @@ public class PersistMoveService {
 	private static int rewriteReferences(IPersist o, Map<String, String> uuidMap, ContentSpec contentSpec) {
 		int changed = 0;
 		if (o instanceof WebComponent wc) {
-			PropertyDescription pd = ((WebObjectImpl)wc.getImplementation()).getPropertyDescription();
+			PropertyDescription pd = specOf(wc);
 			if (pd instanceof WebObjectSpecification spec) {
 				for (String handler : spec.getHandlers().keySet()) {
 					String newUUID = mapped(wc.getProperty(handler), uuidMap);
@@ -610,6 +610,18 @@ public class PersistMoveService {
 	private static String mapped(Object value, Map<String, String> uuidMap) {
 		UUID uuid = Utils.getAsUUID(value, false);
 		return uuid == null ? null : uuidMap.get(uuid.toString());
+	}
+
+	/**
+	 * The spec of a web component, looked up by its type name. WebComponent.getPropertyDescription() only exists on master,
+	 * and getImplementation() (with WebObjectImpl) only on 2026.3; the provider lookup is what both do internally and is
+	 * available on every branch this bundle is built against. Null while the specs are not loaded.
+	 */
+	private static PropertyDescription specOf(WebComponent wc) {
+		String typeName = wc.getTypeName();
+		if (typeName == null || !WebComponentSpecProvider.isLoaded())
+			return null;
+		return WebComponentSpecProvider.getSpecProviderState().getWebObjectSpecification(typeName);
 	}
 
 	/** Moves a companion only when it is still at the source and not yet at the target (existence decides). */
