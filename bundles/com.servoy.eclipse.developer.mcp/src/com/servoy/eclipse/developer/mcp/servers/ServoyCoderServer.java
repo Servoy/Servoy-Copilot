@@ -58,18 +58,34 @@ public class ServoyCoderServer
 	@Inject
 	CodeEditingService codeEditingService;
 
-	final ServoySolutionService solutionService = new ServoySolutionService();
-	final JsCodeValidatorService jsValidator = new JsCodeValidatorService();
+	final ServoySolutionService solutionService;
+	final JsCodeValidatorService jsValidator;
 
 	/** Default constructor - required by E4 DI (ContextInjectionFactory.make). */
 	public ServoyCoderServer()
 	{
+		this(new ServoySolutionService(), new JsCodeValidatorService());
 	}
 
 	/** Testing constructor - initialises services directly without E4 DI. */
 	public ServoyCoderServer(CodeEditingService codeEditingService)
 	{
+		this();
 		this.codeEditingService = codeEditingService;
+	}
+
+	/** Testing constructor: all the collaborators are supplied (mocks). */
+	ServoyCoderServer(CodeEditingService codeEditingService, ServoySolutionService solutionService, JsCodeValidatorService jsValidator)
+	{
+		this.codeEditingService = codeEditingService;
+		this.solutionService = solutionService;
+		this.jsValidator = jsValidator;
+	}
+
+	private ServoyCoderServer(ServoySolutionService solutionService, JsCodeValidatorService jsValidator)
+	{
+		this.solutionService = solutionService;
+		this.jsValidator = jsValidator;
 	}
 
 	@Tool(name = "createFile",

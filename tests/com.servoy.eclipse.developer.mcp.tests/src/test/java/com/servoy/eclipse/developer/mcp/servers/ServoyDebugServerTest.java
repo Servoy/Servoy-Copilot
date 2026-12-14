@@ -25,7 +25,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 
@@ -72,27 +71,10 @@ public class ServoyDebugServerTest
 	// helpers
 	// =======================================================================
 
-	/** Builds a server whose collaborators are the supplied mocks (reflection swap). */
+	/** Builds a server whose collaborators are the supplied mocks (constructor injection). */
 	private static ServoyDebugServer serverWith(RunningClientExecutionService execution, DebugInspectionService inspection)
 	{
-		ServoyDebugServer s = new ServoyDebugServer();
-		setField(s, "executionService", execution);
-		setField(s, "inspectionService", inspection);
-		return s;
-	}
-
-	private static void setField(Object target, String name, Object value)
-	{
-		try
-		{
-			Field f = ServoyDebugServer.class.getDeclaredField(name);
-			f.setAccessible(true);
-			f.set(target, value);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException("failed to set field '" + name + "'", e);
-		}
+		return new ServoyDebugServer(execution, inspection);
 	}
 
 	private boolean hasToolNamed(String name)

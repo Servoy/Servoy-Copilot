@@ -33,7 +33,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 
@@ -112,30 +111,13 @@ import com.servoy.j2db.persistence.ValueList;
  */
 class ServoyDevServerArtifactBranchesTest
 {
-	// =======================================================================
-	// reflection helper (no production seam / visibility widening) - mirrors
-	// ServoyDevServerTest.setField, scoped to the artifactService field here.
-	// =======================================================================
-
-	private static void setField(Object target, String name, Object value)
-	{
-		try
-		{
-			Field f = ServoyDevServer.class.getDeclaredField(name);
-			f.setAccessible(true);
-			f.set(target, value);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException("failed to set field '" + name + "'", e);
-		}
-	}
 
 	/** A server with its {@code artifactService} swapped for the given mock. */
 	private static ServoyDevServer serverWith(ServoyArtifactCreationService artifactService)
 	{
-		ServoyDevServer server = new ServoyDevServer();
-		setField(server, "artifactService", artifactService);
+		ServoyDevServer server = new ServoyDevServerBuilder()
+			.artifactService(artifactService)
+			.build();
 		return server;
 	}
 
@@ -154,16 +136,24 @@ class ServoyDevServerArtifactBranchesTest
 	{
 		private final IDeveloperServoyModel model;
 		private final IServerManagerInternal serverManager;
+		private final ServoyArtifactCreationService artifactService;
 
-		ModelSeamServer(IDeveloperServoyModel model)
+		ModelSeamServer(IDeveloperServoyModel model, ServoyArtifactCreationService artifactService)
 		{
-			this(model, null);
+			this(model, null, artifactService);
 		}
 
-		ModelSeamServer(IDeveloperServoyModel model, IServerManagerInternal serverManager)
+		ModelSeamServer(IDeveloperServoyModel model, IServerManagerInternal serverManager, ServoyArtifactCreationService artifactService)
 		{
 			this.model = model;
 			this.serverManager = serverManager;
+			this.artifactService = artifactService;
+		}
+
+		@Override
+		protected ServoyArtifactCreationService getArtifactService()
+		{
+			return artifactService;
 		}
 
 		@Override
@@ -187,9 +177,7 @@ class ServoyDevServerArtifactBranchesTest
 	 */
 	private static ModelSeamServer modelServer(IDeveloperServoyModel model, ServoyArtifactCreationService artifactService)
 	{
-		ModelSeamServer server = new ModelSeamServer(model);
-		setField(server, "artifactService", artifactService);
-		return server;
+		return new ModelSeamServer(model, artifactService);
 	}
 
 	/**
@@ -202,9 +190,7 @@ class ServoyDevServerArtifactBranchesTest
 	private static ModelSeamServer modelServer(IDeveloperServoyModel model, IServerManagerInternal serverManager,
 		ServoyArtifactCreationService artifactService)
 	{
-		ModelSeamServer server = new ModelSeamServer(model, serverManager);
-		setField(server, "artifactService", artifactService);
-		return server;
+		return new ModelSeamServer(model, serverManager, artifactService);
 	}
 
 	// =======================================================================

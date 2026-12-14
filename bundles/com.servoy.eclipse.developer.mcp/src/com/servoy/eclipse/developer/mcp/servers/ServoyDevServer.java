@@ -107,20 +107,57 @@ public class ServoyDevServer {
 
 	private static final long ACTIVATE_SETTLE_MS = 5000;
 
-	private final ScriptContextService scriptContextService = new ScriptContextService();
-	private final ServoyScriptResolver scriptResolver = new ServoyScriptResolver();
-	private final FilePathResolver filePathResolver = new FilePathResolver();
-	private final ServoyDocumentationService docService = new ServoyDocumentationService();
-	private final CodeContextService codeContextService = new CodeContextService();
-	private final DocumentationValidatorService docValidator = new DocumentationValidatorService();
-	private final JsCodeValidatorService jsCodeValidator = new JsCodeValidatorService();
-	private final ServoySolutionService solutionService = new ServoySolutionService();
-	private final ServoyArtifactCreationService artifactService = new ServoyArtifactCreationService();
-	private final FormatValidatorService formatValidatorService = new FormatValidatorService();
-	private final MenuService menuService = new MenuService();
-	private final GitService gitService = new GitService();
+	private final ScriptContextService scriptContextService;
+	private final ServoyScriptResolver scriptResolver;
+	private final FilePathResolver filePathResolver;
+	private final ServoyDocumentationService docService;
+	private final CodeContextService codeContextService;
+	private final DocumentationValidatorService docValidator;
+	private final JsCodeValidatorService jsCodeValidator;
+	private final ServoySolutionService solutionService;
+	private final ServoyArtifactCreationService artifactService;
+	private final FormatValidatorService formatValidatorService;
+	private final MenuService menuService;
+	private final GitService gitService;
 
 	public ServoyDevServer() {
+		this(new ScriptContextService(), new ServoyScriptResolver(), new FilePathResolver(), new ServoyDocumentationService(), new CodeContextService(), new DocumentationValidatorService(), new JsCodeValidatorService(), new ServoySolutionService(), new ServoyArtifactCreationService(), new FormatValidatorService(), new MenuService(), new GitService(), new PersistRenameService(), new PersistDuplicateService(), new PersistMoveService());
+	}
+
+	/**
+	 * Testing constructor: all the collaborators are supplied, so a plain-JUnit test replaces the ones it needs with mocks
+	 * (the other ones are real objects, see ServoyDevServerBuilder in the tests).
+	 */
+	ServoyDevServer(ScriptContextService scriptContextService,
+		ServoyScriptResolver scriptResolver,
+		FilePathResolver filePathResolver,
+		ServoyDocumentationService docService,
+		CodeContextService codeContextService,
+		DocumentationValidatorService docValidator,
+		JsCodeValidatorService jsCodeValidator,
+		ServoySolutionService solutionService,
+		ServoyArtifactCreationService artifactService,
+		FormatValidatorService formatValidatorService,
+		MenuService menuService,
+		GitService gitService,
+		PersistRenameService persistRenameService,
+		PersistDuplicateService persistDuplicateService,
+		PersistMoveService persistMoveService) {
+		this.scriptContextService = scriptContextService;
+		this.scriptResolver = scriptResolver;
+		this.filePathResolver = filePathResolver;
+		this.docService = docService;
+		this.codeContextService = codeContextService;
+		this.docValidator = docValidator;
+		this.jsCodeValidator = jsCodeValidator;
+		this.solutionService = solutionService;
+		this.artifactService = artifactService;
+		this.formatValidatorService = formatValidatorService;
+		this.menuService = menuService;
+		this.gitService = gitService;
+		this.persistRenameService = persistRenameService;
+		this.persistDuplicateService = persistDuplicateService;
+		this.persistMoveService = persistMoveService;
 	}
 
 	/**
@@ -754,7 +791,7 @@ public class ServoyDevServer {
 	// SVY-21179: renameFile MCP tool
 	// -------------------------------------------------------------------------
 
-	private final PersistRenameService persistRenameService = new PersistRenameService();
+	private final PersistRenameService persistRenameService;
 
 	@Tool(name = "renameFile",
 			description = "Renames a Servoy artifact (form, relation, valuelist, scope, media, "
@@ -778,7 +815,7 @@ public class ServoyDevServer {
 	// SVY-21138: duplicatePersist MCP tool
 	// -------------------------------------------------------------------------
 
-	private final PersistDuplicateService persistDuplicateService = new PersistDuplicateService();
+	private final PersistDuplicateService persistDuplicateService;
 
 	@Tool(name = "duplicatePersist", description = "Duplicates a Servoy persist (form, relation, valuelist, or media) "
 			+ "creating a copy with a new name. Optionally places the copy in a different solution/module. "
@@ -796,7 +833,7 @@ public class ServoyDevServer {
 	// SVY-21866: movePersist MCP tool
 	// -------------------------------------------------------------------------
 
-	private final PersistMoveService persistMoveService = new PersistMoveService();
+	private final PersistMoveService persistMoveService;
 
 	@Tool(name = "movePersist", description = "Moves a form, relation, valuelist, scope or media to another module of the active solution, "
 			+ "the way the Solution Explorer's Move actions do: references to it in every module are kept working "

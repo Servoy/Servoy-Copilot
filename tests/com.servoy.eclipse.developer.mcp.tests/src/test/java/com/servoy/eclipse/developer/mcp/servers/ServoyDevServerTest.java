@@ -34,7 +34,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -118,23 +117,6 @@ import com.servoy.j2db.util.UUID;
  */
 class ServoyDevServerTest
 {
-	// =======================================================================
-	// reflection helpers (no production seam / visibility widening)
-	// =======================================================================
-
-	private static void setField(Object target, String name, Object value)
-	{
-		try
-		{
-			Field f = ServoyDevServer.class.getDeclaredField(name);
-			f.setAccessible(true);
-			f.set(target, value);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException("failed to set field '" + name + "'", e);
-		}
-	}
 
 	/** A real {@link DefaultProblem} - carries final getters Mockito cannot stub. */
 	private static DefaultProblem problem(int line, String message)
@@ -806,9 +788,10 @@ class ServoyDevServerTest
 		@DisplayName("getDocumentationForIdentifiers reports 'no valid identifiers' for an all-separator list before touching the resolver")
 		void noValidIdentifiers()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			FilePathResolver resolver = mock(FilePathResolver.class);
-			setField(server, "filePathResolver", resolver);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.filePathResolver(resolver)
+				.build();
 
 			assertEquals("Error: no valid identifiers in input",
 				server.getDocumentationForIdentifiers(" , , ", "f.js"));
@@ -819,11 +802,12 @@ class ServoyDevServerTest
 		@DisplayName("getDocumentationForIdentifiers returns the resolver's not-found message when the file does not resolve")
 		void identifiersFileNotFound()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			FilePathResolver resolver = mock(FilePathResolver.class);
 			when(resolver.resolveFile("missing.js")).thenReturn(null);
 			when(resolver.buildNotFoundMessage("missing.js")).thenReturn("NOT FOUND: missing.js");
-			setField(server, "filePathResolver", resolver);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.filePathResolver(resolver)
+				.build();
 
 			assertEquals("NOT FOUND: missing.js",
 				server.getDocumentationForIdentifiers("databaseManager", "missing.js"));
@@ -842,11 +826,12 @@ class ServoyDevServerTest
 		@DisplayName("applyDocumentations returns the resolver's not-found message when the file does not resolve")
 		void applyDocumentationsFileNotFound()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			FilePathResolver resolver = mock(FilePathResolver.class);
 			when(resolver.resolveFile("gone.js")).thenReturn(null);
 			when(resolver.buildNotFoundMessage("gone.js")).thenReturn("NOPE");
-			setField(server, "filePathResolver", resolver);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.filePathResolver(resolver)
+				.build();
 
 			assertEquals("NOPE", server.applyDocumentations("gone.js", "[{}]"));
 		}
@@ -863,13 +848,14 @@ class ServoyDevServerTest
 		@DisplayName("resolveIdentifierType returns the resolver's not-found message when the script does not resolve")
 		void scriptNotFound()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			ServoyScriptResolver resolver = mock(ServoyScriptResolver.class);
 			when(resolver.resolveScript("customers", "mod")).thenReturn(null);
 			when(resolver.buildNotFoundMessage("customers", "mod")).thenReturn("script not found");
-			setField(server, "scriptResolver", resolver);
 			ScriptContextService ctx = mock(ScriptContextService.class);
-			setField(server, "scriptContextService", ctx);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.scriptResolver(resolver)
+				.scriptContextService(ctx)
+				.build();
 
 			assertEquals("script not found", server.resolveIdentifierType("foundset", "customers", "mod"));
 			verify(ctx, never()).resolveIdentifierType(anyString(), org.mockito.ArgumentMatchers.any());
@@ -879,14 +865,15 @@ class ServoyDevServerTest
 		@DisplayName("resolveIdentifierType delegates to the context service once the script resolves")
 		void delegatesWhenResolved()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			IFile file = mock(IFile.class);
 			ServoyScriptResolver resolver = mock(ServoyScriptResolver.class);
 			when(resolver.resolveScript("customers", null)).thenReturn(file);
-			setField(server, "scriptResolver", resolver);
 			ScriptContextService ctx = mock(ScriptContextService.class);
 			when(ctx.resolveIdentifierType("foundset", file)).thenReturn("type: JSFoundSet");
-			setField(server, "scriptContextService", ctx);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.scriptResolver(resolver)
+				.scriptContextService(ctx)
+				.build();
 
 			assertEquals("type: JSFoundSet", server.resolveIdentifierType("foundset", "customers", null));
 			verify(ctx).resolveIdentifierType("foundset", file);
@@ -913,10 +900,11 @@ class ServoyDevServerTest
 		@DisplayName("validate reports success when the validator finds no problems")
 		void validCode()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			JsCodeValidatorService validator = mock(JsCodeValidatorService.class);
 			when(validator.validate("var x = 1;")).thenReturn(List.of());
-			setField(server, "jsCodeValidator", validator);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.jsCodeValidator(validator)
+				.build();
 
 			assertEquals("Valid: code parses successfully.", server.validate("var x = 1;"));
 		}
@@ -925,10 +913,11 @@ class ServoyDevServerTest
 		@DisplayName("validate formats the problem count, messages and line numbers")
 		void invalidCode()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			JsCodeValidatorService validator = mock(JsCodeValidatorService.class);
 			when(validator.validate("var x =;")).thenReturn(List.of(problem(2, "missing expression"), problem(0, "stray")));
-			setField(server, "jsCodeValidator", validator);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.jsCodeValidator(validator)
+				.build();
 
 			String result = server.validate("var x =;");
 			assertTrue(result.startsWith("Invalid: 2 problem(s) found."), "got: " + result);
@@ -950,12 +939,13 @@ class ServoyDevServerTest
 		@DisplayName("validateFormat renders a valid result with its display/edit formats and flags")
 		void rendersValid()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			FormatValidatorService fvs = mock(FormatValidatorService.class);
 			when(fvs.validateFormat("dd/MM/yyyy", "DATETIME")).thenReturn(
 				new FormatValidatorService.ValidationResult(true, "DATETIME", "dd/MM/yyyy", "dd-MM-yyyy",
 					List.of("MASK", "UPPERCASE"), null));
-			setField(server, "formatValidatorService", fvs);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.formatValidatorService(fvs)
+				.build();
 
 			String result = server.validateFormat("dd/MM/yyyy", "DATETIME");
 			assertTrue(result.startsWith("Valid format for DATETIME"), "got: " + result);
@@ -969,11 +959,12 @@ class ServoyDevServerTest
 		@DisplayName("validateFormat renders an invalid result with its error line")
 		void rendersInvalid()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			FormatValidatorService fvs = mock(FormatValidatorService.class);
 			when(fvs.validateFormat("zzz", "NUMBER")).thenReturn(
 				new FormatValidatorService.ValidationResult(false, "NUMBER", null, null, List.of(), "bad pattern 'zzz'"));
-			setField(server, "formatValidatorService", fvs);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.formatValidatorService(fvs)
+				.build();
 
 			String result = server.validateFormat("zzz", "NUMBER");
 			assertTrue(result.startsWith("Invalid format for NUMBER"), "got: " + result);
@@ -1284,10 +1275,11 @@ class ServoyDevServerTest
 		@DisplayName("renameFile delegates straight to PersistRenameService.renameByName")
 		void renameFileDelegates()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			PersistRenameService rename = mock(PersistRenameService.class);
 			when(rename.renameByName("old", "new")).thenReturn("renamed");
-			setField(server, "persistRenameService", rename);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.persistRenameService(rename)
+				.build();
 
 			assertEquals("renamed", server.renameFile("old", "new"));
 			verify(rename).renameByName("old", "new");
@@ -1297,10 +1289,11 @@ class ServoyDevServerTest
 		@DisplayName("duplicatePersist delegates straight to PersistDuplicateService.duplicatePersist")
 		void duplicatePersistDelegates()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			PersistDuplicateService dup = mock(PersistDuplicateService.class);
 			when(dup.duplicatePersist("form", "orders", "orders_copy", "sol", "destSol")).thenReturn("duplicated");
-			setField(server, "persistDuplicateService", dup);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.persistDuplicateService(dup)
+				.build();
 
 			assertEquals("duplicated", server.duplicatePersist("form", "orders", "orders_copy", "sol", "destSol"));
 			verify(dup).duplicatePersist("form", "orders", "orders_copy", "sol", "destSol");
@@ -1310,7 +1303,6 @@ class ServoyDevServerTest
 		@DisplayName("the menu tools delegate straight to MenuService with their arguments")
 		void menuToolsDelegate()
 		{
-			ServoyDevServer server = new ServoyDevServer();
 			MenuService menu = mock(MenuService.class);
 			lenient().when(menu.listMenus("all")).thenReturn("menus");
 			lenient().when(menu.getMenuStructure("main")).thenReturn("structure");
@@ -1322,7 +1314,9 @@ class ServoyDevServerTest
 				.thenReturn("item updated");
 			lenient().when(menu.deleteMenu("main")).thenReturn("deleted");
 			lenient().when(menu.deleteMenuItem("main", "it")).thenReturn("item deleted");
-			setField(server, "menuService", menu);
+			ServoyDevServer server = new ServoyDevServerBuilder()
+				.menuService(menu)
+				.build();
 
 			assertEquals("menus", server.listMenus("all"));
 			assertEquals("structure", server.getMenuStructure("main"));

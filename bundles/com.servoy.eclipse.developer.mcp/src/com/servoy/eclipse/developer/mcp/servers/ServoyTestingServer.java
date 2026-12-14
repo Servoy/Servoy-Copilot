@@ -51,21 +51,53 @@ import com.servoy.eclipse.model.util.ServoyLog;
 @McpServer(name = "servoy-test")
 public class ServoyTestingServer
 {
-	private final JSUnitRunnerService jsunitRunner = new JSUnitRunnerService();
-	private final JSUnitCoverageService coverageService = new JSUnitCoverageService();
-	private final FormPreviewService formPreview = new FormPreviewService();
-	private final FormSpecGenerator specGenerator = new FormSpecGenerator();
-	private final FormSpecModelBuilder specModelBuilder = new FormSpecModelBuilder();
-	private final FormSpecRunner specRunner = new FormSpecRunner();
-	private final FormNavigationGraphService navigationService = new FormNavigationGraphService();
-	private final ServoySolutionService solutionService = new ServoySolutionService();
-	private final FormInteractiveElementsService elementsService = new FormInteractiveElementsService();
-	private final FormLocatorService locatorService = new FormLocatorService();
-	private final CypressLoginSupport loginSupport = new CypressLoginSupport();
-	private final CypressTestDiscoveryService testDiscovery = new CypressTestDiscoveryService();
+	private final JSUnitRunnerService jsunitRunner;
+	private final JSUnitCoverageService coverageService;
+	private final FormPreviewService formPreview;
+	private final FormSpecGenerator specGenerator;
+	private final FormSpecModelBuilder specModelBuilder;
+	private final FormSpecRunner specRunner;
+	private final FormNavigationGraphService navigationService;
+	private final ServoySolutionService solutionService;
+	private final FormInteractiveElementsService elementsService;
+	private final FormLocatorService locatorService;
+	private final CypressLoginSupport loginSupport;
+	private final CypressTestDiscoveryService testDiscovery;
 
 	public ServoyTestingServer()
 	{
+		this(new JSUnitRunnerService(), new JSUnitCoverageService(), new FormPreviewService(), new FormSpecGenerator(), new FormSpecModelBuilder(), new FormSpecRunner(), new FormNavigationGraphService(), new ServoySolutionService(), new FormInteractiveElementsService(), new FormLocatorService(), new CypressLoginSupport(), new CypressTestDiscoveryService());
+	}
+
+	/**
+	 * Testing constructor: all the collaborators are supplied, so a plain-JUnit test replaces the ones it needs with
+	 * mocks (the other ones are real objects, see ServoyTestingServerBuilder in the tests).
+	 */
+	ServoyTestingServer(JSUnitRunnerService jsunitRunner,
+		JSUnitCoverageService coverageService,
+		FormPreviewService formPreview,
+		FormSpecGenerator specGenerator,
+		FormSpecModelBuilder specModelBuilder,
+		FormSpecRunner specRunner,
+		FormNavigationGraphService navigationService,
+		ServoySolutionService solutionService,
+		FormInteractiveElementsService elementsService,
+		FormLocatorService locatorService,
+		CypressLoginSupport loginSupport,
+		CypressTestDiscoveryService testDiscovery)
+	{
+		this.jsunitRunner = jsunitRunner;
+		this.coverageService = coverageService;
+		this.formPreview = formPreview;
+		this.specGenerator = specGenerator;
+		this.specModelBuilder = specModelBuilder;
+		this.specRunner = specRunner;
+		this.navigationService = navigationService;
+		this.solutionService = solutionService;
+		this.elementsService = elementsService;
+		this.locatorService = locatorService;
+		this.loginSupport = loginSupport;
+		this.testDiscovery = testDiscovery;
 	}
 
 	/**

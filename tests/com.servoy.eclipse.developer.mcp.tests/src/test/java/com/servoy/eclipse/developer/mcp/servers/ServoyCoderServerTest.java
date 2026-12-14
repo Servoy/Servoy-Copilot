@@ -34,7 +34,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.List;
 
@@ -80,31 +79,12 @@ import com.servoy.eclipse.developer.mcp.services.ServoySolutionService;
 class ServoyCoderServerTest
 {
 	/**
-	 * Builds a {@link ServoyCoderServer} whose {@link CodeEditingService} is the
-	 * supplied mock and whose {@code solutionService} / {@code jsValidator}
-	 * {@code private final} fields are replaced (via reflection) with the supplied
-	 * mocks.
+	 * Builds a {@link ServoyCoderServer} whose {@link CodeEditingService}, {@code solutionService} and
+	 * {@code jsValidator} are the supplied mocks (constructor injection).
 	 */
 	private static ServoyCoderServer serverWith(CodeEditingService editing, ServoySolutionService solution, JsCodeValidatorService validator)
 	{
-		ServoyCoderServer server = new ServoyCoderServer(editing);
-		setField(server, "solutionService", solution);
-		setField(server, "jsValidator", validator);
-		return server;
-	}
-
-	private static void setField(Object target, String name, Object value)
-	{
-		try
-		{
-			Field f = ServoyCoderServer.class.getDeclaredField(name);
-			f.setAccessible(true);
-			f.set(target, value);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException("failed to set field '" + name + "'", e);
-		}
+		return new ServoyCoderServer(editing, solution, validator);
 	}
 
 	/** A validator mock that reports no syntax problems for any content. */

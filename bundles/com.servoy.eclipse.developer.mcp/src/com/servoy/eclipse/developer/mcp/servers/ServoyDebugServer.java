@@ -38,11 +38,19 @@ import com.servoy.eclipse.model.util.ServoyLog;
 @McpServer(name = "servoy-debug")
 public class ServoyDebugServer
 {
-	private final RunningClientExecutionService executionService = new RunningClientExecutionService();
-	private final DebugInspectionService inspectionService = new DebugInspectionService();
+	private final RunningClientExecutionService executionService;
+	private final DebugInspectionService inspectionService;
 
 	public ServoyDebugServer()
 	{
+		this(new RunningClientExecutionService(), new DebugInspectionService());
+	}
+
+	/** Testing constructor: the services are supplied (mocks), so the tools run without a workbench. */
+	ServoyDebugServer(RunningClientExecutionService executionService, DebugInspectionService inspectionService)
+	{
+		this.executionService = executionService;
+		this.inspectionService = inspectionService;
 	}
 
 	@Tool(name = "ping", description = "Returns a simple pong response to verify the servoy-debug endpoint is alive.", type = "object")

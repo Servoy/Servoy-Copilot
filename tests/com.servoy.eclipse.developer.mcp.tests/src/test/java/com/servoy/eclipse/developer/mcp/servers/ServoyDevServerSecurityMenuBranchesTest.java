@@ -25,7 +25,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.List;
 
@@ -100,29 +99,13 @@ import com.servoy.j2db.util.UUID;
  */
 class ServoyDevServerSecurityMenuBranchesTest
 {
-	// =======================================================================
-	// reflection helper (no production seam / visibility widening)
-	// =======================================================================
-
-	private static void setField(Object target, String name, Object value)
-	{
-		try
-		{
-			Field f = ServoyDevServer.class.getDeclaredField(name);
-			f.setAccessible(true);
-			f.set(target, value);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException("failed to set field '" + name + "'", e);
-		}
-	}
 
 	/** A server with its {@code menuService} swapped for the given mock. */
 	private static ServoyDevServer withMenu(MenuService menu)
 	{
-		ServoyDevServer server = new ServoyDevServer();
-		setField(server, "menuService", menu);
+		ServoyDevServer server = new ServoyDevServerBuilder()
+			.menuService(menu)
+			.build();
 		return server;
 	}
 

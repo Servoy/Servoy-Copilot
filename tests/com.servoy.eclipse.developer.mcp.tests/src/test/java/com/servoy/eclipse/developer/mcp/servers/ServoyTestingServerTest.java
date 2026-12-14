@@ -15,7 +15,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -1266,17 +1265,6 @@ public class ServoyTestingServerTest {
 	// overridable getServoyModel() seam, with a mocked project/solution.
 	// =======================================================================
 
-	/** Replaces one private field of the given server with the supplied value. */
-	private static void setField(ServoyTestingServer target, String name, Object value) {
-		try {
-			Field f = ServoyTestingServer.class.getDeclaredField(name);
-			f.setAccessible(true);
-			f.set(target, value);
-		} catch (ReflectiveOperationException e) {
-			throw new RuntimeException("failed to set field '" + name + "'", e);
-		}
-	}
-
 	/**
 	 * A model whose active project -> solution -> name chain resolves to the given
 	 * solution name.
@@ -1299,8 +1287,9 @@ public class ServoyTestingServerTest {
 		void runJsUnitTestsPassesThrough() {
 			JSUnitRunnerService runner = mock(JSUnitRunnerService.class);
 			when(runner.runTests("test_utils", 60)).thenReturn("3 passed");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "jsunitRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.jsunitRunner(runner)
+				.build();
 
 			assertEquals("3 passed", server.runJsUnitTests("test_utils", 60));
 			verify(runner).runTests("test_utils", 60);
@@ -1311,8 +1300,9 @@ public class ServoyTestingServerTest {
 		void runJsUnitTestsWrapsException() {
 			JSUnitRunnerService runner = mock(JSUnitRunnerService.class);
 			when(runner.runTests(anyString(), anyInt())).thenThrow(new RuntimeException("no app server"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "jsunitRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.jsunitRunner(runner)
+				.build();
 
 			assertEquals("Error: no app server", server.runJsUnitTests("ALL", 120));
 		}
@@ -1322,8 +1312,9 @@ public class ServoyTestingServerTest {
 		void runTestMethodPassesThrough() {
 			JSUnitRunnerService runner = mock(JSUnitRunnerService.class);
 			when(runner.runTestMethod("testCalc", "ALL", 30)).thenReturn("testCalc PASSED");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "jsunitRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.jsunitRunner(runner)
+				.build();
 
 			assertEquals("testCalc PASSED", server.runTestMethod("testCalc", "ALL", 30));
 			verify(runner).runTestMethod("testCalc", "ALL", 30);
@@ -1334,8 +1325,9 @@ public class ServoyTestingServerTest {
 		void runTestMethodWrapsException() {
 			JSUnitRunnerService runner = mock(JSUnitRunnerService.class);
 			when(runner.runTestMethod(anyString(), eq("ALL"), anyInt())).thenThrow(new RuntimeException("boom"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "jsunitRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.jsunitRunner(runner)
+				.build();
 
 			assertEquals("Error: boom", server.runTestMethod("testCalc", "ALL", 30));
 		}
@@ -1349,8 +1341,9 @@ public class ServoyTestingServerTest {
 		void coverageReportPassesThrough() {
 			JSUnitCoverageService coverage = mock(JSUnitCoverageService.class);
 			when(coverage.getCoverageReport("/tmp/cov.json")).thenReturn("coverage: 80%");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "coverageService", coverage);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.coverageService(coverage)
+				.build();
 
 			assertEquals("coverage: 80%", server.getJSUnitCoverageReport("/tmp/cov.json"));
 			verify(coverage).getCoverageReport("/tmp/cov.json");
@@ -1361,8 +1354,9 @@ public class ServoyTestingServerTest {
 		void coverageReportWrapsException() {
 			JSUnitCoverageService coverage = mock(JSUnitCoverageService.class);
 			when(coverage.getCoverageReport(null)).thenThrow(new RuntimeException("no report"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "coverageService", coverage);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.coverageService(coverage)
+				.build();
 
 			assertEquals("Error: no report", server.getJSUnitCoverageReport(null));
 		}
@@ -1372,8 +1366,9 @@ public class ServoyTestingServerTest {
 		void suggestTestsPassesThrough() {
 			JSUnitCoverageService coverage = mock(JSUnitCoverageService.class);
 			when(coverage.suggestTests("/tmp/cov.json", 5)).thenReturn("suggestions...");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "coverageService", coverage);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.coverageService(coverage)
+				.build();
 
 			assertEquals("suggestions...", server.suggestTestsFromCoverage("/tmp/cov.json", 5));
 			verify(coverage).suggestTests("/tmp/cov.json", 5);
@@ -1384,8 +1379,9 @@ public class ServoyTestingServerTest {
 		void suggestTestsWrapsException() {
 			JSUnitCoverageService coverage = mock(JSUnitCoverageService.class);
 			when(coverage.suggestTests(anyString(), anyInt())).thenThrow(new RuntimeException("parse failed"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "coverageService", coverage);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.coverageService(coverage)
+				.build();
 
 			assertEquals("Error: parse failed", server.suggestTestsFromCoverage("/tmp/cov.json", 20));
 		}
@@ -1399,8 +1395,9 @@ public class ServoyTestingServerTest {
 		void screenshotPassesThrough() {
 			FormPreviewService preview = mock(FormPreviewService.class);
 			when(preview.screenshotForm("orders", 5)).thenReturn("Screenshot saved: /x.png");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.formPreview(preview)
+				.build();
 
 			assertEquals("Screenshot saved: /x.png", server.screenshotForm("orders", 5));
 			verify(preview).screenshotForm("orders", 5);
@@ -1411,8 +1408,9 @@ public class ServoyTestingServerTest {
 		void screenshotWrapsException() {
 			FormPreviewService preview = mock(FormPreviewService.class);
 			when(preview.screenshotForm(anyString(), anyInt())).thenThrow(new RuntimeException("no browser"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.formPreview(preview)
+				.build();
 
 			assertEquals("Error: no browser", server.screenshotForm("orders", 10));
 		}
@@ -1422,8 +1420,9 @@ public class ServoyTestingServerTest {
 		void checkStatusPassesThrough() {
 			FormPreviewService preview = mock(FormPreviewService.class);
 			when(preview.checkNGClientStatus()).thenReturn("Servoy Developer is running.");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.formPreview(preview)
+				.build();
 
 			assertEquals("Servoy Developer is running.", server.checkNGClientStatus());
 			verify(preview).checkNGClientStatus();
@@ -1434,8 +1433,9 @@ public class ServoyTestingServerTest {
 		void checkStatusWrapsException() {
 			FormPreviewService preview = mock(FormPreviewService.class);
 			when(preview.checkNGClientStatus()).thenThrow(new RuntimeException("model gone"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.formPreview(preview)
+				.build();
 
 			assertEquals("Error: model gone", server.checkNGClientStatus());
 		}
@@ -1452,15 +1452,12 @@ public class ServoyTestingServerTest {
 			FormSpecModelBuilder builder = mock(FormSpecModelBuilder.class);
 			when(preview.showFormInBrowser("orders", true)).thenReturn("Opened form 'orders'");
 			when(gen.specExists("orders", "sol")).thenReturn(true);
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "formPreview", preview);
-			setField(server, "specGenerator", gen);
-			setField(server, "specModelBuilder", builder);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.formPreview(preview)
+				.specGenerator(gen)
+				.specModelBuilder(builder)
+				.build();
 
 			assertEquals("Opened form 'orders'", server.showFormInBrowser("orders"));
 			verify(gen, never()).generateSpec(anyString(), org.mockito.ArgumentMatchers.any(),
@@ -1479,15 +1476,12 @@ public class ServoyTestingServerTest {
 			// path.
 			when(builder.build("orders")).thenReturn(null);
 			when(gen.generateSpec("orders", null, java.util.List.of())).thenReturn("Created spec");
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "formPreview", preview);
-			setField(server, "specGenerator", gen);
-			setField(server, "specModelBuilder", builder);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.formPreview(preview)
+				.specGenerator(gen)
+				.specModelBuilder(builder)
+				.build();
 
 			String result = server.showFormInBrowser("orders");
 			assertTrue(result.contains("Opened form 'orders'"), "keeps the preview result: " + result);
@@ -1500,14 +1494,11 @@ public class ServoyTestingServerTest {
 			FormPreviewService preview = mock(FormPreviewService.class);
 			FormSpecGenerator gen = mock(FormSpecGenerator.class);
 			when(preview.showFormInBrowser("orders", true)).thenReturn("Error: no project");
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "formPreview", preview);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.formPreview(preview)
+				.specGenerator(gen)
+				.build();
 
 			assertEquals("Error: no project", server.showFormInBrowser("orders"));
 			verify(gen, never()).specExists(anyString(), anyString());
@@ -1523,15 +1514,12 @@ public class ServoyTestingServerTest {
 			when(gen.specExists("orders", "sol")).thenReturn(false);
 			when(builder.build("orders")).thenThrow(new RuntimeException("cannot build model"));
 			when(gen.generateSpec("orders", null, java.util.List.of())).thenReturn("Basic spec");
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "formPreview", preview);
-			setField(server, "specGenerator", gen);
-			setField(server, "specModelBuilder", builder);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.formPreview(preview)
+				.specGenerator(gen)
+				.specModelBuilder(builder)
+				.build();
 
 			String result = server.showFormInBrowser("orders");
 			assertTrue(result.contains("Basic spec"), "uses the basic (null-model) spec: " + result);
@@ -1552,9 +1540,10 @@ public class ServoyTestingServerTest {
 			// hand-off.
 			when(builder.build("orders")).thenReturn(null);
 			when(gen.generateSpec("orders", null, java.util.List.of())).thenReturn("Created spec for orders");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "specGenerator", gen);
-			setField(server, "specModelBuilder", builder);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.specGenerator(gen)
+				.specModelBuilder(builder)
+				.build();
 
 			assertEquals("Created spec for orders", server.generateFormSpec("orders", null));
 			verify(builder).build("orders");
@@ -1568,9 +1557,10 @@ public class ServoyTestingServerTest {
 			FormSpecModelBuilder builder = mock(FormSpecModelBuilder.class);
 			when(builder.build("orders")).thenReturn(null);
 			when(gen.generateSpec("orders", null, java.util.List.of())).thenThrow(new RuntimeException("gen failed"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "specGenerator", gen);
-			setField(server, "specModelBuilder", builder);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.specGenerator(gen)
+				.specModelBuilder(builder)
+				.build();
 
 			assertEquals("Error: gen failed", server.generateFormSpec("orders", null));
 		}
@@ -1586,14 +1576,11 @@ public class ServoyTestingServerTest {
 			FormSpecGenerator gen = mock(FormSpecGenerator.class);
 			when(gen.specExists("orders", "sol")).thenReturn(true);
 			when(runner.runFormCypressTests("orders", true)).thenReturn("1 passing");
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "specRunner", runner);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.specRunner(runner)
+				.specGenerator(gen)
+				.build();
 
 			assertEquals("1 passing", server.testForm("orders"));
 			verify(runner).runFormCypressTests("orders", true);
@@ -1608,15 +1595,12 @@ public class ServoyTestingServerTest {
 			when(gen.specExists("orders", "sol")).thenReturn(false);
 			when(builder.build("orders")).thenReturn(null);
 			when(gen.generateSpec("orders", null, java.util.List.of())).thenReturn("Error: cannot generate");
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "specRunner", runner);
-			setField(server, "specGenerator", gen);
-			setField(server, "specModelBuilder", builder);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.specRunner(runner)
+				.specGenerator(gen)
+				.specModelBuilder(builder)
+				.build();
 
 			assertEquals("Error: cannot generate", server.testForm("orders"));
 			verify(runner, never()).runFormCypressTests(anyString(), org.mockito.ArgumentMatchers.anyBoolean());
@@ -1629,14 +1613,11 @@ public class ServoyTestingServerTest {
 			FormSpecGenerator gen = mock(FormSpecGenerator.class);
 			when(gen.specExists("orders", "sol")).thenReturn(true);
 			when(runner.runFormCypressTests("orders", true)).thenThrow(new RuntimeException("no client"));
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "specRunner", runner);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.specRunner(runner)
+				.specGenerator(gen)
+				.build();
 
 			assertEquals("Error: no client", server.testForm("orders"));
 		}
@@ -1648,14 +1629,11 @@ public class ServoyTestingServerTest {
 			FormSpecGenerator gen = mock(FormSpecGenerator.class);
 			when(gen.specExists("orders", "sol")).thenReturn(true);
 			when(runner.runFormCypressTests("orders", false)).thenReturn("2 passing");
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "specRunner", runner);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.specRunner(runner)
+				.specGenerator(gen)
+				.build();
 
 			assertEquals("2 passing", server.showAndTest("orders"));
 			verify(runner).runFormCypressTests("orders", false);
@@ -1671,15 +1649,12 @@ public class ServoyTestingServerTest {
 			when(builder.build("orders")).thenReturn(null);
 			when(gen.generateSpec("orders", null, java.util.List.of())).thenReturn("Created spec");
 			when(runner.runFormCypressTests("orders", false)).thenReturn("2 passing");
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "specRunner", runner);
-			setField(server, "specGenerator", gen);
-			setField(server, "specModelBuilder", builder);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.specRunner(runner)
+				.specGenerator(gen)
+				.specModelBuilder(builder)
+				.build();
 
 			assertEquals("2 passing", server.showAndTest("orders"));
 			verify(gen).generateSpec("orders", null, java.util.List.of());
@@ -1695,15 +1670,12 @@ public class ServoyTestingServerTest {
 			when(gen.specExists("orders", "sol")).thenReturn(false);
 			when(builder.build("orders")).thenReturn(null);
 			when(gen.generateSpec("orders", null, java.util.List.of())).thenReturn("Error: cannot generate");
-			ServoyTestingServer server = new ServoyTestingServer() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return modelWithSolution("sol");
-				}
-			};
-			setField(server, "specRunner", runner);
-			setField(server, "specGenerator", gen);
-			setField(server, "specModelBuilder", builder);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.specRunner(runner)
+				.specGenerator(gen)
+				.specModelBuilder(builder)
+				.build();
 
 			assertEquals("Error: cannot generate", server.showAndTest("orders"));
 			verify(runner, never()).runFormCypressTests(anyString(), org.mockito.ArgumentMatchers.anyBoolean());
@@ -1714,8 +1686,9 @@ public class ServoyTestingServerTest {
 		void showAndTestE2EWrapsException() {
 			FormSpecRunner runner = mock(FormSpecRunner.class);
 			when(runner.runE2ECypressTests("order_detail", false)).thenThrow(new RuntimeException("cypress gone"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "specRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.specRunner(runner)
+				.build();
 
 			assertEquals("Error: cypress gone", server.showAndTestE2E("order_detail"));
 		}
@@ -1725,8 +1698,9 @@ public class ServoyTestingServerTest {
 		void testE2EPassesThrough() {
 			FormSpecRunner runner = mock(FormSpecRunner.class);
 			when(runner.runE2ECypressTests("order_detail", true)).thenReturn("E2E passed");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "specRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.specRunner(runner)
+				.build();
 
 			assertEquals("E2E passed", server.testE2E("order_detail"));
 			verify(runner).runE2ECypressTests("order_detail", true);
@@ -1738,8 +1712,9 @@ public class ServoyTestingServerTest {
 			FormSpecRunner runner = mock(FormSpecRunner.class);
 			when(runner.runE2ECypressTests(anyString(), org.mockito.ArgumentMatchers.anyBoolean()))
 					.thenThrow(new RuntimeException("cypress missing"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "specRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.specRunner(runner)
+				.build();
 
 			assertEquals("Error: cypress missing", server.testE2E("order_detail"));
 		}
@@ -1749,8 +1724,9 @@ public class ServoyTestingServerTest {
 		void showAndTestE2ERunsHeaded() {
 			FormSpecRunner runner = mock(FormSpecRunner.class);
 			when(runner.runE2ECypressTests("order_detail", false)).thenReturn("E2E headed passed");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "specRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.specRunner(runner)
+				.build();
 
 			assertEquals("E2E headed passed", server.showAndTestE2E("order_detail"));
 			verify(runner).runE2ECypressTests("order_detail", false);
@@ -1766,8 +1742,9 @@ public class ServoyTestingServerTest {
 			FormSpecRunner runner = mock(FormSpecRunner.class);
 			when(runner.executeTestSetup(eq("db"), eq("orders"), org.mockito.ArgumentMatchers.anyMap()))
 					.thenReturn("1 row inserted");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "specRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.specRunner(runner)
+				.build();
 
 			assertEquals("1 row inserted",
 					server.executeTestSetup("db", "orders", "{\"customerid\":\"CYPRS\",\"city\":\"TestCity\"}"));
@@ -1778,8 +1755,9 @@ public class ServoyTestingServerTest {
 		void teardownPassesThrough() {
 			FormSpecRunner runner = mock(FormSpecRunner.class);
 			when(runner.executeTestTeardown("db", "orders", "city", "TestCity")).thenReturn("3 rows deleted");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "specRunner", runner);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.specRunner(runner)
+				.build();
 
 			assertEquals("3 rows deleted", server.executeTestTeardown("db", "orders", "city", "TestCity"));
 			verify(runner).executeTestTeardown("db", "orders", "city", "TestCity");
@@ -1794,8 +1772,9 @@ public class ServoyTestingServerTest {
 		void findFormPassesThrough() {
 			ServoySolutionService solution = mock(ServoySolutionService.class);
 			when(solution.findForm("customer")).thenReturn("Found: customers");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "solutionService", solution);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.solutionService(solution)
+				.build();
 
 			assertEquals("Found: customers", server.findForm("customer"));
 			verify(solution).findForm("customer");
@@ -1806,8 +1785,9 @@ public class ServoyTestingServerTest {
 		void findFormWrapsException() {
 			ServoySolutionService solution = mock(ServoySolutionService.class);
 			when(solution.findForm(anyString())).thenThrow(new RuntimeException("no solution"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "solutionService", solution);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.solutionService(solution)
+				.build();
 
 			assertEquals("Error: no solution", server.findForm("customer"));
 		}
@@ -1817,8 +1797,9 @@ public class ServoyTestingServerTest {
 		void elementsPassesThrough() {
 			FormInteractiveElementsService elements = mock(FormInteractiveElementsService.class);
 			when(elements.getElements(eq("orders"), eq(true), anyInt())).thenReturn("elements...");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "elementsService", elements);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.elementsService(elements)
+				.build();
 
 			assertEquals("elements...", server.getFormInteractiveElements("  orders  ", true, 50));
 			verify(elements).getElements(eq("orders"), eq(true), anyInt());
@@ -1830,8 +1811,9 @@ public class ServoyTestingServerTest {
 			FormInteractiveElementsService elements = mock(FormInteractiveElementsService.class);
 			when(elements.getElements(anyString(), org.mockito.ArgumentMatchers.anyBoolean(), anyInt()))
 					.thenThrow(new RuntimeException("no form"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "elementsService", elements);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.elementsService(elements)
+				.build();
 
 			assertEquals("Error: no form", server.getFormInteractiveElements("orders", false, 100));
 		}
@@ -1841,8 +1823,9 @@ public class ServoyTestingServerTest {
 		void locatePassesThrough() throws Exception {
 			FormLocatorService locator = mock(FormLocatorService.class);
 			when(locator.locate("query performance tab", true)).thenReturn("resolved");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "locatorService", locator);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.locatorService(locator)
+				.build();
 
 			assertEquals("resolved", server.locateForm("query performance tab", true));
 			verify(locator).locate("query performance tab", true);
@@ -1853,8 +1836,9 @@ public class ServoyTestingServerTest {
 		void locateNullIncludeElementsDefaultsTrue() throws Exception {
 			FormLocatorService locator = mock(FormLocatorService.class);
 			when(locator.locate("q", true)).thenReturn("resolved");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "locatorService", locator);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.locatorService(locator)
+				.build();
 
 			assertEquals("resolved", server.locateForm("q", null));
 			verify(locator).locate("q", true);
@@ -1865,8 +1849,9 @@ public class ServoyTestingServerTest {
 		void locateFalseIncludeElements() throws Exception {
 			FormLocatorService locator = mock(FormLocatorService.class);
 			when(locator.locate("q", false)).thenReturn("resolved, no elements");
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "locatorService", locator);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.locatorService(locator)
+				.build();
 
 			assertEquals("resolved, no elements", server.locateForm("q", false));
 			verify(locator).locate("q", false);
@@ -1878,8 +1863,9 @@ public class ServoyTestingServerTest {
 			FormLocatorService locator = mock(FormLocatorService.class);
 			when(locator.locate(anyString(), org.mockito.ArgumentMatchers.anyBoolean()))
 					.thenThrow(new RuntimeException("locator blew up"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "locatorService", locator);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.locatorService(locator)
+				.build();
 
 			assertEquals("Error: locator blew up", server.locateForm("q", true));
 		}
@@ -1902,8 +1888,9 @@ public class ServoyTestingServerTest {
 			when(nav.getMainFormName()).thenReturn("main");
 			when(graph.getAllEdges()).thenReturn(List.of(edge("main", "orders")));
 			when(graph.getAllFormNames()).thenReturn(java.util.Set.of("main", "orders"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "navigationService", nav);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.navigationService(nav)
+				.build();
 
 			String json = server.getFormNavigationGraph(null, false);
 			com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper()
@@ -1923,8 +1910,9 @@ public class ServoyTestingServerTest {
 			when(nav.getMainFormName()).thenReturn("main");
 			when(graph.getAllEdges()).thenReturn(List.of(edge("main", "orders")));
 			when(graph.getAllFormNames()).thenReturn(java.util.Set.of("main", "orders"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "navigationService", nav);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.navigationService(nav)
+				.build();
 
 			String json = server.getFormNavigationGraph(null, true);
 			com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper()
@@ -1945,8 +1933,9 @@ public class ServoyTestingServerTest {
 			when(graph.getAllFormNames()).thenReturn(java.util.Set.of("main"));
 			when(graph.hasForm("orphan")).thenReturn(false);
 			lenient().when(graph.findPath(anyString(), anyString())).thenReturn(Collections.emptyList());
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "navigationService", nav);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.navigationService(nav)
+				.build();
 
 			String json = server.getFormNavigationGraph("orphan", false);
 			com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper()
@@ -1961,8 +1950,9 @@ public class ServoyTestingServerTest {
 		void graphWrapsException() {
 			FormNavigationGraphService nav = mock(FormNavigationGraphService.class);
 			when(nav.buildFullGraph()).thenThrow(new RuntimeException("no solution"));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "navigationService", nav);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.navigationService(nav)
+				.build();
 
 			assertEquals("Error: no solution", server.getFormNavigationGraph(null, false));
 		}
@@ -1975,8 +1965,9 @@ public class ServoyTestingServerTest {
 			when(nav.buildFullGraph()).thenReturn(graph);
 			when(nav.getMainFormName()).thenReturn("main");
 			when(graph.findPath("main", "orders")).thenReturn(List.of(edge("main", "orders")));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "navigationService", nav);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.navigationService(nav)
+				.build();
 
 			String json = server.getNavigationPath("orders", null);
 			com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper()
@@ -1994,8 +1985,9 @@ public class ServoyTestingServerTest {
 			when(nav.buildFullGraph()).thenReturn(graph);
 			when(nav.getMainFormName()).thenReturn("main");
 			when(graph.findPath("main", "orphan")).thenReturn(Collections.emptyList());
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "navigationService", nav);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.navigationService(nav)
+				.build();
 
 			String result = server.getNavigationPath("orphan", null);
 			assertTrue(result.startsWith("Error: No navigation path found"), "got: " + result);
@@ -2008,8 +2000,9 @@ public class ServoyTestingServerTest {
 			NavigationGraph graph = mock(NavigationGraph.class);
 			when(nav.buildFullGraph()).thenReturn(graph);
 			when(nav.getMainFormName()).thenReturn(null);
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "navigationService", nav);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.navigationService(nav)
+				.build();
 
 			String result = server.getNavigationPath("orders", null);
 			assertTrue(result.contains("Could not determine the main form"), "got: " + result);
@@ -2022,8 +2015,9 @@ public class ServoyTestingServerTest {
 			NavigationGraph graph = mock(NavigationGraph.class);
 			when(nav.buildFullGraph()).thenReturn(graph);
 			when(graph.findPath("start", "orders")).thenReturn(List.of(edge("start", "orders")));
-			ServoyTestingServer server = new ServoyTestingServer();
-			setField(server, "navigationService", nav);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.navigationService(nav)
+				.build();
 
 			String json = server.getNavigationPath("orders", "start");
 			com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper()
@@ -2142,9 +2136,11 @@ public class ServoyTestingServerTest {
 			when(discovery.discoverFormTests(any())).thenReturn(Collections.emptyList());
 			Path cyForm = tmp.resolve("cy-form");
 			when(gen.getFormSpecDir()).thenReturn(cyForm);
-			ServoyTestingServer server = serverWith(modelWithNoActiveProject());
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithNoActiveProject())
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			assertEquals("No form tests found in " + cyForm + ". Use generateFormSpec to create a form test.", result);
@@ -2157,9 +2153,11 @@ public class ServoyTestingServerTest {
 			FormSpecGenerator gen = mock(FormSpecGenerator.class);
 			when(discovery.discoverFormTests(any())).thenReturn(Collections.emptyList());
 			when(gen.getFormSpecDir()).thenReturn(null);
-			ServoyTestingServer server = serverWith(modelWithNoActiveProject());
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithNoActiveProject())
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			assertTrue(result.startsWith("No form tests found in"), "must be the no-form-tests message: " + result);
@@ -2179,9 +2177,11 @@ public class ServoyTestingServerTest {
 					.thenReturn(cyForm.resolve("mysolution.myform.spec.cy.js"));
 			when(gen.findExistingSpecFile("mysolution.other", "mysolution"))
 					.thenReturn(cyForm.resolve("mysolution.other.spec.cy.ts"));
-			ServoyTestingServer server = serverWith(modelWithSolution("mysolution"));
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("mysolution"))
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
@@ -2204,9 +2204,11 @@ public class ServoyTestingServerTest {
 			when(gen.getFormSpecDir()).thenReturn(tmp.resolve("cy-form"));
 			// no on-disk file resolves for this entry -> the raw base name is shown
 			when(gen.findExistingSpecFile("sol.lonely", "sol")).thenReturn(null);
-			ServoyTestingServer server = serverWith(modelWithSolution("sol"));
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
@@ -2221,8 +2223,10 @@ public class ServoyTestingServerTest {
 		void wrapsException() {
 			CypressTestDiscoveryService discovery = mock(CypressTestDiscoveryService.class);
 			when(discovery.discoverFormTests(any())).thenThrow(new RuntimeException("discovery blew up"));
-			ServoyTestingServer server = serverWith(modelWithNoActiveProject());
-			setField(server, "testDiscovery", discovery);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithNoActiveProject())
+				.testDiscovery(discovery)
+				.build();
 
 			assertEquals("Error: discovery blew up", server.listFormTests());
 		}
@@ -2235,9 +2239,11 @@ public class ServoyTestingServerTest {
 			when(discovery.discoverFormTests(any())).thenReturn(List.of("sol.only"));
 			when(gen.getFormSpecDir()).thenReturn(null);
 			when(gen.findExistingSpecFile("sol.only", "sol")).thenReturn(Path.of("sol.only.spec.cy.js"));
-			ServoyTestingServer server = serverWith(modelWithSolution("sol"));
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
@@ -2258,9 +2264,11 @@ public class ServoyTestingServerTest {
 			when(discovery.discoverFormTests(any())).thenReturn(List.of("legacy"));
 			when(gen.getFormSpecDir()).thenReturn(Path.of("cy-form"));
 			when(gen.findExistingSpecFile("legacy", null)).thenReturn(Path.of("legacy.spec.cy.ts"));
-			ServoyTestingServer server = serverWith(modelWithNoActiveProject());
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithNoActiveProject())
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			assertTrue(result.contains("- **legacy** → `legacy.spec.cy.ts`"),
@@ -2280,9 +2288,11 @@ public class ServoyTestingServerTest {
 			when(discovery.discoverFormTests(any())).thenReturn(List.of("legacy"));
 			when(gen.getFormSpecDir()).thenReturn(Path.of("cy-form"));
 			when(gen.findExistingSpecFile("legacy", null)).thenReturn(Path.of("legacy.spec.cy.js"));
-			ServoyTestingServer server = serverWith(model);
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(model)
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			assertTrue(result.contains("`legacy.spec.cy.js`"), "must still resolve the spec file: " + result);
@@ -2299,9 +2309,11 @@ public class ServoyTestingServerTest {
 			when(discovery.discoverFormTests(any())).thenReturn(List.of("legacy"));
 			when(gen.getFormSpecDir()).thenReturn(Path.of("cy-form"));
 			when(gen.findExistingSpecFile("legacy", null)).thenReturn(Path.of("legacy.spec.cy.js"));
-			ServoyTestingServer server = serverWith(model);
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(model)
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
@@ -2319,9 +2331,11 @@ public class ServoyTestingServerTest {
 			when(gen.getFormSpecDir()).thenReturn(Path.of("cy-form"));
 			when(gen.findExistingSpecFile("sol.one", "sol")).thenThrow(new RuntimeException("lookup failed"));
 			when(gen.findExistingSpecFile("sol.two", "sol")).thenReturn(Path.of("sol.two.spec.cy.js"));
-			ServoyTestingServer server = serverWith(modelWithSolution("sol"));
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.build();
 
 			String result = server.listFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
@@ -2546,11 +2560,13 @@ public class ServoyTestingServerTest {
 			FormPreviewService preview = mock(FormPreviewService.class);
 			when(discovery.discoverFormTests(any())).thenReturn(Collections.emptyList());
 			when(gen.getFormSpecDir()).thenReturn(null);
-			ServoyTestingServer server = serverWith(modelWithNoActiveProject());
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specGenerator", gen);
-			setField(server, "specRunner", runner);
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithNoActiveProject())
+				.testDiscovery(discovery)
+				.specGenerator(gen)
+				.specRunner(runner)
+				.formPreview(preview)
+				.build();
 
 			String result = server.runAllFormTests();
 			assertTrue(result.startsWith("No form tests found in"), "must be the no-form-tests message: " + result);
@@ -2566,10 +2582,12 @@ public class ServoyTestingServerTest {
 			FormPreviewService preview = mock(FormPreviewService.class);
 			when(discovery.discoverFormTests(any())).thenReturn(List.of("sol.form1"));
 			when(preview.checkNGClientStatus()).thenReturn("Servoy Developer is NOT running.");
-			ServoyTestingServer server = serverWith(modelWithSolution("sol"));
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specRunner", runner);
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.testDiscovery(discovery)
+				.specRunner(runner)
+				.formPreview(preview)
+				.build();
 
 			String result = server.runAllFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
@@ -2590,10 +2608,12 @@ public class ServoyTestingServerTest {
 			when(preview.checkNGClientStatus()).thenReturn("Servoy Developer is running.");
 			when(runner.runFormCypressTests("sol.form1", true)).thenReturn("form1: 1 passing");
 			when(runner.runFormCypressTests("sol.form2", true)).thenReturn("form2: 2 passing");
-			ServoyTestingServer server = serverWith(modelWithSolution("sol"));
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specRunner", runner);
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.testDiscovery(discovery)
+				.specRunner(runner)
+				.formPreview(preview)
+				.build();
 
 			String result = server.runAllFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
@@ -2618,10 +2638,12 @@ public class ServoyTestingServerTest {
 			when(preview.checkNGClientStatus()).thenReturn("Servoy Developer is running.");
 			when(runner.runFormCypressTests("sol.bad", true)).thenThrow(new RuntimeException("run failed"));
 			when(runner.runFormCypressTests("sol.good", true)).thenReturn("good: 1 passing");
-			ServoyTestingServer server = serverWith(modelWithSolution("sol"));
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specRunner", runner);
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.testDiscovery(discovery)
+				.specRunner(runner)
+				.formPreview(preview)
+				.build();
 
 			String result = server.runAllFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
@@ -2639,8 +2661,10 @@ public class ServoyTestingServerTest {
 		void wrapsTopLevelException() {
 			CypressTestDiscoveryService discovery = mock(CypressTestDiscoveryService.class);
 			when(discovery.discoverFormTests(any())).thenThrow(new RuntimeException("discovery exploded"));
-			ServoyTestingServer server = serverWith(modelWithSolution("sol"));
-			setField(server, "testDiscovery", discovery);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.testDiscovery(discovery)
+				.build();
 
 			assertEquals("Error: discovery exploded", server.runAllFormTests());
 		}
@@ -2654,10 +2678,12 @@ public class ServoyTestingServerTest {
 			when(discovery.discoverFormTests(any())).thenReturn(List.of("sol.only"));
 			when(preview.checkNGClientStatus()).thenReturn("Servoy Developer is running.");
 			when(runner.runFormCypressTests("sol.only", true)).thenReturn("only: 1 passing");
-			ServoyTestingServer server = serverWith(modelWithSolution("sol"));
-			setField(server, "testDiscovery", discovery);
-			setField(server, "specRunner", runner);
-			setField(server, "formPreview", preview);
+			ServoyTestingServer server = new ServoyTestingServerBuilder()
+				.model(modelWithSolution("sol"))
+				.testDiscovery(discovery)
+				.specRunner(runner)
+				.formPreview(preview)
+				.build();
 
 			String result = server.runAllFormTests();
 			org.junit.jupiter.api.Assertions.assertAll(
