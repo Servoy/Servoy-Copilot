@@ -103,4 +103,3 @@ Import-Package: org.bouncycastle.pqc.jcajce.provider.uov;version="[1.85.0,2.0.0)
  org.mockito.invocation,
  org.mockito.stubbing
 Automatic-Module-Name: com.servoy.eclipse.developer.mcp.tests
-Export-Package: com.servoy.eclipse.developer.mcp.integrationpde.utils

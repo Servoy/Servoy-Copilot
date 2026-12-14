@@ -50,10 +50,17 @@
                                  test module's forked JVMs. A listed file that does not exist is
                                  simply skipped. -->
                             <fileSets>
+                                <!-- the unit tests (com.servoy.eclipse.developer.mcp.tests, normal build) -->
                                 <fileSet>
                                     <directory>${project.basedir}/../../tests/com.servoy.eclipse.developer.mcp.tests/target</directory>
                                     <includes>
                                         <include>jacoco.exec</include>
+                                    </includes>
+                                </fileSet>
+                                <!-- the integration tests (com.servoy.eclipse.developer.mcp.integration.tests, -Pintegration) -->
+                                <fileSet>
+                                    <directory>${project.basedir}/../../tests/com.servoy.eclipse.developer.mcp.integration.tests/target</directory>
+                                    <includes>
                                         <include>jacoco-it.exec</include>
                                     </includes>
                                 </fileSet>
