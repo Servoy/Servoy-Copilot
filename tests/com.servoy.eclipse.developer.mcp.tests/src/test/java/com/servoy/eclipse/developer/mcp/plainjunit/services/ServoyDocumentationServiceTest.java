@@ -18,17 +18,20 @@ package com.servoy.eclipse.developer.mcp.plainjunit.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
+import java.util.List;
 
 import org.eclipse.dltk.javascript.typeinfo.model.JSType;
 import org.eclipse.dltk.javascript.typeinfo.model.Member;
 import org.eclipse.dltk.javascript.typeinfo.model.Method;
 import org.eclipse.dltk.javascript.typeinfo.model.Parameter;
 import org.eclipse.dltk.javascript.typeinfo.model.Property;
+import org.eclipse.dltk.javascript.typeinfo.model.Type;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -432,6 +435,160 @@ class ServoyDocumentationServiceTest {
 
 			String result = SERVICE.formatMemberDocumentation(property, "x");
 			assertFalse(result.contains("[DEPRECATED]"), "got: " + result);
+		}
+	}
+
+	// ==================================================================
+	// collectMembers / isConstant
+	// ==================================================================
+
+	private static Property prop(String name, boolean isStatic) {
+		Property p = mock(Property.class);
+		when(p.getName()).thenReturn(name);
+		when(p.isStatic()).thenReturn(isStatic);
+		return p;
+	}
+
+	private static Method meth(String name, String... paramTypeNames) {
+		Parameter[] params = new Parameter[paramTypeNames.length];
+		for (int i = 0; i < params.length; i++) {
+			params[i] = param("p" + i, paramTypeNames[i]);
+		}
+		Method m = mock(Method.class);
+		when(m.getName()).thenReturn(name);
+		when(m.getParameters()).thenReturn(eListOf(params));
+		return m;
+	}
+
+	private static Type typeOf(Type superType, Member... members) {
+		Type t = mock(Type.class);
+		when(t.getMembers()).thenReturn(new org.eclipse.emf.common.util.BasicEList<>(Arrays.asList(members)));
+		when(t.getSuperType()).thenReturn(superType);
+		return t;
+	}
+
+	@Nested
+	class CollectMembers {
+		@Test
+		@DisplayName("a null type yields an empty list")
+		void nullType() {
+			assertTrue(ServoyDocumentationService.collectMembers(null).isEmpty());
+		}
+
+		@Test
+		@DisplayName("own members only when there is no supertype")
+		void ownOnly() {
+			Property a = prop("A", false);
+			Method b = meth("b");
+			assertEquals(List.of(a, b), ServoyDocumentationService.collectMembers(typeOf(null, a, b)));
+		}
+
+		@Test
+		@DisplayName("supertype members are inherited, own first")
+		void inherited() {
+			Property own = prop("NAMES", false);
+			Property inherited = prop("CUSTOM_VALUES", true);
+			assertEquals(List.of(own, inherited), ServoyDocumentationService.collectMembers(typeOf(typeOf(null, inherited), own)));
+		}
+
+		@Test
+		@DisplayName("a three level chain is ordered nearest type first")
+		void threeLevels() {
+			Property a = prop("a", false);
+			Property b = prop("b", false);
+			Property c = prop("c", false);
+			Type top = typeOf(typeOf(typeOf(null, c), b), a);
+			assertEquals(List.of(a, b, c), ServoyDocumentationService.collectMembers(top));
+		}
+
+		@Test
+		@DisplayName("same kind and name in the subtype hides the supertype member")
+		void subtypeWins() {
+			Property sub = prop("X", false);
+			Property sup = prop("X", true);
+			List<Member> result = ServoyDocumentationService.collectMembers(typeOf(typeOf(null, sup), sub));
+			assertEquals(1, result.size());
+			assertSame(sub, result.get(0));
+		}
+
+		@Test
+		@DisplayName("a method and a property with the same name are both kept")
+		void differentKindKept() {
+			Property p = prop("X", false);
+			Method m = meth("X");
+			assertEquals(List.of(p, m), ServoyDocumentationService.collectMembers(typeOf(typeOf(null, m), p)));
+		}
+
+		@Test
+		@DisplayName("overloads with different parameter types in sub and supertype are both kept")
+		void overloadsAcrossTypesKept() {
+			Method sub = meth("f", "String");
+			Method sup = meth("f", "Number");
+			assertEquals(List.of(sub, sup), ServoyDocumentationService.collectMembers(typeOf(typeOf(null, sup), sub)));
+		}
+
+		@Test
+		@DisplayName("an override with the same parameter types is hidden")
+		void sameSignatureHidden() {
+			Method sub = meth("f", "String");
+			Method sup = meth("f", "String");
+			assertEquals(List.of(sub), ServoyDocumentationService.collectMembers(typeOf(typeOf(null, sup), sub)));
+		}
+
+		@Test
+		@DisplayName("two overloads in the same type are both kept")
+		void overloadsSameTypeKept() {
+			Method one = meth("f", "String");
+			Method two = meth("f", "Number");
+			Method three = meth("f", "Number");
+			assertEquals(List.of(one, two, three), ServoyDocumentationService.collectMembers(typeOf(null, one, two, three)));
+		}
+
+		@Test
+		@DisplayName("a supertype cycle terminates and each member appears once")
+		void cycle() {
+			Property a = prop("a", false);
+			Property b = prop("b", false);
+			Type typeA = mock(Type.class);
+			Type typeB = mock(Type.class);
+			when(typeA.getMembers()).thenReturn(new org.eclipse.emf.common.util.BasicEList<>(List.of(a)));
+			when(typeB.getMembers()).thenReturn(new org.eclipse.emf.common.util.BasicEList<>(List.of(b)));
+			when(typeA.getSuperType()).thenReturn(typeB);
+			when(typeB.getSuperType()).thenReturn(typeA);
+			assertEquals(List.of(a, b), ServoyDocumentationService.collectMembers(typeA));
+		}
+
+		@Test
+		@DisplayName("a type that is its own supertype terminates")
+		void selfReference() {
+			Property a = prop("a", false);
+			Type t = mock(Type.class);
+			when(t.getMembers()).thenReturn(new org.eclipse.emf.common.util.BasicEList<>(List.of(a)));
+			when(t.getSuperType()).thenReturn(t);
+			assertEquals(List.of(a), ServoyDocumentationService.collectMembers(t));
+		}
+	}
+
+	@Nested
+	class IsConstant {
+		@Test
+		@DisplayName("a static property is a constant")
+		void staticProperty() {
+			assertTrue(ServoyDocumentationService.isConstant(prop("LIST_VIEW", true)));
+		}
+
+		@Test
+		@DisplayName("a non-static property is not a constant")
+		void instanceProperty() {
+			assertFalse(ServoyDocumentationService.isConstant(prop("NAMES", false)));
+		}
+
+		@Test
+		@DisplayName("a static method is not a constant")
+		void staticMethod() {
+			Method m = meth("f");
+			when(m.isStatic()).thenReturn(true);
+			assertFalse(ServoyDocumentationService.isConstant(m));
 		}
 	}
 }

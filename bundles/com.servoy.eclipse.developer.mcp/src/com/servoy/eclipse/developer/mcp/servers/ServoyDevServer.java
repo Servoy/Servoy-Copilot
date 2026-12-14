@@ -1167,7 +1167,7 @@ public class ServoyDevServer {
 				return "Error: Type '" + typeName + "' not found";
 
 			List<org.eclipse.dltk.javascript.typeinfo.model.Member> matchingMembers = new ArrayList<>();
-			for (org.eclipse.dltk.javascript.typeinfo.model.Member member : type.getMembers()) {
+			for (org.eclipse.dltk.javascript.typeinfo.model.Member member : ServoyDocumentationService.collectMembers(type)) {
 				if (member.getName().equalsIgnoreCase(memberName))
 					matchingMembers.add(member);
 			}
@@ -1199,7 +1199,8 @@ public class ServoyDevServer {
 
 	@Tool(name = "getAvailableMembersForType", description = "Returns lightweight method and property signatures for a Servoy API type. "
 			+ "Returns signatures like 'getFoundSet(query): JSFoundSet', 'loadAllRecords(): Boolean'. "
-			+ "Truncates at 50 members - use memberFilter regex to narrow results: 'get.*' for getters, 'show.*|hide.*' for show/hide.", type = "object")
+			+ "Truncates at 50 members - use memberFilter regex to narrow results: 'get.*' for getters, 'show.*|hide.*' for show/hide. "
+			+ "Includes members inherited from supertypes; constants are listed first.", type = "object")
 	public String getAvailableMembersForType(
 			@ToolParam(name = "typeName", description = "Servoy API type name (e.g. 'application', 'databaseManager', 'JSFoundSet', 'controller')", required = true) String typeName,
 			@ToolParam(name = "memberFilter", description = "Regex filter for member names. Examples: 'get.*', 'is.*', 'show.*|hide.*'. Default: all members.", required = false) String memberFilter) {
@@ -1227,16 +1228,25 @@ public class ServoyDevServer {
 					: java.util.regex.Pattern.compile(filter, java.util.regex.Pattern.CASE_INSENSITIVE);
 
 			List<org.eclipse.dltk.javascript.typeinfo.model.Member> methods = new ArrayList<>();
+			List<org.eclipse.dltk.javascript.typeinfo.model.Member> constants = new ArrayList<>();
 			List<org.eclipse.dltk.javascript.typeinfo.model.Member> properties = new ArrayList<>();
 
-			for (org.eclipse.dltk.javascript.typeinfo.model.Member member : type.getMembers()) {
+			for (org.eclipse.dltk.javascript.typeinfo.model.Member member : ServoyDocumentationService.collectMembers(type)) {
 				if (pattern != null && !pattern.matcher(member.getName()).matches())
 					continue;
 				if (member instanceof org.eclipse.dltk.javascript.typeinfo.model.Method)
 					methods.add(member);
+				else if (ServoyDocumentationService.isConstant(member))
+					constants.add(member);
 				else if (member instanceof org.eclipse.dltk.javascript.typeinfo.model.Property)
 					properties.add(member);
 			}
+			// constants first, then the other properties
+			properties.addAll(0, constants);
+
+			// one budget, in the priority order constants, other properties, methods
+			int propertyBudget = Math.min(properties.size(), MEMBERS_THRESHOLD);
+			int methodBudget = MEMBERS_THRESHOLD - propertyBudget;
 
 			int totalFiltered = methods.size() + properties.size();
 			boolean truncated = totalFiltered > MEMBERS_THRESHOLD;
@@ -1251,7 +1261,7 @@ public class ServoyDevServer {
 				response.append("METHODS (").append(methods.size()).append("):\n");
 				int count = 0;
 				for (org.eclipse.dltk.javascript.typeinfo.model.Member method : methods) {
-					if (truncated && count >= MEMBERS_THRESHOLD)
+					if (truncated && count >= methodBudget)
 						break;
 					response.append("  - ").append(docService.formatMemberSignature(method)).append("\n");
 					count++;
@@ -1261,9 +1271,9 @@ public class ServoyDevServer {
 
 			if (!properties.isEmpty()) {
 				response.append("PROPERTIES (").append(properties.size()).append("):\n");
-				int count = methods.size();
+				int count = 0;
 				for (org.eclipse.dltk.javascript.typeinfo.model.Member property : properties) {
-					if (truncated && count >= MEMBERS_THRESHOLD)
+					if (truncated && count >= propertyBudget)
 						break;
 					response.append("  - ").append(docService.formatMemberSignature(property)).append("\n");
 					count++;

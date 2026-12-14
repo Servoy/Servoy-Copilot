@@ -446,7 +446,7 @@ public class CodeContextService
 	private String extractWebObjectMemberDocumentation(Type webObjectType, String memberName, String identifierName)
 	{
 		if (webObjectType == null || memberName == null) return "";
-		for (Member member : webObjectType.getMembers())
+		for (Member member : ServoyDocumentationService.collectMembers(webObjectType))
 		{
 			if (memberName.equals(member.getName()))
 			{

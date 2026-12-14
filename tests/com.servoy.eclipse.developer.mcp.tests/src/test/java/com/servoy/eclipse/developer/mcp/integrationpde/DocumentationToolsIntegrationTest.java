@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integrationpde;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -119,6 +120,38 @@ public class DocumentationToolsIntegrationTest extends TestUtilitiesClassCopy {
 		assertNotNull(result);
 		assertFalse(result.startsWith("Error"), "Should not return an error: " + result);
 		assertTrue(result.contains("Filter: get.*"), "Result should contain filter info");
+	}
+
+	@Test
+	public void testGetAvailableMembersForType_JSValueList_includesConstants() {
+		String result = devServer.getAvailableMembersForType("JSValueList", null);
+		assertNotNull(result);
+		assertFalse(result.startsWith("Error"), "Should not return an error: " + result);
+		for (String name : new String[] { "CUSTOM_VALUES", "DATABASE_VALUES", "EMPTY_VALUE_ALWAYS", "EMPTY_VALUE_NEVER", "NAMES" }) {
+			assertTrue(result.contains(name), name + " should be listed: " + result);
+		}
+	}
+
+	@Test
+	public void testGetAvailableMembersForType_JSForm_includesViewConstants() {
+		String result = devServer.getAvailableMembersForType("JSForm", null);
+		assertNotNull(result);
+		assertFalse(result.startsWith("Error"), "Should not return an error: " + result);
+		for (String name : new String[] { "LIST_VIEW", "RECORD_VIEW", "NAMES" }) {
+			assertTrue(result.contains(name), name + " should be listed: " + result);
+		}
+		// JSForm has more than 50 members: the constants must survive the 50-member truncation
+		assertTrue(result.contains("showing first 50"), "JSForm is expected to be truncated: " + result);
+		assertEquals(50L, result.lines().filter(l -> l.startsWith("  - ")).count(), "exactly 50 member lines: " + result);
+	}
+
+	@Test
+	public void testGetDocumentationForTypeMember_JSValueList_constant() {
+		String result = devServer.getDocumentationForTypeMember("JSValueList", "EMPTY_VALUE_NEVER");
+		assertNotNull(result);
+		assertFalse(result.startsWith("Error"), "Should not return an error: " + result);
+		assertTrue(result.contains("SIGNATURE: JSValueList.EMPTY_VALUE_NEVER"), "Should contain the signature: " + result);
+		assertTrue(result.contains("DESCRIPTION:"), "Should contain a description: " + result);
 	}
 
 	@Test
