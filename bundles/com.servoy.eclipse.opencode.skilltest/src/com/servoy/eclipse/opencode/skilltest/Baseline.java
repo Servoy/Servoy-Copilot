@@ -102,10 +102,10 @@ public final class Baseline {
 	 * @param from the source path <b>relative to the baseline folder</b> (e.g.
 	 *             {@code inputs/specs/03_order_tabs.html}); must stay inside the
 	 *             baseline folder
-	 * @param to   the destination path <b>relative to the agent's working
-	 *             directory</b> - the active project's git root, the same CWD
-	 *             opencode runs in (e.g. {@code specs/03_order_tabs.html}); must
-	 *             stay inside that directory. When blank, defaults to the
+	 * @param to   the destination path <b>relative to the active solution's
+	 *             project folder</b> (e.g. {@code specs/03_order_tabs.html} lands
+	 *             in {@code <solution>/specs/}); must stay inside that folder.
+	 *             When blank, defaults to the
 	 *             {@code from} path with its leading {@code inputs/} segment
 	 *             stripped.
 	 */

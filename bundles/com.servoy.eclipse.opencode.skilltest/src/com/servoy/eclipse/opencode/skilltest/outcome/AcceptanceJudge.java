@@ -463,7 +463,13 @@ public final class AcceptanceJudge {
 		}
 		sb.append("Decide, criterion by criterion, whether the result meets the acceptance criteria below.\n\n"); //$NON-NLS-1$
 		if (mockupPath != null && !mockupPath.isBlank()) {
-			sb.append("Mockup to reproduce: `").append(mockupPath.trim()).append("`\n\n"); //$NON-NLS-1$ //$NON-NLS-2$
+			// The mockup is staged into the solution folder, so its path is relative to
+			// that project, not to the judge's working directory.
+			sb.append("Mockup to reproduce: `").append(mockupPath.trim()).append('`'); //$NON-NLS-1$
+			if (named) {
+				sb.append(" in project `").append(solutionName.trim()).append('`'); //$NON-NLS-1$
+			}
+			sb.append("\n\n"); //$NON-NLS-1$
 		}
 		sb.append("Acceptance criteria:\n"); //$NON-NLS-1$
 		for (int i = 0; i < criteria.size(); i++) {

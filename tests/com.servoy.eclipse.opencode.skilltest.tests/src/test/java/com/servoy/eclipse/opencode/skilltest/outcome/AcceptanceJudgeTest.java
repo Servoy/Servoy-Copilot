@@ -140,6 +140,14 @@ class AcceptanceJudgeTest {
 	}
 
 	@Test
+	@DisplayName("with a named solution the mockup path is given relative to that project, where it is staged")
+	void mockupPathIsInTheNamedProject() {
+		String p = JUDGE.buildPrompt("order_tabs", "`forms/order_tabs.frm`", "specs/03_order_tabs.html", CRITERIA,
+				null, null, "aiTests3");
+		assertTrue(p.contains("Mockup to reproduce: `specs/03_order_tabs.html` in project `aiTests3`"), p);
+	}
+
+	@Test
 	@DisplayName("prompt binds the verdict to one entry per supplied criterion")
 	void promptBindsOneEntryPerCriterion() {
 		String p = JUDGE.buildPrompt("order_tabs", "`forms/order_tabs.frm`", null, CRITERIA);

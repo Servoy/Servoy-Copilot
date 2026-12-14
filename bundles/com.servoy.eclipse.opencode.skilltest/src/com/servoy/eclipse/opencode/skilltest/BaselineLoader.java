@@ -621,8 +621,7 @@ public final class BaselineLoader {
 	 * An entry may be an object with {@code from}/{@code to}, or a bare string
 	 * (then {@code to} defaults to {@code from} with a leading {@code inputs/}
 	 * segment stripped). {@code from} is relative to the baseline folder;
-	 * {@code to} is relative to the agent's working directory (the active project's
-	 * git root).
+	 * {@code to} is relative to the active solution's project folder.
 	 * </p>
 	 *
 	 * @param inputsNode the {@code inputs} JSON node (may be {@code null})
