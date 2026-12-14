@@ -136,7 +136,7 @@ public class BearerTokenAuthenticationFilter extends HttpServlet implements Filt
 		// svyAI entitlement signal: the svyAI key is set only for entitled logins. Absent or
 		// blank => not entitled => the endpoint must look absent. Sourced via the shared
 		// accessor (secure-store first, -D GENAI_API_KEY fallback), never a system property.
-		String apiKey = com.servoy.eclipse.opencode.ProviderConfigWriter.getApiKey();
+		String apiKey = getApiKey();
 		if (apiKey == null || apiKey.isBlank())
 		{
 			ServoyLog.logWarning(
@@ -291,5 +291,15 @@ public class BearerTokenAuthenticationFilter extends HttpServlet implements Filt
 	public void destroy()
 	{
 		// nothing to clean up
+	}
+
+	/**
+	 * Seam over the shared svyAI key accessor ({@code ProviderConfigWriter.getApiKey()}: secure store first, then the
+	 * {@code -D GENAI_API_KEY} fallback), so a plain-JUnit test can supply the key without touching the static state of
+	 * another bundle. Behaviour-preserving default.
+	 */
+	protected String getApiKey()
+	{
+		return com.servoy.eclipse.opencode.ProviderConfigWriter.getApiKey();
 	}
 }

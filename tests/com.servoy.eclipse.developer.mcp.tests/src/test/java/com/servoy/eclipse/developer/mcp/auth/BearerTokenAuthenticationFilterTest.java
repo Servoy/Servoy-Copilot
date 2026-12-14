@@ -25,12 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Supplier;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -92,27 +89,22 @@ import jakarta.servlet.http.HttpServletResponse;
  * check (R4) now sources the value through
  * {@link ProviderConfigWriter#getApiKey()}, which reads the secure-store seam
  * first and only falls back to the {@code -D GENAI_API_KEY} system property.
- * Entitlement is therefore driven here through the same accessor:
- * {@link #setEntitled()} substitutes the package-private
- * {@code ProviderConfigWriter.secureStoreReader} supplier seam (reached
- * reflectively - this test is in a different package from the seam) so the
- * whole secure-store-first path is exercised without a live keyring. Both the
- * seam and the {@code -D GENAI_API_KEY} property are saved and restored around
- * every test so no static state leaks.
+ * The filter reads the key through its {@code getApiKey()} seam, which these tests fake ({@link #setEntitled()}); the
+ * precedence of the secure store and the {@code -D GENAI_API_KEY} fallback is tested in ProviderConfigWriterTest of the
+ * opencode bundle.
  * </p>
  */
 class BearerTokenAuthenticationFilterTest {
 	private static final String VALID_TOKEN = "test-token-12345";
 	private static final String WRONG_TOKEN = "wrong-token";
-	private static final String GENAI_KEY = "GENAI_API_KEY";
 	private static final String VALID_API_KEY = "svy-ai-key-abcdef";
 
 	private static final String LOOPBACK_V4 = "127.0.0.1";
 	private static final String OFF_BOX = "10.0.0.5";
 
 	private boolean delegateCalled;
-	private String savedApiKey;
-	private Supplier<String> savedSecureStoreReader;
+	/** The svyAI key the faked getApiKey() seam of the filter returns (null = no key). */
+	private String apiKey;
 
 	private final HttpServlet delegate = new HttpServlet() {
 		private static final long serialVersionUID = 1L;
@@ -124,43 +116,10 @@ class BearerTokenAuthenticationFilterTest {
 	};
 
 	@BeforeEach
-	void saveApiKeyState() throws Exception {
+	void resetState() {
 		delegateCalled = false;
-		savedApiKey = System.getProperty(GENAI_KEY);
-		savedSecureStoreReader = getSecureStoreReader();
-		// Start every test from a known "not entitled" baseline: both entitlement
-		// sources (secure-store seam and -D property) report no value. Individual tests
-		// set them as needed via setEntitled().
-		setSecureStoreReader(() -> null);
-		System.clearProperty(GENAI_KEY);
-	}
-
-	@AfterEach
-	void restoreApiKeyState() throws Exception {
-		setSecureStoreReader(savedSecureStoreReader);
-		if (savedApiKey == null) {
-			System.clearProperty(GENAI_KEY);
-		} else {
-			System.setProperty(GENAI_KEY, savedApiKey);
-		}
-	}
-
-	// --- secure-store seam (SVY-21750) -------------------------------------
-	// The entitlement value flows through ProviderConfigWriter.getApiKey(), which
-	// reads the package-private secureStoreReader supplier first. This test lives
-	// in a different package, so the seam is reached reflectively.
-
-	@SuppressWarnings("unchecked")
-	private static Supplier<String> getSecureStoreReader() throws Exception {
-		Field field = ProviderConfigWriter.class.getDeclaredField("secureStoreReader");
-		field.setAccessible(true);
-		return (Supplier<String>) field.get(null);
-	}
-
-	private static void setSecureStoreReader(Supplier<String> reader) throws Exception {
-		Field field = ProviderConfigWriter.class.getDeclaredField("secureStoreReader");
-		field.setAccessible(true);
-		field.set(null, reader);
+		// start every test from a known "not entitled" baseline; tests set the key with setEntitled()
+		apiKey = null;
 	}
 
 	// --- Helpers -----------------------------------------------------------
@@ -172,6 +131,11 @@ class BearerTokenAuthenticationFilterTest {
 	 */
 	private BearerTokenAuthenticationFilter newFilter(String expectedToken, boolean internalUser) {
 		return new BearerTokenAuthenticationFilter(expectedToken, delegate) {
+			@Override
+			protected String getApiKey() {
+				return apiKey;
+			}
+
 			@Override
 			protected boolean isServoyInternalUser() {
 				return internalUser;
@@ -185,8 +149,8 @@ class BearerTokenAuthenticationFilterTest {
 	 * via {@link ProviderConfigWriter#getApiKey()}. The {@code -D GENAI_API_KEY}
 	 * fallback path is covered separately in {@link EntitlementSourceFallback}.
 	 */
-	private void setEntitled() throws Exception {
-		setSecureStoreReader(() -> VALID_API_KEY);
+	private void setEntitled() {
+		apiKey = VALID_API_KEY;
 	}
 
 	/**
@@ -343,11 +307,7 @@ class BearerTokenAuthenticationFilterTest {
 		@ValueSource(strings = { "   ", "\t" })
 		@DisplayName("Loopback non-internal with blank GENAI_API_KEY ⇒ 404")
 		void blankKey_denied(String blankKey) throws Exception {
-			if (blankKey == null) {
-				System.clearProperty(GENAI_KEY);
-			} else {
-				System.setProperty(GENAI_KEY, blankKey);
-			}
+			apiKey = blankKey;
 			BearerTokenAuthenticationFilter filter = newFilter(VALID_TOKEN, false);
 			FakeHttpServletRequest request = new FakeHttpServletRequest();
 			request.setRemoteAddr(LOOPBACK_V4);
@@ -717,71 +677,17 @@ class BearerTokenAuthenticationFilterTest {
 		}
 	}
 
-	// --- 9b. Entitlement source: -D GENAI_API_KEY fallback (SVY-21750) ----
-	// The default setEntitled()/@BeforeEach drive entitlement through the
-	// secure-store seam (the post-SVY-21750 production source). These tests pin the
-	// other arm of ProviderConfigWriter.getApiKey(): with the seam reporting no
-	// value, the -D GENAI_API_KEY system property still entitles the gate (the
-	// headless/CI fallback), and a blank/absent property with an empty seam denies.
-
-	@Nested
-	class EntitlementSourceFallback {
-		@Test
-		@DisplayName("Seam empty but -D GENAI_API_KEY set ⇒ entitled via the accessor's -D fallback ⇒ allowed")
-		void propertyFallbackEntitles_allowed() throws Exception {
-			// @BeforeEach already set the seam to report no value.
-			System.setProperty(GENAI_KEY, VALID_API_KEY);
-			BearerTokenAuthenticationFilter filter = newFilter(VALID_TOKEN, false);
-			FakeHttpServletRequest request = new FakeHttpServletRequest();
-			request.setRemoteAddr(LOOPBACK_V4);
-			request.setHeader("Authorization", "Bearer " + VALID_TOKEN);
-			FakeHttpServletResponse response = new FakeHttpServletResponse();
-
-			filter.service(request, response);
-
-			assertAll(() -> assertTrue(delegateCalled, "the -D GENAI_API_KEY fallback must entitle the gate"),
-					() -> assertFalse(response.wasSendErrorCalled(), "entitled via -D fallback must not be denied"));
-		}
-
-		@Test
-		@DisplayName("Seam empty and no -D GENAI_API_KEY ⇒ not entitled ⇒ 404")
-		void noSeamNoProperty_denied() throws Exception {
-			// @BeforeEach cleared both the seam and the -D property.
-			BearerTokenAuthenticationFilter filter = newFilter(VALID_TOKEN, false);
-			FakeHttpServletRequest request = new FakeHttpServletRequest();
-			request.setRemoteAddr(LOOPBACK_V4);
-			request.setHeader("Authorization", "Bearer " + VALID_TOKEN);
-			FakeHttpServletResponse response = new FakeHttpServletResponse();
-
-			filter.service(request, response);
-
-			assertLooksAbsent(response);
-		}
-
-		@Test
-		@DisplayName("Seam throws and no -D GENAI_API_KEY ⇒ accessor yields null ⇒ 404 (no propagation)")
-		void seamThrowsNoProperty_denied() throws Exception {
-			setSecureStoreReader(() -> {
-				throw new RuntimeException("simulated locked keyring");
-			});
-			BearerTokenAuthenticationFilter filter = newFilter(VALID_TOKEN, false);
-			FakeHttpServletRequest request = new FakeHttpServletRequest();
-			request.setRemoteAddr(LOOPBACK_V4);
-			request.setHeader("Authorization", "Bearer " + VALID_TOKEN);
-			FakeHttpServletResponse response = new FakeHttpServletResponse();
-
-			filter.service(request, response);
-
-			assertLooksAbsent(response);
-		}
-	}
-
 	// --- Delegate exception wrapping (SVY-21124) — allow path reaches delegate ---
 
 	@Nested
 	class DelegateExceptionWrapping {
 		private BearerTokenAuthenticationFilter errorFilter(HttpServlet throwingDelegate) {
 			return new BearerTokenAuthenticationFilter(VALID_TOKEN, throwingDelegate) {
+				@Override
+				protected String getApiKey() {
+					return apiKey;
+				}
+
 				@Override
 				protected boolean isServoyInternalUser() {
 					return false;
