@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit.tomcat;
+package com.servoy.eclipse.opencode.tomcat;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -33,8 +33,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
-import com.servoy.eclipse.opencode.tomcat.ServletTestAccess;
 
 /**
  * Unit tests for the pure request-routing, path-resolution, directory-injection
@@ -543,7 +541,7 @@ class OpencodeChatServletTest {
 				"localhost:8183|same-origin|http://LOCALHOST:8183" })
 		@DisplayName("loopback Host with absent or same-origin Sec-Fetch-Site/Origin is accepted")
 		void accepted(String host, String site, String origin) {
-			assertTrue(ServletTestAccess.isSameOriginLoopbackRequest(host, site, origin));
+			assertTrue(OpencodeChatServlet.isSameOriginLoopbackRequest(host, site, origin));
 		}
 
 		@ParameterizedTest
@@ -565,7 +563,7 @@ class OpencodeChatServletTest {
 				"localhost:8183|same-origin|http://evil.example" })
 		@DisplayName("bad Host, cross-site Sec-Fetch-Site or foreign Origin is refused")
 		void refused(String host, String site, String origin) {
-			assertFalse(ServletTestAccess.isSameOriginLoopbackRequest(host, site, origin));
+			assertFalse(OpencodeChatServlet.isSameOriginLoopbackRequest(host, site, origin));
 		}
 	}
 
@@ -641,28 +639,16 @@ class OpencodeChatServletTest {
 
 	@Nested
 	class BasicAuthHeader {
-		/**
-		 * {@code basicAuthHeader(String)} is package-private on
-		 * {@link OpencodeChatServlet} (in {@code com.servoy.eclipse.opencode.tomcat}).
-		 * These tests live in a different package, so it is reached by reflection
-		 * rather than by widening the production method's visibility.
-		 */
-		private static String basicAuthHeader(String password) throws Exception {
-			java.lang.reflect.Method m = OpencodeChatServlet.class.getDeclaredMethod("basicAuthHeader", String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(null, password);
-		}
-
 		@Test
 		@DisplayName("null password yields no Authorization header (unsecured server)")
 		void nullPasswordNoHeader() throws Exception {
-			assertEquals(null, basicAuthHeader(null));
+			assertEquals(null, OpencodeChatServlet.basicAuthHeader(null));
 		}
 
 		@Test
 		@DisplayName("empty password yields no Authorization header")
 		void emptyPasswordNoHeader() throws Exception {
-			assertEquals(null, basicAuthHeader(""));
+			assertEquals(null, OpencodeChatServlet.basicAuthHeader(""));
 		}
 
 		@Test
@@ -671,13 +657,13 @@ class OpencodeChatServletTest {
 			// opencode:s3cr3t -> base64
 			String expected = "Basic " + java.util.Base64.getEncoder()
 					.encodeToString("opencode:s3cr3t".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-			assertEquals(expected, basicAuthHeader("s3cr3t"));
+			assertEquals(expected, OpencodeChatServlet.basicAuthHeader("s3cr3t"));
 		}
 
 		@Test
 		@DisplayName("the header is a decodable 'user:password' credential pair")
 		void headerDecodesToUserColonPassword() throws Exception {
-			String header = basicAuthHeader("p@ss:word");
+			String header = OpencodeChatServlet.basicAuthHeader("p@ss:word");
 			assertTrue(header.startsWith("Basic "), header);
 			String decoded = new String(java.util.Base64.getDecoder().decode(header.substring("Basic ".length())),
 					java.nio.charset.StandardCharsets.UTF_8);

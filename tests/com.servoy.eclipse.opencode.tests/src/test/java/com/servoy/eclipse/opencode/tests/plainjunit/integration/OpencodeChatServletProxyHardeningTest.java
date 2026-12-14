@@ -45,9 +45,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.servoy.eclipse.opencode.tests.plainjunit.tomcat.FileCall;
-import com.servoy.eclipse.opencode.tests.plainjunit.tomcat.FileCall.Reply;
+import com.servoy.eclipse.opencode.tomcat.FileCall;
 import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
+import com.servoy.eclipse.opencode.tomcat.FileCall.Reply;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 

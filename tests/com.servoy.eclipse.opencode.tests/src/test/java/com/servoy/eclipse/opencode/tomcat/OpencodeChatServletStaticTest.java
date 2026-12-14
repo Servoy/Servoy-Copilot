@@ -15,20 +15,18 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit.tomcat;
+package com.servoy.eclipse.opencode.tomcat;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -46,8 +44,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-
-import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletOutputStream;
@@ -233,33 +229,9 @@ class OpencodeChatServletStaticTest {
 
 	private static void service(OpencodeChatServlet s, HttpServletRequest req, HttpServletResponse resp)
 			throws ServletException, IOException {
-		// HttpServlet#service(HttpServletRequest,HttpServletResponse) is protected;
-		// invoke it reflectively from this package-mate test and unwrap the real
-		// cause so the servlet's own ServletException/IOException surface.
-		Method m;
-		try {
-			m = jakarta.servlet.http.HttpServlet.class.getDeclaredMethod("service", HttpServletRequest.class,
-					HttpServletResponse.class);
-			m.setAccessible(true);
-		} catch (NoSuchMethodException e) {
-			throw new RuntimeException(e);
-		}
-		try {
-			m.invoke(s, req, resp);
-		} catch (java.lang.reflect.InvocationTargetException e) {
-			Throwable c = e.getCause();
-			if (c instanceof ServletException se)
-				throw se;
-			if (c instanceof IOException ioe)
-				throw ioe;
-			if (c instanceof RuntimeException re)
-				throw re;
-			if (c instanceof Error err)
-				throw err;
-			throw new RuntimeException(c);
-		} catch (IllegalAccessException e) {
-			throw new RuntimeException(e);
-		}
+		// OpencodeChatServlet overrides the protected service(HttpServletRequest, HttpServletResponse),
+		// so this test, in the same package, calls it directly.
+		s.service(req, resp);
 	}
 
 	// ----- tests ------------------------------------------------------------

@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit.tomcat;
+package com.servoy.eclipse.opencode.tomcat;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,8 +36,6 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-
-import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;

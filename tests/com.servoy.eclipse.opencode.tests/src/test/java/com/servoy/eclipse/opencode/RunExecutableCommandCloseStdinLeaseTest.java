@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit;
+package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -24,8 +24,6 @@ import java.io.File;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-
-import com.servoy.eclipse.opencode.RunExecutableCommand;
 
 /**
  * Unit tests for {@code RunExecutableCommand.closeStdinLease()} (SVY-21643).

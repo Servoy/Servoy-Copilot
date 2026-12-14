@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit;
+package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,9 +38,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import com.servoy.eclipse.opencode.OpenCodeUtil;
-import com.servoy.eclipse.opencode.SkillsZipExtractor;
 
 /**
  * Unit tests for the {@link SkillsZipExtractor} and {@link OpenCodeUtil}

@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit.tomcat;
+package com.servoy.eclipse.opencode.tomcat;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,8 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.servoy.eclipse.opencode.tests.plainjunit.tomcat.FileCall.Reply;
-import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
+import com.servoy.eclipse.opencode.tomcat.FileCall.Reply;
 
 /**
  * Request-guard and HTTP-contract tests of {@code GET /servoy_ai/usage},

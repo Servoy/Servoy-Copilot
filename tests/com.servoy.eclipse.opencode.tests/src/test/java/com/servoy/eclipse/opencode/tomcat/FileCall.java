@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit.tomcat;
+package com.servoy.eclipse.opencode.tomcat;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStreamWriter;
@@ -27,10 +27,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Supplier;
-
-import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
-import com.servoy.eclipse.opencode.tomcat.ServletTestAccess;
-import com.servoy.eclipse.opencode.tomcat.WorkspaceFileReader;
 
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
@@ -72,7 +68,7 @@ public final class FileCall {
 			Supplier<String> project, WorkspaceFileReader reader) {
 		OpencodeChatServlet s = new OpencodeChatServlet(port, () -> null, ready, t -> false, project, p -> null);
 		if (reader != null)
-			ServletTestAccess.setFileReader(s, reader);
+			s.setFileReader(reader);
 		return s;
 	}
 
