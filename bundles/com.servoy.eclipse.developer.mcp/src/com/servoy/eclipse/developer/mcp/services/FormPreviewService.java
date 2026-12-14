@@ -376,7 +376,7 @@ public class FormPreviewService
 	 * Reads the browser console errors the Cypress spec collected, or {@code null} when the
 	 * run produced none. A missing or unreadable file simply means nothing was recorded.
 	 */
-	private String readBrowserConsoleErrors(Path consoleLogFile)
+	String readBrowserConsoleErrors(Path consoleLogFile)
 	{
 		try
 		{
@@ -392,7 +392,7 @@ public class FormPreviewService
 		}
 	}
 
-	private Path findScreenshotFile(Path screenshotsDir, String formName)
+	Path findScreenshotFile(Path screenshotsDir, String formName)
 	{
 		// Cypress writes the capture to "screenshots/<specFile>/<screenshotName>.png". Our spec is
 		// named "_screenshot_<formName>.cy.js" and calls cy.screenshot('<formName>'), so the file
@@ -528,7 +528,7 @@ public class FormPreviewService
 		return files;
 	}
 
-	private void collectErrorMarkers(IResource resource, int depth, List<String> errors) throws CoreException
+	void collectErrorMarkers(IResource resource, int depth, List<String> errors) throws CoreException
 	{
 		IMarker[] markers = resource.findMarkers(IMarker.PROBLEM, true, depth);
 		for (IMarker marker : markers)
@@ -550,7 +550,7 @@ public class FormPreviewService
 		}
 	}
 
-	private String validateFormProperties(ServoyProject activeProject, String formName)
+	String validateFormProperties(ServoyProject activeProject, String formName)
 	{
 		try
 		{
@@ -594,7 +594,7 @@ public class FormPreviewService
 		}
 	}
 
-	private void validateWebComponents(java.util.Iterator<com.servoy.j2db.persistence.WebComponent> webComponents,
+	void validateWebComponents(java.util.Iterator<com.servoy.j2db.persistence.WebComponent> webComponents,
 		org.sablo.specification.SpecProviderState specState, List<String> errors)
 	{
 		while (webComponents.hasNext())
@@ -632,7 +632,7 @@ public class FormPreviewService
 		}
 	}
 
-	private void validateLayoutContainers(java.util.Iterator<com.servoy.j2db.persistence.LayoutContainer> containers,
+	void validateLayoutContainers(java.util.Iterator<com.servoy.j2db.persistence.LayoutContainer> containers,
 		org.sablo.specification.SpecProviderState specState, List<String> errors)
 	{
 		while (containers.hasNext())
@@ -643,7 +643,7 @@ public class FormPreviewService
 		}
 	}
 
-	private String checkTypeMismatch(org.sablo.specification.PropertyDescription pd, Object value)
+	String checkTypeMismatch(org.sablo.specification.PropertyDescription pd, Object value)
 	{
 		if (value == null || value == org.json.JSONObject.NULL)
 			return null;

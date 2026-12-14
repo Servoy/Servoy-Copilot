@@ -30,8 +30,6 @@ import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -87,56 +85,35 @@ class WorkspaceServiceTest {
 
 	@SuppressWarnings("unchecked")
 	private static List<String> splitLines(String content) throws Exception {
-		Method m = WorkspaceService.class.getDeclaredMethod("splitLines", String.class);
-		m.setAccessible(true);
-		return (List<String>) m.invoke(null, content);
+		return WorkspaceService.splitLines(content);
 	}
 
 	private static int[] lineStartOffsets(String content) throws Exception {
-		Method m = WorkspaceService.class.getDeclaredMethod("lineStartOffsets", String.class);
-		m.setAccessible(true);
-		return (int[]) m.invoke(null, content);
+		return WorkspaceService.lineStartOffsets(content);
 	}
 
 	private static int lineIndexFor(int[] starts, int offset) throws Exception {
-		Method m = WorkspaceService.class.getDeclaredMethod("lineIndexFor", int[].class, int.class);
-		m.setAccessible(true);
-		return (int) m.invoke(null, starts, offset);
+		return WorkspaceService.lineIndexFor(starts, offset);
 	}
 
 	private static int countOccurrences(String text, String needle) throws Exception {
-		Method m = WorkspaceService.class.getDeclaredMethod("countOccurrences", String.class, String.class);
-		m.setAccessible(true);
-		return (int) m.invoke(null, text, needle);
+		return WorkspaceService.countOccurrences(text, needle);
 	}
 
 	private static String globToRegex(String glob) throws Exception {
-		Method m = WorkspaceService.class.getDeclaredMethod("globToRegex", String.class);
-		m.setAccessible(true);
-		return (String) m.invoke(null, glob);
+		return WorkspaceService.globToRegex(glob);
 	}
 
 	private static List<String> readFileLines(IFile file) throws Exception {
-		Method m = WorkspaceService.class.getDeclaredMethod("readFileLines", IFile.class);
-		m.setAccessible(true);
-		return (List<String>) m.invoke(null, file);
+		return WorkspaceService.readFileLines(file);
 	}
 
 	private static String readFileContent(IFile file) throws Exception {
-		Method m = WorkspaceService.class.getDeclaredMethod("readFileContent", IFile.class);
-		m.setAccessible(true);
-		return (String) m.invoke(null, file);
+		return WorkspaceService.readFileContent(file);
 	}
 
 	private static int replaceInFile(IFile file, String containing, String replacement) throws Exception {
-		Method m = WorkspaceService.class.getDeclaredMethod("replaceInFile", IFile.class, String.class, String.class);
-		m.setAccessible(true);
-		try {
-			return (int) m.invoke(null, file, containing, replacement);
-		} catch (InvocationTargetException e) {
-			if (e.getCause() instanceof Exception ex) throw ex;
-			throw e;
-		}
+		return WorkspaceService.replaceInFile(file, containing, replacement);
 	}
 
 	// ---------------------------------------------------------------------------------------------

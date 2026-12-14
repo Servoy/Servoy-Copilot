@@ -3,12 +3,12 @@
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -267,9 +267,7 @@ public class FormNavigationGraphServiceTest {
 	@DisplayName("extractFormContext")
 	class ExtractFormContextTests {
 		private String invokeExtractFormContext(String scriptPath) throws Exception {
-			Method method = FormNavigationGraphService.class.getDeclaredMethod("extractFormContext", String.class);
-			method.setAccessible(true);
-			return (String) method.invoke(service, scriptPath);
+			return service.extractFormContext(scriptPath);
 		}
 
 		@Test
@@ -317,15 +315,7 @@ public class FormNavigationGraphServiceTest {
 		@Test
 		@DisplayName("throws NullPointerException for null input")
 		void throwsNpeForNullInput() throws Exception {
-			Method method = FormNavigationGraphService.class.getDeclaredMethod("extractFormContext", String.class);
-			method.setAccessible(true);
-			try {
-				method.invoke(service, (Object) null);
-			} catch (java.lang.reflect.InvocationTargetException e) {
-				assertTrue(e.getCause() instanceof NullPointerException);
-				return;
-			}
-			assertTrue(false, "Expected NullPointerException");
+			assertThrows(NullPointerException.class, () -> service.extractFormContext(null));
 		}
 	}
 
@@ -333,10 +323,7 @@ public class FormNavigationGraphServiceTest {
 	@DisplayName("findEnclosingMethod")
 	class FindEnclosingMethodTests {
 		private String invokeFindEnclosingMethod(int offset, List<int[]> offsets, List<String> names) throws Exception {
-			Method method = FormNavigationGraphService.class.getDeclaredMethod("findEnclosingMethod", int.class,
-					List.class, List.class);
-			method.setAccessible(true);
-			return (String) method.invoke(service, offset, offsets, names);
+			return service.findEnclosingMethod(offset, offsets, names);
 		}
 
 		@Test
@@ -382,10 +369,7 @@ public class FormNavigationGraphServiceTest {
 					.newInstance(null, com.servoy.j2db.util.UUID.randomUUID());
 			tabPanel.setTabOrientation(orientation);
 
-			Method method = FormNavigationGraphService.class.getDeclaredMethod("resolveTabPanelType",
-					com.servoy.j2db.persistence.TabPanel.class);
-			method.setAccessible(true);
-			return (String) method.invoke(service, tabPanel);
+			return service.resolveTabPanelType(tabPanel);
 		}
 
 		@Test
@@ -951,14 +935,7 @@ public class FormNavigationGraphServiceTest {
 		}
 
 		private String invokeResolveFormReference(FlattenedSolution fs, Object value) throws Exception {
-			Method method = FormNavigationGraphService.class.getDeclaredMethod("resolveFormReference",
-					FlattenedSolution.class, Object.class);
-			method.setAccessible(true);
-			try {
-				return (String) method.invoke(service, fs, value);
-			} catch (InvocationTargetException e) {
-				throw (Exception) e.getCause();
-			}
+			return service.resolveFormReference(fs, value);
 		}
 
 		@Test

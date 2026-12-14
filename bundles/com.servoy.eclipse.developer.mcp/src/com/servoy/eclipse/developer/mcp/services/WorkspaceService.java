@@ -826,7 +826,7 @@ public class WorkspaceService
 	}
 
 
-	private static int replaceInFile(IFile file, String containingText, String replacementText)
+	static int replaceInFile(IFile file, String containingText, String replacementText)
 		throws CoreException, IOException
 	{
 		if (file == null || !file.exists()) return 0;
@@ -851,7 +851,7 @@ public class WorkspaceService
 		return count;
 	}
 
-	private static int countOccurrences(String text, String needle)
+	static int countOccurrences(String text, String needle)
 	{
 		if (text == null || text.isEmpty() || needle == null || needle.isEmpty()) return 0;
 		int count = 0;
@@ -926,7 +926,7 @@ public class WorkspaceService
 		return Pattern.compile(regex.toString());
 	}
 
-	private static String globToRegex(String glob)
+	static String globToRegex(String glob)
 	{
 		String g = (glob == null || glob.trim().isEmpty()) ? "*" : glob.trim();
 		StringBuilder out = new StringBuilder();

@@ -265,7 +265,7 @@ public class ServoyMediaServer {
 	 * inside one of allowedRoots, so neither '..' nor a symbolic link reaches a file outside them. Throws
 	 * IllegalArgumentException with the user-facing message on invalid input.
 	 */
-	private byte[] resolveTokensBytes(String tokensContent, String sourcePath, Path baseDir, List<Path> allowedRoots) {
+	byte[] resolveTokensBytes(String tokensContent, String sourcePath, Path baseDir, List<Path> allowedRoots) {
 		boolean hasContent = tokensContent != null && !tokensContent.isBlank();
 		boolean hasPath = sourcePath != null && !sourcePath.isBlank();
 		if (hasContent && hasPath) {
@@ -422,7 +422,7 @@ public class ServoyMediaServer {
 	 * stylesheet's folder (the way Servoy's LESS compiler resolves it). A plain import of a .css file is not
 	 * compiled in by LESS, so it is upgraded to the inline form instead of counting as present.
 	 */
-	private ImportEdit applyImport(String stylesheetText, String stylesheetName, String mediaFileName) {
+	ImportEdit applyImport(String stylesheetText, String stylesheetName, String mediaFileName) {
 		String text = stylesheetText == null ? "" : stylesheetText;
 		String folder = folderOf(stylesheetName);
 		String importLine = "@import (inline) \"" + relativeImportRef(folder, mediaFileName) + "\";";
@@ -554,7 +554,7 @@ public class ServoyMediaServer {
 		return index > 0 ? mediaName.substring(0, index) : "";
 	}
 
-	private String relativeImportRef(String folder, String mediaFileName) {
+	String relativeImportRef(String folder, String mediaFileName) {
 		if (folder.isEmpty())
 			return mediaFileName;
 		String[] from = folder.substring(0, folder.length() - 1).split("/");
@@ -579,7 +579,7 @@ public class ServoyMediaServer {
 		return line.endsWith("\r") ? line.substring(0, line.length() - 1) : line;
 	}
 
-	private String renameSingleMedia(String mediaName, String newName, Solution solution, ServoyProject project) {
+	String renameSingleMedia(String mediaName, String newName, Solution solution, ServoyProject project) {
 		String validationError = validateMediaName(newName);
 		if (validationError != null)
 			return validationError;
@@ -606,7 +606,7 @@ public class ServoyMediaServer {
 		}
 	}
 
-	private String renameFolderMedia(String oldFolder, String newFolder, Solution solution, ServoyProject project) {
+	String renameFolderMedia(String oldFolder, String newFolder, Solution solution, ServoyProject project) {
 		if (!newFolder.endsWith("/")) {
 			return "Error: New folder name must end with '/'.";
 		}
@@ -657,7 +657,7 @@ public class ServoyMediaServer {
 		}
 	}
 
-	private String validateMediaName(String name) {
+	String validateMediaName(String name) {
 		if (name == null || name.isBlank()) {
 			return "Error: Target name cannot be empty.";
 		}
@@ -686,7 +686,7 @@ public class ServoyMediaServer {
 		return names;
 	}
 
-	private String escapeJson(String s) {
+	String escapeJson(String s) {
 		return s.replace("\\", "\\\\").replace("\"", "\\\"");
 	}
 }

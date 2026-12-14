@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -180,9 +179,7 @@ class FileStructureServiceTest {
 	@Nested
 	class CalculateLineNumber {
 		private int calc(String source, int offset) throws Exception {
-			Method m = FileStructureService.class.getDeclaredMethod("calculateLineNumber", String.class, int.class);
-			m.setAccessible(true);
-			return (int) m.invoke(null, source, offset);
+			return FileStructureService.calculateLineNumber(source, offset);
 		}
 
 		@Test

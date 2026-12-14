@@ -246,37 +246,25 @@ class ServoyMediaServerTest {
 	// ---------------------------------------------------------------------
 
 	private String validateMediaName(String name) throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("validateMediaName", String.class);
-		m.setAccessible(true);
-		return (String) m.invoke(server, name);
+		return server.validateMediaName(name);
 	}
 
 	private String escapeJson(String s) throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("escapeJson", String.class);
-		m.setAccessible(true);
-		return (String) m.invoke(server, s);
+		return server.escapeJson(s);
 	}
 
 	private String renameSingleMedia(String mediaName, String newName, Solution solution, ServoyProject project)
 			throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("renameSingleMedia", String.class, String.class,
-				Solution.class, ServoyProject.class);
-		m.setAccessible(true);
-		return (String) m.invoke(server, mediaName, newName, solution, project);
+		return server.renameSingleMedia(mediaName, newName, solution, project);
 	}
 
 	private String renameFolderMedia(String oldFolder, String newFolder, Solution solution, ServoyProject project)
 			throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("renameFolderMedia", String.class, String.class,
-				Solution.class, ServoyProject.class);
-		m.setAccessible(true);
-		return (String) m.invoke(server, oldFolder, newFolder, solution, project);
+		return server.renameFolderMedia(oldFolder, newFolder, solution, project);
 	}
 
 	private Object applyImport(String stylesheet, String stylesheetName, String media) throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("applyImport", String.class, String.class, String.class);
-		m.setAccessible(true);
-		return m.invoke(server, stylesheet, stylesheetName, media);
+		return server.applyImport(stylesheet, stylesheetName, media);
 	}
 
 	private static String outcome(Object edit) throws Exception {

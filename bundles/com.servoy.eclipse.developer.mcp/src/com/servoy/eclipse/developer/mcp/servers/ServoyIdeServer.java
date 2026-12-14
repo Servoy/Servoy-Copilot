@@ -360,7 +360,7 @@ public class ServoyIdeServer {
 	 * non-numeric value falls back to {@link WorkspaceService#SEARCH_MAX_RESULTS_DEFAULT}
 	 * rather than throwing, so a malformed caller value never crashes the search.
 	 */
-	private static int parseMaxResults(String maxResults) {
+	static int parseMaxResults(String maxResults) {
 		if (maxResults == null || maxResults.isBlank())
 			return WorkspaceService.SEARCH_MAX_RESULTS_DEFAULT;
 		try {
@@ -390,7 +390,7 @@ public class ServoyIdeServer {
 		}
 	}
 
-	private static String[] parsePatterns(String fileNamePatterns) {
+	static String[] parsePatterns(String fileNamePatterns) {
 		if (fileNamePatterns == null || fileNamePatterns.isBlank())
 			return new String[0];
 		String[] parts = fileNamePatterns.split(",");
@@ -400,7 +400,7 @@ public class ServoyIdeServer {
 		return trimmed;
 	}
 
-	private static String formatSearchResults(SearchResults searchResults) {
+	static String formatSearchResults(SearchResults searchResults) {
 		List<SearchResult> results = searchResults.matches();
 		if (results.isEmpty())
 			return "No matches found.";

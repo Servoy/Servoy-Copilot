@@ -35,7 +35,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -1033,23 +1032,17 @@ class ServoyIdeServerTest
 	{
 		private int parseMaxResults(String maxResults) throws Exception
 		{
-			Method m = ServoyIdeServer.class.getDeclaredMethod("parseMaxResults", String.class);
-			m.setAccessible(true);
-			return (int)m.invoke(null, maxResults);
+			return ServoyIdeServer.parseMaxResults(maxResults);
 		}
 
 		private String[] parsePatterns(String fileNamePatterns) throws Exception
 		{
-			Method m = ServoyIdeServer.class.getDeclaredMethod("parsePatterns", String.class);
-			m.setAccessible(true);
-			return (String[])m.invoke(null, fileNamePatterns);
+			return ServoyIdeServer.parsePatterns(fileNamePatterns);
 		}
 
 		private String formatSearchResults(SearchResults results) throws Exception
 		{
-			Method m = ServoyIdeServer.class.getDeclaredMethod("formatSearchResults", SearchResults.class);
-			m.setAccessible(true);
-			return (String)m.invoke(null, results);
+			return ServoyIdeServer.formatSearchResults(results);
 		}
 
 		@Test

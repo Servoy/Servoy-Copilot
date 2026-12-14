@@ -42,7 +42,7 @@ public class MarkdownService
 	private static final Pattern SETEXT_H1 = Pattern.compile("^={3,}\\s*$");
 	private static final Pattern SETEXT_H2 = Pattern.compile("^-{3,}\\s*$");
 
-	private record HeadingInfo(int level, String text, int lineNumber) {}
+	record HeadingInfo(int level, String text, int lineNumber) {}
 
 	protected List<String> readFileLines(String projectName, String resourcePath)
 	{
@@ -67,7 +67,7 @@ public class MarkdownService
 		}
 	}
 
-	private List<HeadingInfo> parseHeadings(List<String> lines)
+	List<HeadingInfo> parseHeadings(List<String> lines)
 	{
 		List<HeadingInfo> headings = new ArrayList<>();
 		boolean inCodeFence = false;

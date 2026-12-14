@@ -60,7 +60,7 @@ public class DiscoverCypressHelpersTest {
 	}
 
 	private String invoke(Path supportDir) throws Exception {
-		return (String) discoverMethod.invoke(server, supportDir);
+		return server.discoverCypressHelpers(supportDir);
 	}
 
 	// --- Basic behavior ---

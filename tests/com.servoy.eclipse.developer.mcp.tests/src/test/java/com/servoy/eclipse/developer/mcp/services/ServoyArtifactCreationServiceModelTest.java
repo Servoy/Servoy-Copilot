@@ -30,8 +30,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.Map;
 
@@ -612,9 +610,7 @@ class ServoyArtifactCreationServiceModelTest {
 	@Nested
 	class SkeletonForEvent {
 		private String skeleton(String eventName, String methodName) throws Exception {
-			Method m = ServoyArtifactCreationService.class.getDeclaredMethod("skeletonForEvent", String.class, String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(new ServoyArtifactCreationService(), eventName, methodName);
+			return (new ServoyArtifactCreationService()).skeletonForEvent(eventName, methodName);
 		}
 
 		@Test
@@ -679,14 +675,7 @@ class ServoyArtifactCreationServiceModelTest {
 	class ResolveOrCreateMethod {
 		private String resolve(ServoyArtifactCreationService svc, Form form, String methodName, String eventName,
 			IValidateName validator) throws Throwable {
-			Method m = ServoyArtifactCreationService.class.getDeclaredMethod("resolveOrCreateMethod", Form.class, String.class,
-				String.class, IValidateName.class);
-			m.setAccessible(true);
-			try {
-				return (String) m.invoke(svc, form, methodName, eventName, validator);
-			} catch (InvocationTargetException ite) {
-				throw ite.getCause();
-			}
+			return svc.resolveOrCreateMethod(form, methodName, eventName, validator);
 		}
 
 		@Test
@@ -728,9 +717,7 @@ class ServoyArtifactCreationServiceModelTest {
 	@Nested
 	class FormatColumnLabel {
 		private String format(String columnName) throws Exception {
-			Method m = ServoyArtifactCreationService.class.getDeclaredMethod("formatColumnLabel", String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(new ServoyArtifactCreationService(), columnName);
+			return (new ServoyArtifactCreationService()).formatColumnLabel(columnName);
 		}
 
 		@Test
@@ -745,10 +732,7 @@ class ServoyArtifactCreationServiceModelTest {
 	@Nested
 	class CreateCssPosition {
 		private String position(int left, int right, int top, int bottom, int width, int height) throws Exception {
-			Method m = ServoyArtifactCreationService.class.getDeclaredMethod("createCssPosition", int.class, int.class, int.class,
-				int.class, int.class, int.class);
-			m.setAccessible(true);
-			return (String) m.invoke(new ServoyArtifactCreationService(), left, right, top, bottom, width, height);
+			return (String) new ServoyArtifactCreationService().createCssPosition(left, right, top, bottom, width, height);
 		}
 
 		@Test
@@ -1083,8 +1067,6 @@ class ServoyArtifactCreationServiceModelTest {
 	void seamIsOverridable() throws Exception {
 		IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 		ServoyArtifactCreationService svc = serviceWith(model);
-		Method m = ServoyArtifactCreationService.class.getDeclaredMethod("getServoyModel");
-		m.setAccessible(true);
-		assertSame(model, m.invoke(svc), "the override is used by the seam");
+		assertSame(model, svc.getServoyModel(), "the override is used by the seam");
 	}
 }

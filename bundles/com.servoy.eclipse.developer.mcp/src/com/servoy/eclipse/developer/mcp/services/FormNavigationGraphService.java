@@ -333,7 +333,7 @@ public class FormNavigationGraphService {
 		return FormPropertyType.TYPE_NAME.equals(type.getName());
 	}
 
-	private String resolveFormReference(FlattenedSolution fs, Object value) {
+	String resolveFormReference(FlattenedSolution fs, Object value) {
 		if (value == null)
 			return null;
 		// Unwrap JSONObject form references (e.g. {"svyFormId": "uuid"})
@@ -402,7 +402,7 @@ public class FormNavigationGraphService {
 		}
 	}
 
-	private String resolveTabPanelType(TabPanel tabPanel) {
+	String resolveTabPanelType(TabPanel tabPanel) {
 		int orientation = tabPanel.getTabOrientation();
 		return switch (orientation) {
 		case TabPanel.HIDE -> "tabless";
@@ -562,7 +562,7 @@ public class FormNavigationGraphService {
 		}
 	}
 
-	private String findEnclosingMethod(int offset, List<int[]> functionOffsets, List<String> functionNames) {
+	String findEnclosingMethod(int offset, List<int[]> functionOffsets, List<String> functionNames) {
 		for (int i = 0; i < functionOffsets.size(); i++) {
 			int[] range = functionOffsets.get(i);
 			if (offset >= range[0] && offset <= range[1]) {
@@ -696,7 +696,7 @@ public class FormNavigationGraphService {
 		return s.replace("\\", "\\\\").replace("'", "\\'");
 	}
 
-	private String extractFormContext(String scriptPath) {
+	String extractFormContext(String scriptPath) {
 		if (scriptPath.startsWith("forms/")) {
 			String afterForms = scriptPath.substring("forms/".length());
 			int lastSlash = afterForms.lastIndexOf('/');

@@ -26,7 +26,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.Charset;
@@ -84,30 +83,22 @@ class ComponentSpecServiceTest
 
 	private static JSONObject describeSummary(WebObjectSpecification spec, String packageName) throws Exception
 	{
-		Method m = ComponentSpecService.class.getDeclaredMethod("describeSummary", WebObjectSpecification.class, String.class);
-		m.setAccessible(true);
-		return (JSONObject)m.invoke(null, spec, packageName);
+		return ComponentSpecService.describeSummary(spec, packageName);
 	}
 
 	private static JSONObject describeProperty(PropertyDescription pd) throws Exception
 	{
-		Method m = ComponentSpecService.class.getDeclaredMethod("describeProperty", PropertyDescription.class);
-		m.setAccessible(true);
-		return (JSONObject)m.invoke(null, pd);
+		return ComponentSpecService.describeProperty(pd);
 	}
 
 	private static JSONObject describeFunction(WebObjectFunctionDefinition fn) throws Exception
 	{
-		Method m = ComponentSpecService.class.getDeclaredMethod("describeFunction", WebObjectFunctionDefinition.class);
-		m.setAccessible(true);
-		return (JSONObject)m.invoke(null, fn);
+		return ComponentSpecService.describeFunction(fn);
 	}
 
 	private static String readDocFile(IPackageReader reader, URL docURL) throws Exception
 	{
-		Method m = ComponentSpecService.class.getDeclaredMethod("readDocFile", IPackageReader.class, URL.class);
-		m.setAccessible(true);
-		return (String)m.invoke(null, reader, docURL);
+		return ComponentSpecService.readDocFile(reader, docURL);
 	}
 
 	/** Builds a {@code file:} {@link URL} without the deprecated {@code URL(String)} constructor. */

@@ -264,12 +264,12 @@ public class PersistDuplicateService {
 		return model.getActiveProject();
 	}
 
-	private String successJson(String duplicatedName, String persistType, String solutionName) {
+	String successJson(String duplicatedName, String persistType, String solutionName) {
 		return "{\"status\":\"ok\",\"duplicated\":\"" + escapeJson(duplicatedName) + "\",\"persistType\":\""
 				+ escapeJson(persistType) + "\",\"solution\":\"" + escapeJson(solutionName) + "\"}";
 	}
 
-	private String escapeJson(String s) {
+	String escapeJson(String s) {
 		if (s == null)
 			return "";
 		return s.replace("\\", "\\\\").replace("\"", "\\\"");

@@ -122,9 +122,7 @@ public class ServoyContextServerTest
 	{
 		private String truncate(String s, int maxLen) throws Exception
 		{
-			Method m = ServoyContextServer.class.getDeclaredMethod("truncate", String.class, int.class);
-			m.setAccessible(true);
-			return (String)m.invoke(null, s, maxLen);
+			return ServoyContextServer.truncate(s, maxLen);
 		}
 
 		@Test

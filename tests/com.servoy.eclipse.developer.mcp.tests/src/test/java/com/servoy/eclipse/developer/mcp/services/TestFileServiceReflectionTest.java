@@ -268,7 +268,7 @@ public class TestFileServiceReflectionTest
 	@Test
 	public void testGenerateTestFileHeader_notNull() throws Exception
 	{
-		String result = (String)generateTestFileHeader.invoke(service);
+		String result = service.generateTestFileHeader();
 
 		assertNotNull(result, "Header should not be null");
 		assertFalse(result.trim().isEmpty(), "Header should not be empty");
@@ -277,7 +277,7 @@ public class TestFileServiceReflectionTest
 	@Test
 	public void testGenerateTestFileHeader_isBlockComment() throws Exception
 	{
-		String result = (String)generateTestFileHeader.invoke(service);
+		String result = service.generateTestFileHeader();
 
 		assertTrue(result.startsWith("/**"), "Header should open with block comment /**");
 		assertTrue(result.contains("*/"), "Header should contain closing */");
@@ -286,7 +286,7 @@ public class TestFileServiceReflectionTest
 	@Test
 	public void testGenerateTestFileHeader_mentionsServoy() throws Exception
 	{
-		String result = (String)generateTestFileHeader.invoke(service);
+		String result = service.generateTestFileHeader();
 
 		assertTrue(result.contains("Servoy") || result.contains("JSUnit"), "Header should mention Servoy or JSUnit");
 	}

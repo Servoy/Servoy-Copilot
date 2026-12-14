@@ -92,7 +92,7 @@ public class ServoyTestingServer
 	 * are just imports) and returns their content so the AI can use existing
 	 * helpers in generated tests.
 	 */
-	private String discoverCypressHelpers(java.nio.file.Path supportDir)
+	String discoverCypressHelpers(java.nio.file.Path supportDir)
 	{
 		if (!java.nio.file.Files.exists(supportDir) || !java.nio.file.Files.isDirectory(supportDir))
 		{
@@ -900,7 +900,7 @@ public class ServoyTestingServer
 		}
 	}
 
-	private static String extractFunctionName(String code)
+	static String extractFunctionName(String code)
 	{
 		if (code == null)
 			return null;
@@ -908,7 +908,7 @@ public class ServoyTestingServer
 		return matcher.find() ? matcher.group(1) : null;
 	}
 
-	private static String[] extractTestParameters(String code, String functionName)
+	static String[] extractTestParameters(String code, String functionName)
 	{
 		if (code == null || functionName == null)
 			return new String[0];
@@ -1414,7 +1414,7 @@ public class ServoyTestingServer
 	 */
 	public static final String CYPRESS_E2E_SPEC_PATTERN = "**/*.{cy.js,cy.ts,spec.cy.js,spec.js,spec.ts,test.js,test.ts}";
 
-	private String injectLoginIntoBeforeEach(String content)
+	String injectLoginIntoBeforeEach(String content)
 	{
 		String beforeEachVisit = "  beforeEach(() => {\n    cy.visit('";
 		int idx = content.indexOf(beforeEachVisit);

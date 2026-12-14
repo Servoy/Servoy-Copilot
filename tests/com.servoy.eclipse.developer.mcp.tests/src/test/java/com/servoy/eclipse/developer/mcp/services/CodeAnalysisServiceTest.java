@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Method;
 import java.util.Collections;
 
 import org.junit.jupiter.api.DisplayName;
@@ -164,9 +163,7 @@ class CodeAnalysisServiceTest {
 	@Nested
 	class ResolveSimpleName {
 		private String resolveSimpleName(String name) throws Exception {
-			Method m = CodeAnalysisService.class.getDeclaredMethod("resolveSimpleName", String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(null, name);
+			return CodeAnalysisService.resolveSimpleName(name);
 		}
 
 		@Test

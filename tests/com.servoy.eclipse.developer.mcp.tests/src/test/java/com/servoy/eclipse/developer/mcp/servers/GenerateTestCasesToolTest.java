@@ -50,7 +50,7 @@ public class GenerateTestCasesToolTest
 	public void testExtractParameters_noParams_returnsEmptyArray() throws Exception
 	{
 		String code = "function doSomething() { return 42; }";
-		String[] result = (String[])extractTestParameters.invoke(null, code, "doSomething");
+		String[] result = ServoyTestingServer.extractTestParameters(code, "doSomething");
 
 		assertNotNull(result);
 		assertEquals(0, result.length, "No parameters expected");
@@ -60,7 +60,7 @@ public class GenerateTestCasesToolTest
 	public void testExtractParameters_oneParam() throws Exception
 	{
 		String code = "function double(n) { return n * 2; }";
-		String[] result = (String[])extractTestParameters.invoke(null, code, "double");
+		String[] result = ServoyTestingServer.extractTestParameters(code, "double");
 
 		assertNotNull(result);
 		assertEquals(1, result.length, "One parameter expected");
@@ -71,7 +71,7 @@ public class GenerateTestCasesToolTest
 	public void testExtractParameters_multipleParams() throws Exception
 	{
 		String code = "function addNumbers(a, b, c) { return a + b + c; }";
-		String[] result = (String[])extractTestParameters.invoke(null, code, "addNumbers");
+		String[] result = ServoyTestingServer.extractTestParameters(code, "addNumbers");
 
 		assertNotNull(result);
 		assertEquals(3, result.length, "Three parameters expected");
@@ -84,7 +84,7 @@ public class GenerateTestCasesToolTest
 	public void testExtractParameters_whitespaceAroundParams() throws Exception
 	{
 		String code = "function foo( x ,  y ) { return x + y; }";
-		String[] result = (String[])extractTestParameters.invoke(null, code, "foo");
+		String[] result = ServoyTestingServer.extractTestParameters(code, "foo");
 
 		assertNotNull(result);
 		assertEquals(2, result.length, "Two parameters expected");
@@ -95,7 +95,7 @@ public class GenerateTestCasesToolTest
 	@Test
 	public void testExtractParameters_nullCode_returnsEmptyArray() throws Exception
 	{
-		String[] result = (String[])extractTestParameters.invoke(null, new Object[] { null, "foo" });
+		String[] result = ServoyTestingServer.extractTestParameters(null, "foo");
 
 		assertNotNull(result);
 		assertEquals(0, result.length, "Null code should return empty array");
@@ -105,7 +105,7 @@ public class GenerateTestCasesToolTest
 	public void testExtractParameters_functionNotFound_returnsEmptyArray() throws Exception
 	{
 		String code = "function bar(x) { return x; }";
-		String[] result = (String[])extractTestParameters.invoke(null, code, "foo"); // different name
+		String[] result = ServoyTestingServer.extractTestParameters(code, "foo"); // different name
 
 		assertNotNull(result);
 		assertEquals(0, result.length, "Not-found function should return empty array");

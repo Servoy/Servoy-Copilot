@@ -243,7 +243,7 @@ public class ProjectService
 
 	// --- Private helpers ---
 
-	private static void collectResources(IResource resource, int depth, int maxDepth, StringBuilder result)
+	static void collectResources(IResource resource, int depth, int maxDepth, StringBuilder result)
 		throws CoreException
 	{
 		if (depth > maxDepth) return;

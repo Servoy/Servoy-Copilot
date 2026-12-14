@@ -2353,7 +2353,7 @@ public class ServoyDevServer {
 		}
 	}
 
-	private String addColumnsFromSpec(ITable table, String columns, IValidateName validator) {
+	String addColumnsFromSpec(ITable table, String columns, IValidateName validator) {
 		if (columns == null || columns.isBlank()) return "";
 
 		java.util.List<String> added = new java.util.ArrayList<>();

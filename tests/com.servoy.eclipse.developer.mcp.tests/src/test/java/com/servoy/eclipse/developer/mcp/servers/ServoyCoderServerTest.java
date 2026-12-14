@@ -388,9 +388,7 @@ class ServoyCoderServerTest
 	{
 		private String stripExtension(String path, String ext) throws Exception
 		{
-			Method m = ServoyCoderServer.class.getDeclaredMethod("stripExtension", String.class, String.class);
-			m.setAccessible(true);
-			return (String)m.invoke(null, path, ext);
+			return ServoyCoderServer.stripExtension(path, ext);
 		}
 
 		@Test

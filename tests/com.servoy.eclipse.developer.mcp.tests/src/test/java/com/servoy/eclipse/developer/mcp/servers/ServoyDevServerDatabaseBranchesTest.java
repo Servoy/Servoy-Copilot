@@ -28,7 +28,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Method;
 
 import org.eclipse.core.resources.IProject;
 import org.junit.jupiter.api.DisplayName;
@@ -145,17 +144,7 @@ class ServoyDevServerDatabaseBranchesTest
 	 */
 	private static String addColumnsFromSpec(ITable table, String columns)
 	{
-		try
-		{
-			Method m = ServoyDevServer.class.getDeclaredMethod("addColumnsFromSpec", ITable.class, String.class,
-				IValidateName.class);
-			m.setAccessible(true);
-			return (String)m.invoke(new ServoyDevServer(), table, columns, mock(IValidateName.class));
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new RuntimeException("failed to invoke 'addColumnsFromSpec'", e);
-		}
+		return new ServoyDevServer().addColumnsFromSpec(table, columns, mock(IValidateName.class));
 	}
 
 	// =======================================================================

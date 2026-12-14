@@ -161,7 +161,7 @@ public class ServoyContextServer {
 
 	// --- helpers ---
 
-	private static String truncate(String s, int maxLen) {
+	static String truncate(String s, int maxLen) {
 		if (s == null || s.length() <= maxLen)
 			return s;
 		return "..." + s.substring(s.length() - maxLen + 3);

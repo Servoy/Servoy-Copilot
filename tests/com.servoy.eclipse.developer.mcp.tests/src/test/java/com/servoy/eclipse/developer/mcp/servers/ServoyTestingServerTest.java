@@ -1361,9 +1361,7 @@ public class ServoyTestingServerTest {
 	@DisplayName("extractFunctionName (private static)")
 	class ExtractFunctionName {
 		private String extractFunctionName(String code) throws Exception {
-			Method m = ServoyTestingServer.class.getDeclaredMethod("extractFunctionName", String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(null, code);
+			return ServoyTestingServer.extractFunctionName(code);
 		}
 
 		@Test
@@ -1384,9 +1382,7 @@ public class ServoyTestingServerTest {
 	@DisplayName("extractTestParameters (private static)")
 	class ExtractTestParameters {
 		private String[] extractTestParameters(String code, String functionName) throws Exception {
-			Method m = ServoyTestingServer.class.getDeclaredMethod("extractTestParameters", String.class, String.class);
-			m.setAccessible(true);
-			return (String[]) m.invoke(null, code, functionName);
+			return ServoyTestingServer.extractTestParameters(code, functionName);
 		}
 
 		@Test
@@ -1415,9 +1411,7 @@ public class ServoyTestingServerTest {
 	@DisplayName("injectLoginIntoBeforeEach (private)")
 	class InjectLogin {
 		private String injectLoginIntoBeforeEach(ServoyTestingServer server, String content) throws Exception {
-			Method m = ServoyTestingServer.class.getDeclaredMethod("injectLoginIntoBeforeEach", String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(server, content);
+			return server.injectLoginIntoBeforeEach(content);
 		}
 
 		@Test
@@ -1442,9 +1436,7 @@ public class ServoyTestingServerTest {
 	@DisplayName("discoverCypressHelpers (private)")
 	class DiscoverCypressHelpers {
 		private String discoverCypressHelpers(ServoyTestingServer server, Path dir) throws Exception {
-			Method m = ServoyTestingServer.class.getDeclaredMethod("discoverCypressHelpers", Path.class);
-			m.setAccessible(true);
-			return (String) m.invoke(server, dir);
+			return server.discoverCypressHelpers(dir);
 		}
 
 		@Test
@@ -2355,9 +2347,7 @@ public class ServoyTestingServerTest {
 	@DisplayName("SVY-21663 toFormName (package-visible static, via reflection)")
 	class ToFormName {
 		private String toFormName(String entry) throws Exception {
-			Method m = ServoyTestingServer.class.getDeclaredMethod("toFormName", String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(null, entry);
+			return ServoyTestingServer.toFormName(entry);
 		}
 
 		@ParameterizedTest

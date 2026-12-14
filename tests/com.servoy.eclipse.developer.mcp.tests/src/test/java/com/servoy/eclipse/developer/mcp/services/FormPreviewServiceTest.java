@@ -28,7 +28,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -121,53 +120,39 @@ class FormPreviewServiceTest
 
 	private static String checkTypeMismatch(FormPreviewService svc, PropertyDescription pd, Object value) throws Exception
 	{
-		Method m = FormPreviewService.class.getDeclaredMethod("checkTypeMismatch", PropertyDescription.class, Object.class);
-		m.setAccessible(true);
-		return (String)m.invoke(svc, pd, value);
+		return svc.checkTypeMismatch(pd, value);
 	}
 
 	private static void validateWebComponents(FormPreviewService svc, Iterator<WebComponent> it, SpecProviderState specState,
 		List<String> errors) throws Exception
 	{
-		Method m = FormPreviewService.class.getDeclaredMethod("validateWebComponents", Iterator.class, SpecProviderState.class, List.class);
-		m.setAccessible(true);
-		m.invoke(svc, it, specState, errors);
+		svc.validateWebComponents(it, specState, errors);
 	}
 
 	private static void validateLayoutContainers(FormPreviewService svc, Iterator<LayoutContainer> it, SpecProviderState specState,
 		List<String> errors) throws Exception
 	{
-		Method m = FormPreviewService.class.getDeclaredMethod("validateLayoutContainers", Iterator.class, SpecProviderState.class, List.class);
-		m.setAccessible(true);
-		m.invoke(svc, it, specState, errors);
+		svc.validateLayoutContainers(it, specState, errors);
 	}
 
 	private static void collectErrorMarkers(FormPreviewService svc, IResource resource, int depth, List<String> errors) throws Exception
 	{
-		Method m = FormPreviewService.class.getDeclaredMethod("collectErrorMarkers", IResource.class, int.class, List.class);
-		m.setAccessible(true);
-		m.invoke(svc, resource, depth, errors);
+		svc.collectErrorMarkers(resource, depth, errors);
 	}
 
 	private static String validateFormProperties(FormPreviewService svc, ServoyProject activeProject, String formName) throws Exception
 	{
-		Method m = FormPreviewService.class.getDeclaredMethod("validateFormProperties", ServoyProject.class, String.class);
-		m.setAccessible(true);
-		return (String)m.invoke(svc, activeProject, formName);
+		return svc.validateFormProperties(activeProject, formName);
 	}
 
 	private static String readBrowserConsoleErrors(FormPreviewService svc, Path file) throws Exception
 	{
-		Method m = FormPreviewService.class.getDeclaredMethod("readBrowserConsoleErrors", Path.class);
-		m.setAccessible(true);
-		return (String)m.invoke(svc, file);
+		return svc.readBrowserConsoleErrors(file);
 	}
 
 	private static Path findScreenshotFile(FormPreviewService svc, Path screenshotsDir, String formName) throws Exception
 	{
-		Method m = FormPreviewService.class.getDeclaredMethod("findScreenshotFile", Path.class, String.class);
-		m.setAccessible(true);
-		return (Path)m.invoke(svc, screenshotsDir, formName);
+		return svc.findScreenshotFile(screenshotsDir, formName);
 	}
 
 	private static FormPreviewService plainService()

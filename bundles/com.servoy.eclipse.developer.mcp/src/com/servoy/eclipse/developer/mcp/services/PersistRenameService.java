@@ -94,7 +94,7 @@ public class PersistRenameService {
 	 * @return the solution-prefixed path for {@code newFormName} next to {@code oldFile}, with the extension {@code oldFile} has (one of
 	 *         {@code extensions}); null when {@code oldFile} is null or has none of them.
 	 */
-	private static java.nio.file.Path withSameExtension(java.nio.file.Path oldFile, java.util.List<String> extensions, String solutionName,
+	static java.nio.file.Path withSameExtension(java.nio.file.Path oldFile, java.util.List<String> extensions, String solutionName,
 			String newFormName) {
 		if (oldFile == null || oldFile.getParent() == null) {
 			return null;
@@ -360,7 +360,7 @@ public class PersistRenameService {
 		}
 	}
 
-	private String doUpdateName(IPersist persist, String newName, ServoyProject project, String typeName)
+	String doUpdateName(IPersist persist, String newName, ServoyProject project, String typeName)
 			throws RepositoryException {
 		if (!(persist instanceof ISupportUpdateableName))
 			return "Error: " + typeName + " does not support renaming.";

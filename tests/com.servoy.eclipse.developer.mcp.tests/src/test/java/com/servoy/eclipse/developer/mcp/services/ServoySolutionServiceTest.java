@@ -29,7 +29,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -90,10 +89,7 @@ class ServoySolutionServiceTest {
 	@Nested
 	class Score {
 		private int[] score(String name, String title, String ds, String comment, String queryLower) throws Exception {
-			Method m = ServoySolutionService.class.getDeclaredMethod("score",
-					String.class, String.class, String.class, String.class, String.class);
-			m.setAccessible(true);
-			return (int[]) m.invoke(null, name, title, ds, comment, queryLower);
+			return ServoySolutionService.score(name, title, ds, comment, queryLower);
 		}
 
 		@Test
@@ -175,17 +171,11 @@ class ServoySolutionServiceTest {
 
 		private int compareCandidates(ServoySolutionService.FormCandidate a, ServoySolutionService.FormCandidate b)
 				throws Exception {
-			Method m = ServoySolutionService.class.getDeclaredMethod("compareCandidates",
-					ServoySolutionService.FormCandidate.class, ServoySolutionService.FormCandidate.class);
-			m.setAccessible(true);
-			return (int) m.invoke(null, a, b);
+			return ServoySolutionService.compareCandidates(a, b);
 		}
 
 		private int legacyScore(ServoySolutionService.FormCandidate c, String queryLower) throws Exception {
-			Method m = ServoySolutionService.class.getDeclaredMethod("legacyScore",
-					ServoySolutionService.FormCandidate.class, String.class);
-			m.setAccessible(true);
-			return (int) m.invoke(null, c, queryLower);
+			return ServoySolutionService.legacyScore(c, queryLower);
 		}
 
 		@Test
@@ -224,9 +214,7 @@ class ServoySolutionServiceTest {
 	@Nested
 	class FormLayoutType {
 		private String getFormLayoutType(Form form) throws Exception {
-			Method m = ServoySolutionService.class.getDeclaredMethod("getFormLayoutType", Form.class);
-			m.setAccessible(true);
-			return (String) m.invoke(null, form);
+			return ServoySolutionService.getFormLayoutType(form);
 		}
 
 		@Test
@@ -269,9 +257,7 @@ class ServoySolutionServiceTest {
 	class FormatOrigin {
 		private String formatOrigin(ServoySolutionService service, String solutionName, String activeSolutionName)
 				throws Exception {
-			Method m = ServoySolutionService.class.getDeclaredMethod("formatOrigin", String.class, String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(service, solutionName, activeSolutionName);
+			return service.formatOrigin(solutionName, activeSolutionName);
 		}
 
 		@Test
@@ -297,9 +283,7 @@ class ServoySolutionServiceTest {
 	class FormatValueListInfo {
 		private String formatValueListInfo(ServoySolutionService service, ValueList vl, String origin)
 				throws Exception {
-			Method m = ServoySolutionService.class.getDeclaredMethod("formatValueListInfo", ValueList.class, String.class);
-			m.setAccessible(true);
-			return (String) m.invoke(service, vl, origin);
+			return service.formatValueListInfo(vl, origin);
 		}
 
 		private ValueList valueList(String name, String relationName, String dataSource, String customValues) {

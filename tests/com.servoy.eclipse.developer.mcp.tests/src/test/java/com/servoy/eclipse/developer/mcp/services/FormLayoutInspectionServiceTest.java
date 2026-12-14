@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -76,16 +75,12 @@ class FormLayoutInspectionServiceTest
 
 	private static String validateViewport(String paramName, Integer value) throws Exception
 	{
-		Method m = FormLayoutInspectionService.class.getDeclaredMethod("validateViewport", String.class, Integer.class);
-		m.setAccessible(true);
-		return (String)m.invoke(null, paramName, value);
+		return FormLayoutInspectionService.validateViewport(paramName, value);
 	}
 
 	private static String prettyPrintHtml(String html) throws Exception
 	{
-		Method m = FormLayoutInspectionService.class.getDeclaredMethod("prettyPrintHtml", String.class);
-		m.setAccessible(true);
-		return (String)m.invoke(null, html);
+		return FormLayoutInspectionService.prettyPrintHtml(html);
 	}
 
 	/**
@@ -95,16 +90,12 @@ class FormLayoutInspectionServiceTest
 	 */
 	private static Throwable loggableCause(Throwable t, boolean headless) throws Exception
 	{
-		Method m = FormLayoutInspectionService.class.getDeclaredMethod("loggableCause", Throwable.class, boolean.class);
-		m.setAccessible(true);
-		return (Throwable)m.invoke(null, t, Boolean.valueOf(headless));
+		return FormLayoutInspectionService.loggableCause(t, Boolean.valueOf(headless));
 	}
 
 	private static String jsStringLiteral(String value) throws Exception
 	{
-		Method m = FormLayoutInspectionService.class.getDeclaredMethod("jsStringLiteral", String.class);
-		m.setAccessible(true);
-		return (String)m.invoke(new FormLayoutInspectionService(), value);
+		return (new FormLayoutInspectionService()).jsStringLiteral(value);
 	}
 
 	@Nested

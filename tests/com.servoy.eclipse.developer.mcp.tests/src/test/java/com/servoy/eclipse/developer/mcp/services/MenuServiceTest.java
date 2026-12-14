@@ -26,7 +26,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -394,24 +393,18 @@ class MenuServiceTest
 
 		private int countMenuItems(ISupportChilds parent) throws Exception
 		{
-			Method m = MenuService.class.getDeclaredMethod("countMenuItems", ISupportChilds.class);
-			m.setAccessible(true);
-			return (int)m.invoke(service, parent);
+			return service.countMenuItems(parent);
 		}
 
 		private MenuItem findMenuItemRecursive(ISupportChilds parent, String name) throws Exception
 		{
-			Method m = MenuService.class.getDeclaredMethod("findMenuItemRecursive", ISupportChilds.class, String.class);
-			m.setAccessible(true);
-			return (MenuItem)m.invoke(service, parent, name);
+			return service.findMenuItemRecursive(parent, name);
 		}
 
 		private String appendMenuItems(ISupportChilds parent, String indent) throws Exception
 		{
-			Method m = MenuService.class.getDeclaredMethod("appendMenuItems", ISupportChilds.class, StringBuilder.class, String.class);
-			m.setAccessible(true);
 			StringBuilder sb = new StringBuilder();
-			m.invoke(service, parent, sb, indent);
+			service.appendMenuItems(parent, sb, indent);
 			return sb.toString();
 		}
 

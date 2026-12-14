@@ -222,7 +222,7 @@ public class ServoySolutionService
 	 * The collapsed single-int score the original {@code findForm} sorted on: the tier when it is above 0, otherwise
 	 * the word-match count, and 1 for a blank query. Kept only so the markdown order of {@code findForm} does not change.
 	 */
-	private static int legacyScore(FormCandidate candidate, String queryLower)
+	static int legacyScore(FormCandidate candidate, String queryLower)
 	{
 		if (queryLower.isEmpty()) return 1;
 		return candidate.tier() > 0 ? candidate.tier() : candidate.wordMatches();
@@ -511,13 +511,13 @@ public class ServoySolutionService
 		return "unknown";
 	}
 
-	private String formatOrigin(String solutionName, String activeSolutionName)
+	String formatOrigin(String solutionName, String activeSolutionName)
 	{
 		if (solutionName.equals(activeSolutionName)) return " (in: active solution)";
 		return " (in: " + solutionName + ")";
 	}
 
-	private String formatValueListInfo(ValueList vl, String origin)
+	String formatValueListInfo(ValueList vl, String origin)
 	{
 		StringBuilder info = new StringBuilder();
 		info.append("  - ").append(vl.getName()).append(" [").append(origin).append("]");

@@ -1258,7 +1258,7 @@ public class FormLayoutInspectionService
 	 * safely embedded into the injected scripts (a form name or selector containing a quote or
 	 * backslash cannot break out of the literal or inject JS).
 	 */
-	private String jsStringLiteral(String value)
+	String jsStringLiteral(String value)
 	{
 		try
 		{

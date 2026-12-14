@@ -195,7 +195,7 @@ public class ServoyCoderServer
 		return codeEditingService.deleteFile(projectName, filePath);
 	}
 
-	private static String stripExtension(String path, String ext)
+	static String stripExtension(String path, String ext)
 	{
 		int slash = path.lastIndexOf('/');
 		String file = slash < 0 ? path : path.substring(slash + 1);

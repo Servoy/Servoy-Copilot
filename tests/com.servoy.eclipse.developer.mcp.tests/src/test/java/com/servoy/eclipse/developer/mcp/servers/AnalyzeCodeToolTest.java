@@ -41,7 +41,7 @@ public class AnalyzeCodeToolTest
 	public void testExtractFunctionName_standardDeclaration() throws Exception
 	{
 		String code = "function myFunc() { return 42; }";
-		String result = (String)extractFunctionName.invoke(null, code);
+		String result = ServoyTestingServer.extractFunctionName(code);
 
 		assertEquals("myFunc", result);
 	}
@@ -50,7 +50,7 @@ public class AnalyzeCodeToolTest
 	public void testExtractFunctionName_withParameters() throws Exception
 	{
 		String code = "function addNumbers(a, b) { return a + b; }";
-		String result = (String)extractFunctionName.invoke(null, code);
+		String result = ServoyTestingServer.extractFunctionName(code);
 
 		assertEquals("addNumbers", result);
 	}
@@ -59,7 +59,7 @@ public class AnalyzeCodeToolTest
 	public void testExtractFunctionName_withJsdocAbove() throws Exception
 	{
 		String code = "/**\n * @properties={typeid:24,uuid:\"ABC\"}\n */\nfunction test_example() {\n    jsunit.assertTrue(true);\n}";
-		String result = (String)extractFunctionName.invoke(null, code);
+		String result = ServoyTestingServer.extractFunctionName(code);
 
 		assertEquals("test_example", result);
 	}
@@ -68,7 +68,7 @@ public class AnalyzeCodeToolTest
 	public void testExtractFunctionName_withLeadingWhitespace() throws Exception
 	{
 		String code = "   function   spaced() { }";
-		String result = (String)extractFunctionName.invoke(null, code);
+		String result = ServoyTestingServer.extractFunctionName(code);
 
 		assertEquals("spaced", result);
 	}
@@ -76,7 +76,7 @@ public class AnalyzeCodeToolTest
 	@Test
 	public void testExtractFunctionName_nullInput_returnsNull() throws Exception
 	{
-		String result = (String)extractFunctionName.invoke(null, new Object[] { null });
+		String result = ServoyTestingServer.extractFunctionName(null);
 
 		assertNull(result, "null input should return null");
 	}
@@ -85,7 +85,7 @@ public class AnalyzeCodeToolTest
 	public void testExtractFunctionName_noFunctionKeyword_returnsNull() throws Exception
 	{
 		String code = "var x = 42;";
-		String result = (String)extractFunctionName.invoke(null, code);
+		String result = ServoyTestingServer.extractFunctionName(code);
 
 		assertNull(result, "Code without 'function' keyword should return null");
 	}
@@ -94,7 +94,7 @@ public class AnalyzeCodeToolTest
 	public void testExtractFunctionName_multiLineFunctionBody() throws Exception
 	{
 		String code = "function calculate(a, b, c) {\n    var x = a + b;\n    return x * c;\n}";
-		String result = (String)extractFunctionName.invoke(null, code);
+		String result = ServoyTestingServer.extractFunctionName(code);
 
 		assertEquals("calculate", result);
 	}

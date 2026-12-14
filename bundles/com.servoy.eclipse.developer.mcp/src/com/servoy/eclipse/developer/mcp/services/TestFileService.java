@@ -192,7 +192,7 @@ public class TestFileService
 	 * 
 	 * @return Header string
 	 */
-	private String generateTestFileHeader()
+	String generateTestFileHeader()
 	{
 		return "/**\n" +
 			" * JSUnit test file\n" +
@@ -207,7 +207,7 @@ public class TestFileService
 	 * @param testCode Test function body (or complete function - will be extracted)
 	 * @return Complete method declaration
 	 */
-	private String generateTestMethod(String methodName, String testCode)
+	String generateTestMethod(String methodName, String testCode)
 	{
 		String uuid = generateUUID();
 
@@ -238,7 +238,7 @@ public class TestFileService
 	 * @param methodName Expected method name (for validation)
 	 * @return Function body only
 	 */
-	private String extractFunctionBody(String testCode, String methodName)
+	String extractFunctionBody(String testCode, String methodName)
 	{
 		if (testCode == null || testCode.trim().isEmpty())
 		{
@@ -287,7 +287,7 @@ public class TestFileService
 	 * @param methodName Function name to remove (without "function " prefix)
 	 * @return Content with all occurrences removed
 	 */
-	private String removeAllOccurrences(String content, String methodName)
+	String removeAllOccurrences(String content, String methodName)
 	{
 		String functionDecl = "function " + methodName + "(";
 		String result = content;

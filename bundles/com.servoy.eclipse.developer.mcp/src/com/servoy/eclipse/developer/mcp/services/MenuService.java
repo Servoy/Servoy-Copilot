@@ -426,7 +426,7 @@ public class MenuService
 		return null;
 	}
 
-	private MenuItem findMenuItemRecursive(ISupportChilds parent, String name)
+	MenuItem findMenuItemRecursive(ISupportChilds parent, String name)
 	{
 		Iterator<IPersist> iter = parent.getAllObjects();
 		while (iter.hasNext())
@@ -459,7 +459,7 @@ public class MenuService
 		}
 	}
 
-	private int countMenuItems(ISupportChilds parent)
+	int countMenuItems(ISupportChilds parent)
 	{
 		int count = 0;
 		Iterator<IPersist> iter = parent.getAllObjects();
@@ -475,7 +475,7 @@ public class MenuService
 		return count;
 	}
 
-	private void appendMenuItems(ISupportChilds parent, StringBuilder sb, String indent)
+	void appendMenuItems(ISupportChilds parent, StringBuilder sb, String indent)
 	{
 		Iterator<IPersist> iter = parent.getAllObjects();
 		while (iter.hasNext())

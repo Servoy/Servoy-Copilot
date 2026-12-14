@@ -27,7 +27,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
-import java.lang.reflect.Method;
 import java.util.Collections;
 
 import org.eclipse.core.resources.IFile;
@@ -372,10 +371,7 @@ class PersistRenameServiceTest {
 		void unsupportedPersist() throws Exception {
 			// A persist that is NOT ISupportUpdateableName -> early guard, model never touched.
 			IPersist persist = mock(IPersist.class);
-			Method m = PersistRenameService.class.getDeclaredMethod("doUpdateName", IPersist.class, String.class,
-					ServoyProject.class, String.class);
-			m.setAccessible(true);
-			Object result = m.invoke(service, persist, "new", mock(ServoyProject.class), "Form");
+			Object result = service.doUpdateName(persist, "new", mock(ServoyProject.class), "Form");
 			assertEquals("Error: Form does not support renaming.", result);
 		}
 
@@ -391,10 +387,7 @@ class PersistRenameServiceTest {
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getNameValidator()).thenReturn(validator);
 
-			Method m = PersistRenameService.class.getDeclaredMethod("doUpdateName", IPersist.class, String.class,
-					ServoyProject.class, String.class);
-			m.setAccessible(true);
-			Object result = m.invoke(serviceWith(model), persist, "new", project, "Relation");
+			Object result = serviceWith(model).doUpdateName((IPersist) persist, "new", project, "Relation");
 
 			assertEquals("Renamed relation 'old' to 'new' successfully.", result);
 			verify(persist).updateName(eq(validator), eq("new"));
@@ -429,10 +422,7 @@ class PersistRenameServiceTest {
 	class WithSameExtension {
 		private java.nio.file.Path invoke(java.nio.file.Path oldFile, java.util.List<String> extensions,
 				String solutionName, String newFormName) throws Exception {
-			Method m = PersistRenameService.class.getDeclaredMethod("withSameExtension", java.nio.file.Path.class,
-					java.util.List.class, String.class, String.class);
-			m.setAccessible(true);
-			return (java.nio.file.Path) m.invoke(null, oldFile, extensions, solutionName, newFormName);
+			return PersistRenameService.withSameExtension(oldFile, extensions, solutionName, newFormName);
 		}
 
 		@Test

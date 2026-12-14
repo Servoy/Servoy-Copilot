@@ -174,7 +174,7 @@ public class FileStructureService
 		return null;
 	}
 
-	private static int calculateLineNumber(String source, int offset)
+	static int calculateLineNumber(String source, int offset)
 	{
 		if (source == null || offset < 0 || offset > source.length()) return 1;
 		int line = 1;

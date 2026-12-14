@@ -587,7 +587,7 @@ public class ServoyArtifactCreationService
 		}
 	}
 
-	private String formatColumnLabel(String columnName)
+	String formatColumnLabel(String columnName)
 	{
 		StringBuilder sb = new StringBuilder();
 		boolean capitalizeNext = true;
@@ -611,7 +611,7 @@ public class ServoyArtifactCreationService
 		return sb.toString();
 	}
 
-	private Object createCssPosition(int left, int right, int top, int bottom, int width, int height)
+	Object createCssPosition(int left, int right, int top, int bottom, int width, int height)
 	{
 		StringBuilder sb = new StringBuilder();
 		sb.append(top >= 0 ? top + "px" : "-1");
@@ -628,7 +628,7 @@ public class ServoyArtifactCreationService
 		return sb.toString();
 	}
 
-	private String correctDataSource(String ds) throws RepositoryException
+	String correctDataSource(String ds) throws RepositoryException
 	{
 		if (ds == null || ds.isBlank()) throw new RepositoryException("Datasource cannot be empty");
 		// mem: and view: datasources are valid as-is
@@ -706,7 +706,7 @@ public class ServoyArtifactCreationService
 		}
 	}
 
-	private String resolveOrCreateMethod(Form form, String methodName, String eventName, IValidateName validator)
+	String resolveOrCreateMethod(Form form, String methodName, String eventName, IValidateName validator)
 		throws RepositoryException
 	{
 		// Check if method already exists
@@ -732,7 +732,7 @@ public class ServoyArtifactCreationService
 	 * @param methodName the name of the method to generate
 	 * @return the full method declaration (Javadoc + function body)
 	 */
-	private String skeletonForEvent(String eventName, String methodName)
+	String skeletonForEvent(String eventName, String methodName)
 	{
 		String doc;
 		String params;

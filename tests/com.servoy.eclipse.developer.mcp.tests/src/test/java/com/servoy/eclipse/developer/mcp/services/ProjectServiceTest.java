@@ -23,7 +23,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Method;
 
 import org.eclipse.core.resources.ICommand;
 import org.eclipse.core.resources.IFile;
@@ -336,10 +335,7 @@ class ProjectServiceTest {
 	@DisplayName("collectResources (private)")
 	class CollectResources {
 		private void collect(IResource resource, int depth, int maxDepth, StringBuilder sb) throws Exception {
-			Method m = ProjectService.class.getDeclaredMethod(
-				"collectResources", IResource.class, int.class, int.class, StringBuilder.class);
-			m.setAccessible(true);
-			m.invoke(null, resource, depth, maxDepth, sb);
+			ProjectService.collectResources(resource, depth, maxDepth, sb);
 		}
 
 		@Test

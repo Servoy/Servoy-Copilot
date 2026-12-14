@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -62,11 +61,7 @@ public class ServoyArtifactCreationServiceTest {
 	 * cause surfaces.
 	 */
 	private String invoke(String ds) throws Throwable {
-		try {
-			return (String) correctDataSource.invoke(service, ds);
-		} catch (InvocationTargetException ite) {
-			throw ite.getCause();
-		}
+		return service.correctDataSource(ds);
 	}
 
 	// -----------------------------------------------------------------------

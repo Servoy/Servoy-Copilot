@@ -194,7 +194,7 @@ public class ComponentSpecService
 		return services ? WebServiceSpecProvider.getSpecProviderState() : WebComponentSpecProvider.getSpecProviderState();
 	}
 
-	private static JSONObject describeSummary(WebObjectSpecification spec, String packageName)
+	static JSONObject describeSummary(WebObjectSpecification spec, String packageName)
 	{
 		JSONObject json = new JSONObject();
 		json.put("name", spec.getName());
@@ -214,7 +214,7 @@ public class ComponentSpecService
 		return json;
 	}
 
-	private static JSONObject describeProperty(PropertyDescription pd)
+	static JSONObject describeProperty(PropertyDescription pd)
 	{
 		JSONObject json = new JSONObject();
 		json.put("name", pd.getName());
@@ -242,7 +242,7 @@ public class ComponentSpecService
 		return json;
 	}
 
-	private static JSONObject describeFunction(WebObjectFunctionDefinition fn)
+	static JSONObject describeFunction(WebObjectFunctionDefinition fn)
 	{
 		JSONObject json = new JSONObject();
 		json.put("name", fn.getName());
@@ -276,7 +276,7 @@ public class ComponentSpecService
 		return json;
 	}
 
-	private static String readDocFile(IPackageReader reader, URL docURL)
+	static String readDocFile(IPackageReader reader, URL docURL)
 	{
 		if (reader == null) return null;
 		try

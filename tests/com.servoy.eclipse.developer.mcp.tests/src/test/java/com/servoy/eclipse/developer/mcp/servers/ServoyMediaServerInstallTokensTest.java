@@ -27,7 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.Reader;
 import java.io.StringReader;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.net.URL;
@@ -247,9 +246,7 @@ class ServoyMediaServerInstallTokensTest {
 			"styles/, tokens.css, ../tokens.css", "styles/, styles/tokens.css, tokens.css",
 			"a/b/, a/c/tokens.css, ../c/tokens.css" })
 	void relativeImportRef(String folder, String media, String expected) throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("relativeImportRef", String.class, String.class);
-		m.setAccessible(true);
-		assertEquals(expected, m.invoke(server, folder, media));
+		assertEquals(expected, server.relativeImportRef(folder, media));
 	}
 
 	// ---------------------------------------------------------------------
@@ -421,16 +418,7 @@ class ServoyMediaServerInstallTokensTest {
 
 	private byte[] resolveTokensBytes(String content, String sourcePath, Path baseDir, List<Path> roots)
 			throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("resolveTokensBytes", String.class, String.class,
-				Path.class, List.class);
-		m.setAccessible(true);
-		try {
-			return (byte[]) m.invoke(server, content, sourcePath, baseDir, roots);
-		} catch (InvocationTargetException e) {
-			if (e.getCause() instanceof Exception cause)
-				throw cause;
-			throw e;
-		}
+		return server.resolveTokensBytes(content, sourcePath, baseDir, roots);
 	}
 
 	/**
@@ -474,9 +462,7 @@ class ServoyMediaServerInstallTokensTest {
 	}
 
 	private Object applyImport(String stylesheet, String stylesheetName, String media) throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("applyImport", String.class, String.class, String.class);
-		m.setAccessible(true);
-		return m.invoke(server, stylesheet, stylesheetName, media);
+		return server.applyImport(stylesheet, stylesheetName, media);
 	}
 
 	private static String text(Object edit) throws Exception {
@@ -494,9 +480,7 @@ class ServoyMediaServerInstallTokensTest {
 	}
 
 	private String validateMediaName(String name) throws Exception {
-		Method m = ServoyMediaServer.class.getDeclaredMethod("validateMediaName", String.class);
-		m.setAccessible(true);
-		return (String) m.invoke(server, name);
+		return server.validateMediaName(name);
 	}
 
 	private static Method findInstallTokensMethod() {

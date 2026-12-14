@@ -482,7 +482,7 @@ public class CodeAnalysisService {
 	 * {@code "forms.myForm.myMethod"}) is NOT silently misrouted to a wrong form
 	 * name.
 	 */
-	private static String resolveSimpleName(String name) {
+	static String resolveSimpleName(String name) {
 		if (name == null)
 			return "";
 		String trimmed = name.trim();

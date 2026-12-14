@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -14,18 +12,14 @@ import com.servoy.eclipse.developer.mcp.services.ServoySolutionService.FormCandi
 
 class ServoySolutionServiceScoreTest
 {
-	private static int[] score(String name, String title, String ds, String comment, String queryLower) throws Exception
+	private static int[] score(String name, String title, String ds, String comment, String queryLower)
 	{
-		Method method = ServoySolutionService.class.getDeclaredMethod("score", String.class, String.class, String.class, String.class, String.class);
-		method.setAccessible(true);
-		return (int[])method.invoke(null, name, title, ds, comment, queryLower);
+		return ServoySolutionService.score(name, title, ds, comment, queryLower);
 	}
 
-	private static int compare(FormCandidate a, FormCandidate b) throws Exception
+	private static int compare(FormCandidate a, FormCandidate b)
 	{
-		Method method = ServoySolutionService.class.getDeclaredMethod("compareCandidates", FormCandidate.class, FormCandidate.class);
-		method.setAccessible(true);
-		return (int)method.invoke(null, a, b);
+		return ServoySolutionService.compareCandidates(a, b);
 	}
 
 	@Test

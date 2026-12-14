@@ -566,10 +566,10 @@ public class PersistDuplicateServiceTest
 			escapeJson.setAccessible(true);
 			PersistDuplicateService svc = serviceWith(null);
 
-			assertAll(() -> assertEquals("", escapeJson.invoke(svc, (String) null), "null -> empty"),
-				() -> assertEquals("simple", escapeJson.invoke(svc, "simple"), "no-op for simple string"),
-				() -> assertEquals("with\\\\slash", escapeJson.invoke(svc, "with\\slash"), "escapes backslash"),
-				() -> assertEquals("with\\\"quote", escapeJson.invoke(svc, "with\"quote"), "escapes quote"));
+			assertAll(() -> assertEquals("", svc.escapeJson((String) null), "null -> empty"),
+				() -> assertEquals("simple", svc.escapeJson("simple"), "no-op for simple string"),
+				() -> assertEquals("with\\\\slash", svc.escapeJson("with\\slash"), "escapes backslash"),
+				() -> assertEquals("with\\\"quote", svc.escapeJson("with\"quote"), "escapes quote"));
 		}
 	}
 }

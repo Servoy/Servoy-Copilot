@@ -338,9 +338,8 @@ public class ServoyMediaServerToolsTest {
 			String result = invokeRenameFolderMedia("nonexistent/", "other/", solution, null);
 			assertNotNull(result);
 			assertTrue(result.contains("No media found with folder prefix"));
-		} catch (java.lang.reflect.InvocationTargetException e) {
-			assertTrue(e.getCause() instanceof NullPointerException,
-					"Should reach the empty-folder branch (NPE on null project)");
+		} catch (NullPointerException e) {
+			// reached the empty-folder branch: the project is null in this test
 		}
 	}
 
@@ -383,9 +382,8 @@ public class ServoyMediaServerToolsTest {
 			String result = invokeRenameSingleMedia("nonexistent.png", "new.png", solution, null);
 			assertNotNull(result);
 			assertTrue(result.contains("not found"));
-		} catch (java.lang.reflect.InvocationTargetException e) {
-			assertTrue(e.getCause() instanceof NullPointerException,
-					"Should reach the not-found branch (NPE on null project after media lookup fails)");
+		} catch (NullPointerException e) {
+			// reached the not-found branch: the project is null in this test, after the media lookup fails
 		}
 	}
 
@@ -404,31 +402,21 @@ public class ServoyMediaServerToolsTest {
 	}
 
 	private String invokeValidateMediaName(String name) throws Exception {
-		Method method = ServoyMediaServer.class.getDeclaredMethod("validateMediaName", String.class);
-		method.setAccessible(true);
-		return (String) method.invoke(server, name);
+		return server.validateMediaName(name);
 	}
 
 	private String invokeEscapeJson(String s) throws Exception {
-		Method method = ServoyMediaServer.class.getDeclaredMethod("escapeJson", String.class);
-		method.setAccessible(true);
-		return (String) method.invoke(server, s);
+		return server.escapeJson(s);
 	}
 
 	private String invokeRenameSingleMedia(String mediaName, String newName, Solution solution, ServoyProject project)
 			throws Exception {
-		Method method = ServoyMediaServer.class.getDeclaredMethod("renameSingleMedia", String.class, String.class,
-				Solution.class, ServoyProject.class);
-		method.setAccessible(true);
-		return (String) method.invoke(server, mediaName, newName, solution, project);
+		return server.renameSingleMedia(mediaName, newName, solution, project);
 	}
 
 	private String invokeRenameFolderMedia(String oldFolder, String newFolder, Solution solution, ServoyProject project)
 			throws Exception {
-		Method method = ServoyMediaServer.class.getDeclaredMethod("renameFolderMedia", String.class, String.class,
-				Solution.class, ServoyProject.class);
-		method.setAccessible(true);
-		return (String) method.invoke(server, oldFolder, newFolder, solution, project);
+		return server.renameFolderMedia(oldFolder, newFolder, solution, project);
 	}
 
 	private Solution createTestSolution() throws Exception {

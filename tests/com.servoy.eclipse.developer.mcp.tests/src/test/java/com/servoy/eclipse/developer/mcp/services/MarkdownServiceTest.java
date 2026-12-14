@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -64,25 +63,15 @@ class MarkdownServiceTest {
 		};
 	}
 
-	// --- reflection into parseHeadings + the private HeadingInfo record ---
+	// --- parseHeadings and the HeadingInfo record of MarkdownService ---
 
-	/** A plain mirror of the private {@code HeadingInfo} record. */
+	/** A plain mirror of the {@code HeadingInfo} record, so the assertions compare values. */
 	private record Heading(int level, String text, int line) {}
 
-	@SuppressWarnings("unchecked")
-	private static List<Heading> parseHeadings(List<String> lines) throws Exception {
-		Method m = MarkdownService.class.getDeclaredMethod("parseHeadings", List.class);
-		m.setAccessible(true);
-		List<Object> raw = (List<Object>) m.invoke(new MarkdownService(), lines);
+	private static List<Heading> parseHeadings(List<String> lines) {
 		List<Heading> result = new ArrayList<>();
-		for (Object info : raw) {
-			Method level = info.getClass().getDeclaredMethod("level");
-			Method text = info.getClass().getDeclaredMethod("text");
-			Method lineNumber = info.getClass().getDeclaredMethod("lineNumber");
-			level.setAccessible(true);
-			text.setAccessible(true);
-			lineNumber.setAccessible(true);
-			result.add(new Heading((int) level.invoke(info), (String) text.invoke(info), (int) lineNumber.invoke(info)));
+		for (MarkdownService.HeadingInfo info : new MarkdownService().parseHeadings(lines)) {
+			result.add(new Heading(info.level(), info.text(), info.lineNumber()));
 		}
 		return result;
 	}
