@@ -15,17 +15,13 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit;
+package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.lang.reflect.Method;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import com.servoy.eclipse.opencode.RunExecutableCommand;
 
 /**
  * Unit tests for {@code RunExecutableCommand.parsePgidFromStat(String)}
@@ -40,31 +36,21 @@ import com.servoy.eclipse.opencode.RunExecutableCommand;
  * here.
  * </p>
  * <p>
- * {@code parsePgidFromStat} is package-private in {@code com.servoy.eclipse.opencode}
- * and is invoked reflectively from this (different-package) plain JUnit test. It
- * is pure string parsing - no {@code /proc}, no process, no OSGi runtime needed.
+ * {@code parsePgidFromStat} is package-private in {@code com.servoy.eclipse.opencode};
+ * this plain JUnit test is in the same package and calls it directly. It is pure
+ * string parsing - no {@code /proc}, no process, no OSGi runtime needed.
  * </p>
  *
  * @since 2026.09
  */
 class RunExecutableCommandPgidTest {
 
-	private static Long parsePgidFromStat(String stat) {
-		try {
-			Method m = RunExecutableCommand.class.getDeclaredMethod("parsePgidFromStat", String.class);
-			m.setAccessible(true);
-			return (Long) m.invoke(null, stat);
-		} catch (ReflectiveOperationException e) {
-			throw new AssertionError("Could not invoke RunExecutableCommand.parsePgidFromStat(String)", e);
-		}
-	}
-
 	@Test
 	@DisplayName("reads pgrp from a plain stat line")
 	void parsesSimpleStatLine() {
 		// pid=1234 comm=(opencode) state=S ppid=1 pgrp=1234 ...
 		String stat = "1234 (opencode) S 1 1234 1234 0 -1 ...";
-		assertEquals(Long.valueOf(1234L), parsePgidFromStat(stat), "pgrp is the field after state and ppid");
+		assertEquals(Long.valueOf(1234L), RunExecutableCommand.parsePgidFromStat(stat), "pgrp is the field after state and ppid");
 	}
 
 	@Test
@@ -72,7 +58,7 @@ class RunExecutableCommandPgidTest {
 	void parsesPgrpThatDiffersFromPid() {
 		// pid=1234 but pgrp=42 (the JVM's / Jenkins' group) -> caller must NOT group-kill
 		String stat = "1234 (opencode) S 1 42 42 0 -1 ...";
-		assertEquals(Long.valueOf(42L), parsePgidFromStat(stat),
+		assertEquals(Long.valueOf(42L), RunExecutableCommand.parsePgidFromStat(stat),
 				"must read the real pgrp even when it does not equal the pid");
 	}
 
@@ -82,23 +68,23 @@ class RunExecutableCommandPgidTest {
 		// comm = "opencode (serve)" - embedded spaces + an inner ')': the parse must
 		// split on the LAST ')' or the field offsets shift and pgrp is misread.
 		String stat = "999 (opencode (serve)) R 1 999 999 0 -1 ...";
-		assertEquals(Long.valueOf(999L), parsePgidFromStat(stat),
+		assertEquals(Long.valueOf(999L), RunExecutableCommand.parsePgidFromStat(stat),
 				"splitting on the last ')' keeps state/ppid/pgrp aligned when comm has parens/spaces");
 	}
 
 	@Test
 	@DisplayName("null / blank / truncated lines parse to null (fail-safe)")
 	void nullForUnparseableLines() {
-		assertNull(parsePgidFromStat(null), "null input -> null");
-		assertNull(parsePgidFromStat(""), "empty input -> null");
-		assertNull(parsePgidFromStat("1234 (opencode)"), "no fields after comm -> null");
-		assertNull(parsePgidFromStat("1234 (opencode) S 1"), "truncated before pgrp -> null");
+		assertNull(RunExecutableCommand.parsePgidFromStat(null), "null input -> null");
+		assertNull(RunExecutableCommand.parsePgidFromStat(""), "empty input -> null");
+		assertNull(RunExecutableCommand.parsePgidFromStat("1234 (opencode)"), "no fields after comm -> null");
+		assertNull(RunExecutableCommand.parsePgidFromStat("1234 (opencode) S 1"), "truncated before pgrp -> null");
 	}
 
 	@Test
 	@DisplayName("non-numeric pgrp field parses to null (fail-safe)")
 	void nullForNonNumericPgrp() {
 		String stat = "1234 (opencode) S 1 x 0 -1 ...";
-		assertNull(parsePgidFromStat(stat), "a non-integer pgrp must fail safe to null, not throw");
+		assertNull(RunExecutableCommand.parsePgidFromStat(stat), "a non-integer pgrp must fail safe to null, not throw");
 	}
 }

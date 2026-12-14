@@ -172,7 +172,7 @@ public class ProviderConfigWriter {
 	 * Ensures {@code $schema} is present in the existing JSON string.
 	 * All other keys (provider, model, mcp, user-added keys) are left untouched.
 	 */
-	private static String mergeIntoExisting(String existingJson) {
+	static String mergeIntoExisting(String existingJson) {
 		String result = existingJson;
 
 		// Ensure $schema is present

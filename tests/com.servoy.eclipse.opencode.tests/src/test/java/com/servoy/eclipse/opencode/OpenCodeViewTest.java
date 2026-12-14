@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit;
+package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,9 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,9 +36,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.opencode.OpenCodeView;
-import com.servoy.eclipse.opencode.ProviderConfigWriter;
-import com.servoy.eclipse.opencode.SkillsZipExtractor;
 import com.servoy.eclipse.ui.browser.IBrowser;
 
 /**
@@ -51,12 +46,12 @@ import com.servoy.eclipse.ui.browser.IBrowser;
  * Covered:
  * </p>
  * <ul>
- * <li>the pure private static {@code isServoyAiConfigured()} gate, driven by the
- * {@code GENAI_API_KEY} / {@code SERVOY_SKILLS_ZIP} system properties (via the
- * {@link ProviderConfigWriter}/{@link SkillsZipExtractor} accessors it calls) -
- * invoked by reflection;</li>
+ * <li>the pure package-private static {@code isServoyAiConfigured()} gate, driven
+ * by the {@code GENAI_API_KEY} / {@code SERVOY_SKILLS_ZIP} system properties (via
+ * the {@link ProviderConfigWriter}/{@link SkillsZipExtractor} accessors it calls) -
+ * called directly, this test is in the same package;</li>
  * <li>{@link OpenCodeView#setUrl(String)} / {@link OpenCodeView#getBrowser()}
- * delegation, with a dynamic-proxy {@link IBrowser} injected into the private
+ * delegation, with a dynamic-proxy {@link IBrowser} set on the package-private
  * {@code browser} field.</li>
  * </ul>
  * <p>
@@ -82,21 +77,15 @@ class OpenCodeViewTest {
 		// Neutralise the secure-store lookup so getApiKey() depends only on the
 		// -D fallback property under test (a plain-JUnit run has no keyring, but
 		// make it deterministic rather than environment-dependent).
-		Field seam = ProviderConfigWriter.class.getDeclaredField("secureStoreReader");
-		seam.setAccessible(true);
-		@SuppressWarnings("unchecked")
-		Supplier<String> current = (Supplier<String>) seam.get(null);
-		savedSecureReader = current;
-		seam.set(null, (Supplier<String>) () -> null);
+		savedSecureReader = ProviderConfigWriter.secureStoreReader;
+		ProviderConfigWriter.secureStoreReader = () -> null;
 	}
 
 	@AfterEach
 	void restoreEnvironment() throws Exception {
 		restore(ProviderConfigWriter.ENV_API_KEY, savedApiKey);
 		restore(SkillsZipExtractor.SKILLS_ZIP_PROPERTY, savedSkillsZip);
-		Field seam = ProviderConfigWriter.class.getDeclaredField("secureStoreReader");
-		seam.setAccessible(true);
-		seam.set(null, savedSecureReader);
+		ProviderConfigWriter.secureStoreReader = savedSecureReader;
 	}
 
 	private static void restore(String key, String value) {
@@ -105,12 +94,6 @@ class OpenCodeViewTest {
 		} else {
 			System.setProperty(key, value);
 		}
-	}
-
-	private static boolean isServoyAiConfigured() throws Exception {
-		Method m = OpenCodeView.class.getDeclaredMethod("isServoyAiConfigured");
-		m.setAccessible(true);
-		return ((Boolean) m.invoke(null)).booleanValue();
 	}
 
 	/**
@@ -144,10 +127,8 @@ class OpenCodeViewTest {
 		}
 	}
 
-	private static void injectBrowser(OpenCodeView view, IBrowser browser) throws Exception {
-		Field f = OpenCodeView.class.getDeclaredField("browser");
-		f.setAccessible(true);
-		f.set(view, browser);
+	private static void injectBrowser(OpenCodeView view, IBrowser browser) {
+		view.browser = browser;
 	}
 
 	@Nested
@@ -157,7 +138,7 @@ class OpenCodeViewTest {
 		void unconfiguredWhenNothingSet() throws Exception {
 			System.clearProperty(ProviderConfigWriter.ENV_API_KEY);
 			System.clearProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY);
-			assertFalse(isServoyAiConfigured());
+			assertFalse(OpenCodeView.isServoyAiConfigured());
 		}
 
 		@Test
@@ -165,7 +146,7 @@ class OpenCodeViewTest {
 		void unconfiguredWithKeyButNoSkills() throws Exception {
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "test-key");
 			System.clearProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY);
-			assertFalse(isServoyAiConfigured(), "both a key and a resolvable skills-zip source are required");
+			assertFalse(OpenCodeView.isServoyAiConfigured(), "both a key and a resolvable skills-zip source are required");
 		}
 
 		@Test
@@ -176,7 +157,7 @@ class OpenCodeViewTest {
 			// but it needs Activator.getInstance() for the bundle version; keep the
 			// key blank so the key check short-circuits first and we never reach it.
 			System.clearProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY);
-			assertFalse(isServoyAiConfigured());
+			assertFalse(OpenCodeView.isServoyAiConfigured());
 		}
 
 		@Test
@@ -187,7 +168,7 @@ class OpenCodeViewTest {
 					"D:\\does\\not\\exist\\skills-" + System.nanoTime() + ".zip");
 			// getSkillsZipSource() returns null for a non-existent file path, so the
 			// gate stays false even with a valid key.
-			assertFalse(isServoyAiConfigured());
+			assertFalse(OpenCodeView.isServoyAiConfigured());
 		}
 
 		@Test
@@ -197,7 +178,7 @@ class OpenCodeViewTest {
 			try {
 				System.setProperty(ProviderConfigWriter.ENV_API_KEY, "test-key");
 				System.setProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY, zip.toString());
-				assertTrue(isServoyAiConfigured(),
+				assertTrue(OpenCodeView.isServoyAiConfigured(),
 						"a non-blank key plus an existing skills-zip file should satisfy the gate");
 			} finally {
 				java.nio.file.Files.deleteIfExists(zip);

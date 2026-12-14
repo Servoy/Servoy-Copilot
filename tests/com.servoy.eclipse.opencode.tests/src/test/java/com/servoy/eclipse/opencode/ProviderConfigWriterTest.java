@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit;
+package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,8 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,9 +36,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import com.servoy.eclipse.opencode.McpConfigWriter;
-import com.servoy.eclipse.opencode.ProviderConfigWriter;
 
 /**
  * Unit tests for the package-private {@link ProviderConfigWriter} utility
@@ -55,8 +50,8 @@ import com.servoy.eclipse.opencode.ProviderConfigWriter;
  * {@link ProviderConfigWriter#getApiKey()} now reads the secure-store seam
  * first and only falls back to the {@code -D GENAI_API_KEY} system property.
  * Plain JUnit has no live {@code SecurePreferences} keyring, so these tests
- * substitute the package-private {@code secureStoreReader} supplier seam (via
- * reflection - the test lives in a different package from the seam) to simulate
+ * substitute the package-private {@code secureStoreReader} supplier seam
+ * (directly - the test is in the same package as the seam) to simulate
  * "node has the value" / "node is empty" / "keyring throws", and exercise the
  * {@code -D} fallback with {@code System.setProperty}/{@code clearProperty}.
  * Both the seam and the system property are saved and restored around every
@@ -96,22 +91,16 @@ class ProviderConfigWriterTest {
 	}
 
 	// -----------------------------------------------------------------------
-	// Reflection helpers for the package-private secure-store seam.
-	// The seam lives in package com.servoy.eclipse.opencode; this test is in
-	// com.servoy.eclipse.opencode.tests.plainjunit, so it is reached reflectively.
+	// Access to the package-private secure-store seam; this test is in the
+	// same package (com.servoy.eclipse.opencode), so it uses the field directly.
 	// -----------------------------------------------------------------------
 
-	@SuppressWarnings("unchecked")
-	private static Supplier<String> getSecureStoreReader() throws Exception {
-		Field field = ProviderConfigWriter.class.getDeclaredField("secureStoreReader"); //$NON-NLS-1$
-		field.setAccessible(true);
-		return (Supplier<String>) field.get(null);
+	private static Supplier<String> getSecureStoreReader() {
+		return ProviderConfigWriter.secureStoreReader;
 	}
 
-	private static void setSecureStoreReader(Supplier<String> reader) throws Exception {
-		Field field = ProviderConfigWriter.class.getDeclaredField("secureStoreReader"); //$NON-NLS-1$
-		field.setAccessible(true);
-		field.set(null, reader);
+	private static void setSecureStoreReader(Supplier<String> reader) {
+		ProviderConfigWriter.secureStoreReader = reader;
 	}
 
 	// =======================================================================
@@ -265,15 +254,12 @@ class ProviderConfigWriterTest {
 		/**
 		 * The real secure-store read must swallow any failure and return null in a
 		 * plain-JUnit JVM (no live {@code SecurePreferences} keyring) rather than
-		 * throwing. Invoked reflectively - it is package-private in a different
-		 * package.
+		 * throwing.
 		 */
 		@Test
 		@DisplayName("Real readSecureStoreValue() returns null (never throws) with no keyring (AC5)")
 		void readSecureStoreValue_noKeyring_returnsNullNeverThrows() throws Exception {
-			Method m = ProviderConfigWriter.class.getDeclaredMethod("readSecureStoreValue"); //$NON-NLS-1$
-			m.setAccessible(true);
-			Object result = assertDoesNotThrow(() -> m.invoke(null),
+			String result = assertDoesNotThrow(() -> ProviderConfigWriter.readSecureStoreValue(),
 					"readSecureStoreValue() must swallow secure-store failures, never throw");
 			assertNull(result, "with no live keyring the secure-store read must report no value (null)");
 		}
@@ -456,48 +442,9 @@ class ProviderConfigWriterTest {
 
 	// =======================================================================
 	// Pure static JSON-string helpers. These are package-private static in
-	// com.servoy.eclipse.opencode; this test lives in a different package, so
-	// they are reached reflectively (same mechanism the secure-store seam uses
-	// above) - production visibility is never changed.
+	// com.servoy.eclipse.opencode; this test is in the same package and calls
+	// them directly.
 	// =======================================================================
-
-	private static String extractTopLevelString(String json, String key) throws Exception {
-		Method m = ProviderConfigWriter.class.getDeclaredMethod("extractTopLevelString", String.class, String.class); //$NON-NLS-1$
-		m.setAccessible(true);
-		return (String) m.invoke(null, json, key);
-	}
-
-	private static String extractTopLevelObject(String json, String key) throws Exception {
-		Method m = ProviderConfigWriter.class.getDeclaredMethod("extractTopLevelObject", String.class, String.class); //$NON-NLS-1$
-		m.setAccessible(true);
-		return (String) m.invoke(null, json, key);
-	}
-
-	private static String upsertTopLevelString(String json, String key, String value) throws Exception {
-		Method m = ProviderConfigWriter.class.getDeclaredMethod("upsertTopLevelString", String.class, String.class, //$NON-NLS-1$
-				String.class);
-		m.setAccessible(true);
-		return (String) m.invoke(null, json, key, value);
-	}
-
-	private static String upsertTopLevelObject(String json, String key, String objectJson) throws Exception {
-		Method m = ProviderConfigWriter.class.getDeclaredMethod("upsertTopLevelObject", String.class, String.class, //$NON-NLS-1$
-				String.class);
-		m.setAccessible(true);
-		return (String) m.invoke(null, json, key, objectJson);
-	}
-
-	private static String insertTopLevelEntry(String json, String fragment) throws Exception {
-		Method m = ProviderConfigWriter.class.getDeclaredMethod("insertTopLevelEntry", String.class, String.class); //$NON-NLS-1$
-		m.setAccessible(true);
-		return (String) m.invoke(null, json, fragment);
-	}
-
-	private static String mergeIntoExisting(String json) throws Exception {
-		Method m = ProviderConfigWriter.class.getDeclaredMethod("mergeIntoExisting", String.class); //$NON-NLS-1$
-		m.setAccessible(true);
-		return (String) m.invoke(null, json);
-	}
 
 	@Nested
 	class ExtractTopLevelString {
@@ -506,40 +453,40 @@ class ProviderConfigWriterTest {
 		@DisplayName("Reads the string value of a present top-level key")
 		void presentKey_returnsValue() throws Exception {
 			String json = "{ \"model\": \"litellm/zip-model\", \"theme\": \"dark\" }"; //$NON-NLS-1$
-			assertEquals("litellm/zip-model", extractTopLevelString(json, "model")); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("dark", extractTopLevelString(json, "theme")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("litellm/zip-model", ProviderConfigWriter.extractTopLevelString(json, "model")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("dark", ProviderConfigWriter.extractTopLevelString(json, "theme")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Absent key ⇒ null")
 		void absentKey_returnsNull() throws Exception {
-			assertNull(extractTopLevelString("{ \"model\": \"x\" }", "missing")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertNull(ProviderConfigWriter.extractTopLevelString("{ \"model\": \"x\" }", "missing")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Key present but no colon after it ⇒ null")
 		void keyWithoutColon_returnsNull() throws Exception {
 			// The search key appears, but there is no ':' following it (truncated doc).
-			assertNull(extractTopLevelString("{ \"model\" ", "model")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertNull(ProviderConfigWriter.extractTopLevelString("{ \"model\" ", "model")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Value after colon is not a quoted string and no later quote exists ⇒ null")
 		void noOpeningQuote_returnsNull() throws Exception {
 			// A number value with no string anywhere after the colon.
-			assertNull(extractTopLevelString("{ \"port\": 8080 }".replace("}", ""), "port")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			assertNull(ProviderConfigWriter.extractTopLevelString("{ \"port\": 8080 }".replace("}", ""), "port")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 		}
 
 		@Test
 		@DisplayName("Opening quote but no closing quote ⇒ null")
 		void unterminatedString_returnsNull() throws Exception {
-			assertNull(extractTopLevelString("{ \"model\": \"unterminated", "model")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertNull(ProviderConfigWriter.extractTopLevelString("{ \"model\": \"unterminated", "model")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Empty string value ⇒ empty string")
 		void emptyValue_returnsEmptyString() throws Exception {
-			assertEquals("", extractTopLevelString("{ \"model\": \"\" }", "model")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			assertEquals("", ProviderConfigWriter.extractTopLevelString("{ \"model\": \"\" }", "model")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 		}
 	}
 
@@ -550,37 +497,37 @@ class ProviderConfigWriterTest {
 		@DisplayName("Reads a nested object value including its braces")
 		void presentObject_returnsBracedValue() throws Exception {
 			String json = "{ \"provider\": { \"litellm\": { \"name\": \"X\" } }, \"model\": \"m\" }"; //$NON-NLS-1$
-			assertEquals("{ \"litellm\": { \"name\": \"X\" } }", extractTopLevelObject(json, "provider")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("{ \"litellm\": { \"name\": \"X\" } }", ProviderConfigWriter.extractTopLevelObject(json, "provider")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Empty object value ⇒ {}")
 		void emptyObject_returnsBraces() throws Exception {
-			assertEquals("{}", extractTopLevelObject("{ \"mcp\": {} }", "mcp")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			assertEquals("{}", ProviderConfigWriter.extractTopLevelObject("{ \"mcp\": {} }", "mcp")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 		}
 
 		@Test
 		@DisplayName("Absent key ⇒ null")
 		void absentKey_returnsNull() throws Exception {
-			assertNull(extractTopLevelObject("{ \"model\": \"m\" }", "provider")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertNull(ProviderConfigWriter.extractTopLevelObject("{ \"model\": \"m\" }", "provider")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Key present but no colon ⇒ null")
 		void keyWithoutColon_returnsNull() throws Exception {
-			assertNull(extractTopLevelObject("{ \"provider\" ", "provider")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertNull(ProviderConfigWriter.extractTopLevelObject("{ \"provider\" ", "provider")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Value after colon is not an object (no opening brace) ⇒ null")
 		void noOpeningBrace_returnsNull() throws Exception {
-			assertNull(extractTopLevelObject("{ \"model\": \"a string\" ", "model")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertNull(ProviderConfigWriter.extractTopLevelObject("{ \"model\": \"a string\" ", "model")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Unbalanced braces (no matching close) ⇒ null")
 		void unbalancedBraces_returnsNull() throws Exception {
-			assertNull(extractTopLevelObject("{ \"provider\": { \"litellm\": { \"name\": \"X\" } ", "provider")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertNull(ProviderConfigWriter.extractTopLevelObject("{ \"provider\": { \"litellm\": { \"name\": \"X\" } ", "provider")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 	}
 
@@ -591,39 +538,39 @@ class ProviderConfigWriterTest {
 		@DisplayName("Existing key ⇒ value replaced, rest preserved")
 		void existingKey_valueReplaced() throws Exception {
 			String json = "{ \"model\": \"old\", \"theme\": \"dark\" }"; //$NON-NLS-1$
-			String result = upsertTopLevelString(json, "model", "new"); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("new", extractTopLevelString(result, "model")); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("dark", extractTopLevelString(result, "theme"), "other keys untouched"); //$NON-NLS-1$ //$NON-NLS-2$
+			String result = ProviderConfigWriter.upsertTopLevelString(json, "model", "new"); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("new", ProviderConfigWriter.extractTopLevelString(result, "model")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("dark", ProviderConfigWriter.extractTopLevelString(result, "theme"), "other keys untouched"); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Absent key ⇒ inserted before the closing brace")
 		void absentKey_inserted() throws Exception {
 			String json = "{\n  \"theme\": \"dark\"\n}"; //$NON-NLS-1$
-			String result = upsertTopLevelString(json, "model", "m"); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("m", extractTopLevelString(result, "model")); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("dark", extractTopLevelString(result, "theme")); //$NON-NLS-1$ //$NON-NLS-2$
+			String result = ProviderConfigWriter.upsertTopLevelString(json, "model", "m"); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("m", ProviderConfigWriter.extractTopLevelString(result, "model")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("dark", ProviderConfigWriter.extractTopLevelString(result, "theme")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Existing key but no colon ⇒ json returned unchanged")
 		void existingKeyNoColon_returnsUnchanged() throws Exception {
 			String json = "{ \"model\" "; //$NON-NLS-1$
-			assertEquals(json, upsertTopLevelString(json, "model", "new")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals(json, ProviderConfigWriter.upsertTopLevelString(json, "model", "new")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Existing key, colon, but no opening quote for the value ⇒ unchanged")
 		void existingKeyNoValueQuote_returnsUnchanged() throws Exception {
 			String json = "{ \"model\": "; //$NON-NLS-1$
-			assertEquals(json, upsertTopLevelString(json, "model", "new")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals(json, ProviderConfigWriter.upsertTopLevelString(json, "model", "new")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Existing key, opening quote, but value not terminated ⇒ unchanged")
 		void existingKeyUnterminatedValue_returnsUnchanged() throws Exception {
 			String json = "{ \"model\": \"open"; //$NON-NLS-1$
-			assertEquals(json, upsertTopLevelString(json, "model", "new")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals(json, ProviderConfigWriter.upsertTopLevelString(json, "model", "new")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 	}
 
@@ -634,39 +581,39 @@ class ProviderConfigWriterTest {
 		@DisplayName("Existing object key ⇒ whole object replaced")
 		void existingKey_objectReplaced() throws Exception {
 			String json = "{ \"provider\": { \"old\": 1 }, \"model\": \"m\" }"; //$NON-NLS-1$
-			String result = upsertTopLevelObject(json, "provider", "{ \"new\": 2 }"); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("{ \"new\": 2 }", extractTopLevelObject(result, "provider")); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("m", extractTopLevelString(result, "model"), "sibling key preserved"); //$NON-NLS-1$ //$NON-NLS-2$
+			String result = ProviderConfigWriter.upsertTopLevelObject(json, "provider", "{ \"new\": 2 }"); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("{ \"new\": 2 }", ProviderConfigWriter.extractTopLevelObject(result, "provider")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("m", ProviderConfigWriter.extractTopLevelString(result, "model"), "sibling key preserved"); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Absent key ⇒ object inserted before the closing brace")
 		void absentKey_inserted() throws Exception {
 			String json = "{\n  \"model\": \"m\"\n}"; //$NON-NLS-1$
-			String result = upsertTopLevelObject(json, "provider", "{ \"x\": 1 }"); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("{ \"x\": 1 }", extractTopLevelObject(result, "provider")); //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals("m", extractTopLevelString(result, "model")); //$NON-NLS-1$ //$NON-NLS-2$
+			String result = ProviderConfigWriter.upsertTopLevelObject(json, "provider", "{ \"x\": 1 }"); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("{ \"x\": 1 }", ProviderConfigWriter.extractTopLevelObject(result, "provider")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals("m", ProviderConfigWriter.extractTopLevelString(result, "model")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Existing key but no colon ⇒ unchanged")
 		void existingKeyNoColon_returnsUnchanged() throws Exception {
 			String json = "{ \"provider\" "; //$NON-NLS-1$
-			assertEquals(json, upsertTopLevelObject(json, "provider", "{}")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals(json, ProviderConfigWriter.upsertTopLevelObject(json, "provider", "{}")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Existing key, colon, but no opening brace ⇒ unchanged")
 		void existingKeyNoBrace_returnsUnchanged() throws Exception {
 			String json = "{ \"provider\": "; //$NON-NLS-1$
-			assertEquals(json, upsertTopLevelObject(json, "provider", "{}")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals(json, ProviderConfigWriter.upsertTopLevelObject(json, "provider", "{}")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
 		@Test
 		@DisplayName("Existing key with unbalanced braces ⇒ unchanged")
 		void existingKeyUnbalanced_returnsUnchanged() throws Exception {
 			String json = "{ \"provider\": { \"a\": 1 "; //$NON-NLS-1$
-			assertEquals(json, upsertTopLevelObject(json, "provider", "{}")); //$NON-NLS-1$ //$NON-NLS-2$
+			assertEquals(json, ProviderConfigWriter.upsertTopLevelObject(json, "provider", "{}")); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 	}
 
@@ -677,7 +624,7 @@ class ProviderConfigWriterTest {
 		@DisplayName("Inserts with a comma when the object already has entries")
 		void nonEmptyObject_addsComma() throws Exception {
 			String json = "{\n  \"a\": 1\n}"; //$NON-NLS-1$
-			String result = insertTopLevelEntry(json, "\"b\": 2"); //$NON-NLS-1$
+			String result = ProviderConfigWriter.insertTopLevelEntry(json, "\"b\": 2"); //$NON-NLS-1$
 			assertTrue(result.contains("\"a\": 1"), "existing entry kept"); //$NON-NLS-1$
 			assertTrue(result.contains("\"b\": 2"), "new fragment added"); //$NON-NLS-1$
 			assertTrue(result.stripTrailing().endsWith("}"), "still a closed object"); //$NON-NLS-1$
@@ -689,7 +636,7 @@ class ProviderConfigWriterTest {
 		@DisplayName("Inserts without an extra comma into an empty object")
 		void emptyObject_noLeadingComma() throws Exception {
 			String json = "{}"; //$NON-NLS-1$
-			String result = insertTopLevelEntry(json, "\"a\": 1"); //$NON-NLS-1$
+			String result = ProviderConfigWriter.insertTopLevelEntry(json, "\"a\": 1"); //$NON-NLS-1$
 			assertTrue(result.contains("\"a\": 1")); //$NON-NLS-1$
 			assertFalse(result.replaceAll("\\s", "").contains("{,"), "no stray comma right after the opening brace"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 		}
@@ -698,7 +645,7 @@ class ProviderConfigWriterTest {
 		@DisplayName("Does not double a comma when content already ends with one")
 		void trailingComma_noDoubleComma() throws Exception {
 			String json = "{\n  \"a\": 1,\n}"; //$NON-NLS-1$
-			String result = insertTopLevelEntry(json, "\"b\": 2"); //$NON-NLS-1$
+			String result = ProviderConfigWriter.insertTopLevelEntry(json, "\"b\": 2"); //$NON-NLS-1$
 			assertFalse(result.replaceAll("\\s", "").contains(",,"), "must not produce a double comma"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 			assertTrue(result.contains("\"b\": 2")); //$NON-NLS-1$
 		}
@@ -707,7 +654,7 @@ class ProviderConfigWriterTest {
 		@DisplayName("No closing brace at all ⇒ json returned unchanged")
 		void noClosingBrace_returnsUnchanged() throws Exception {
 			String json = "no json here"; //$NON-NLS-1$
-			assertEquals(json, insertTopLevelEntry(json, "\"a\": 1")); //$NON-NLS-1$
+			assertEquals(json, ProviderConfigWriter.insertTopLevelEntry(json, "\"a\": 1")); //$NON-NLS-1$
 		}
 	}
 
@@ -718,7 +665,7 @@ class ProviderConfigWriterTest {
 		@DisplayName("$schema absent ⇒ inserted right after the first brace with the correct URL")
 		void schemaAbsent_inserted() throws Exception {
 			String json = "{\n  \"model\": \"m\"\n}"; //$NON-NLS-1$
-			String result = mergeIntoExisting(json);
+			String result = ProviderConfigWriter.mergeIntoExisting(json);
 			assertTrue(result.contains("\"$schema\""), "$schema key added"); //$NON-NLS-1$
 			assertTrue(result.contains(McpConfigWriter.SCHEMA_URL), "schema URL used");
 			assertTrue(result.contains("\"model\": \"m\""), "existing content preserved"); //$NON-NLS-1$
@@ -728,14 +675,14 @@ class ProviderConfigWriterTest {
 		@DisplayName("$schema already present ⇒ returned byte-for-byte unchanged")
 		void schemaPresent_unchanged() throws Exception {
 			String json = "{\n  \"$schema\": \"" + McpConfigWriter.SCHEMA_URL + "\",\n  \"model\": \"m\"\n}"; //$NON-NLS-1$ //$NON-NLS-2$
-			assertEquals(json, mergeIntoExisting(json), "a doc that already has $schema must not change");
+			assertEquals(json, ProviderConfigWriter.mergeIntoExisting(json), "a doc that already has $schema must not change");
 		}
 
 		@Test
 		@DisplayName("No opening brace ⇒ returned unchanged (nothing to insert into)")
 		void noOpeningBrace_unchanged() throws Exception {
 			String json = "not json"; //$NON-NLS-1$
-			assertEquals(json, mergeIntoExisting(json));
+			assertEquals(json, ProviderConfigWriter.mergeIntoExisting(json));
 		}
 	}
 }

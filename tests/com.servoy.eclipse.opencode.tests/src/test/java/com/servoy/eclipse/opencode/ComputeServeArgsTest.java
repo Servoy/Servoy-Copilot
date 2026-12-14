@@ -15,18 +15,15 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
 */
 
-package com.servoy.eclipse.opencode.tests.plainjunit;
+package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-
-import com.servoy.eclipse.opencode.RunOpencodeCommand;
 
 /**
  * Unit tests for the package-visible per-platform serve-args helper
@@ -41,9 +38,9 @@ import com.servoy.eclipse.opencode.RunOpencodeCommand;
  * </p>
  * <p>
  * {@code computeServeArgs} is package-private in
- * {@code com.servoy.eclipse.opencode} and is therefore invoked reflectively
- * from this (different-package) plain JUnit test. No OSGi runtime is required -
- * the method is pure argument computation.
+ * {@code com.servoy.eclipse.opencode}; this plain JUnit test is in the same
+ * package and calls it directly. No OSGi runtime is required - the method is
+ * pure argument computation.
  * </p>
  *
  * @since 2026.09
@@ -51,36 +48,25 @@ import com.servoy.eclipse.opencode.RunOpencodeCommand;
 class ComputeServeArgsTest {
 	private static final int PORT = 4242;
 
-	@SuppressWarnings("unchecked")
-	private static List<String> computeServeArgs(int port, boolean isWindows) {
-		try {
-			Method m = RunOpencodeCommand.class.getDeclaredMethod("computeServeArgs", int.class, boolean.class);
-			m.setAccessible(true);
-			return (List<String>) m.invoke(null, Integer.valueOf(port), Boolean.valueOf(isWindows));
-		} catch (ReflectiveOperationException e) {
-			throw new AssertionError("Could not invoke RunOpencodeCommand.computeServeArgs(int, boolean)", e);
-		}
-	}
-
 	// --- Windows branch (adds --stdio) ---
 
 	@Test
 	void windows_argsContainStdioFlag() {
-		List<String> args = computeServeArgs(PORT, true);
+		List<String> args = RunOpencodeCommand.computeServeArgs(PORT, true);
 		assertTrue(args.contains("--stdio"),
 				"Windows serve args must contain --stdio so stdin-close is a shutdown signal");
 	}
 
 	@Test
 	void windows_argsStartWithServeThenStdio() {
-		List<String> args = computeServeArgs(PORT, true);
+		List<String> args = RunOpencodeCommand.computeServeArgs(PORT, true);
 		assertEquals("serve", args.get(0), "First arg must be 'serve'");
 		assertEquals("--stdio", args.get(1), "On Windows --stdio must immediately follow 'serve'");
 	}
 
 	@Test
 	void windows_exactArgumentOrder() {
-		List<String> args = computeServeArgs(PORT, true);
+		List<String> args = RunOpencodeCommand.computeServeArgs(PORT, true);
 		assertEquals(List.of("serve", "--stdio", "--port", String.valueOf(PORT), "--hostname", "127.0.0.1"), args,
 				"Windows serve args must be exactly: serve --stdio --port <port> --hostname 127.0.0.1");
 	}
@@ -89,20 +75,20 @@ class ComputeServeArgsTest {
 
 	@Test
 	void posix_argsDoNotContainStdioFlag() {
-		List<String> args = computeServeArgs(PORT, false);
+		List<String> args = RunOpencodeCommand.computeServeArgs(PORT, false);
 		assertFalse(args.contains("--stdio"), "POSIX serve args must NOT contain --stdio (it ends via group SIGTERM)");
 	}
 
 	@Test
 	void posix_argsStartWithServeThenPort() {
-		List<String> args = computeServeArgs(PORT, false);
+		List<String> args = RunOpencodeCommand.computeServeArgs(PORT, false);
 		assertEquals("serve", args.get(0), "First arg must be 'serve'");
 		assertEquals("--port", args.get(1), "On POSIX --port must immediately follow 'serve' (no --stdio in between)");
 	}
 
 	@Test
 	void posix_exactArgumentOrder() {
-		List<String> args = computeServeArgs(PORT, false);
+		List<String> args = RunOpencodeCommand.computeServeArgs(PORT, false);
 		assertEquals(List.of("serve", "--port", String.valueOf(PORT), "--hostname", "127.0.0.1"), args,
 				"POSIX serve args must be exactly: serve --port <port> --hostname 127.0.0.1");
 	}
@@ -112,8 +98,8 @@ class ComputeServeArgsTest {
 	@Test
 	void bothPlatforms_preservePortValue() {
 		int port = 51234;
-		List<String> win = computeServeArgs(port, true);
-		List<String> posix = computeServeArgs(port, false);
+		List<String> win = RunOpencodeCommand.computeServeArgs(port, true);
+		List<String> posix = RunOpencodeCommand.computeServeArgs(port, false);
 		int winIdx = win.indexOf("--port");
 		int posixIdx = posix.indexOf("--port");
 		assertTrue(winIdx >= 0 && winIdx + 1 < win.size(), "Windows args must carry a --port <value> pair");
@@ -124,8 +110,8 @@ class ComputeServeArgsTest {
 
 	@Test
 	void bothPlatforms_preserveHostnameLoopback() {
-		List<String> win = computeServeArgs(PORT, true);
-		List<String> posix = computeServeArgs(PORT, false);
+		List<String> win = RunOpencodeCommand.computeServeArgs(PORT, true);
+		List<String> posix = RunOpencodeCommand.computeServeArgs(PORT, false);
 		int winIdx = win.indexOf("--hostname");
 		int posixIdx = posix.indexOf("--hostname");
 		assertTrue(winIdx >= 0 && winIdx + 1 < win.size(), "Windows args must carry a --hostname <value> pair");
@@ -136,16 +122,16 @@ class ComputeServeArgsTest {
 
 	@Test
 	void bothPlatforms_startWithServeSubcommand() {
-		assertEquals("serve", computeServeArgs(PORT, true).get(0),
+		assertEquals("serve", RunOpencodeCommand.computeServeArgs(PORT, true).get(0),
 				"Windows args must start with the 'serve' subcommand");
-		assertEquals("serve", computeServeArgs(PORT, false).get(0),
+		assertEquals("serve", RunOpencodeCommand.computeServeArgs(PORT, false).get(0),
 				"POSIX args must start with the 'serve' subcommand");
 	}
 
 	@Test
 	void onlyDifferenceBetweenPlatformsIsStdio() {
-		List<String> win = computeServeArgs(PORT, true);
-		List<String> posix = computeServeArgs(PORT, false);
+		List<String> win = RunOpencodeCommand.computeServeArgs(PORT, true);
+		List<String> posix = RunOpencodeCommand.computeServeArgs(PORT, false);
 		assertEquals(posix.size() + 1, win.size(),
 				"Windows args must be exactly one element longer than POSIX (the --stdio flag)");
 	}

@@ -77,16 +77,16 @@ public class Activator extends Plugin {
 	 * The outer Eclipse Job that owns the server lifecycle (used to cancel its
 	 * monitor on shutdown).
 	 */
-	private volatile Job serverJob;
+	volatile Job serverJob;
 
 	/**
 	 * The inner RunNPMCommand that wraps the OS process (used to kill the process
 	 * tree on shutdown).
 	 */
-	private volatile IRunNPMCommand serverCommand;
+	volatile IRunNPMCommand serverCommand;
 
 	/** Holds the CountDownLatch and port - extracted for testability. */
-	private final OpencodeServerState serverState = new OpencodeServerState(RunOpencodeCommand.DEFAULT_PORT);
+	final OpencodeServerState serverState = new OpencodeServerState(RunOpencodeCommand.DEFAULT_PORT);
 
 	/**
 	 * Cached opencode install directory, captured while the bundle is fully active.
@@ -94,9 +94,9 @@ public class Activator extends Plugin {
 	 * orphan sweep in {@link #stopServer()} relies on this cached value instead of
 	 * resolving the state location during shutdown.
 	 */
-	private volatile File cachedOpencodeDir;
+	volatile File cachedOpencodeDir;
 
-	private IConsole aiConsole;
+	IConsole aiConsole;
 
 	public synchronized IConsole getConsole() {
 		if (aiConsole == null) {

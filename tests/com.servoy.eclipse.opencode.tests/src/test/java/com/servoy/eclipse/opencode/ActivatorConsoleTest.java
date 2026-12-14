@@ -1,4 +1,4 @@
-package com.servoy.eclipse.opencode.tests.plainjunit;
+package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -7,11 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -21,33 +19,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.servoy.eclipse.ngclient.ui.IConsole;
 import com.servoy.eclipse.ngclient.ui.StringOutputStream;
-import com.servoy.eclipse.opencode.Activator;
 
 class ActivatorConsoleTest {
 	private Activator activator;
 	private RecordingConsole recordingConsole;
-	private Activator previousInstance;
 
 	@BeforeEach
-	void setUp() throws Exception {
-		previousInstance = Activator.getInstance();
+	void setUp() {
 		activator = new Activator();
 		recordingConsole = new RecordingConsole();
-
-		Field instanceField = Activator.class.getDeclaredField("instance");
-		instanceField.setAccessible(true);
-		instanceField.set(null, activator);
-
-		Field consoleField = Activator.class.getDeclaredField("aiConsole");
-		consoleField.setAccessible(true);
-		consoleField.set(activator, recordingConsole);
-	}
-
-	@AfterEach
-	void tearDown() throws Exception {
-		Field instanceField = Activator.class.getDeclaredField("instance");
-		instanceField.setAccessible(true);
-		instanceField.set(null, previousInstance);
+		activator.aiConsole = recordingConsole;
 	}
 
 	@Nested
@@ -93,9 +74,7 @@ class ActivatorConsoleTest {
 		@Test
 		@DisplayName("handles null console gracefully")
 		void handlesNullConsole() throws Exception {
-			Field consoleField = Activator.class.getDeclaredField("aiConsole");
-			consoleField.setAccessible(true);
-			consoleField.set(activator, null);
+			activator.aiConsole = null;
 
 			assertDoesNotThrow(() -> activator.logToConsole("should fail silently"));
 		}

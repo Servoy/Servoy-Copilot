@@ -68,7 +68,7 @@ import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 public class OpenCodeView extends ViewPart {
 	public static final String VIEW_ID = "com.servoy.eclipse.opencode.OpenCodeView";
 
-	private IBrowser browser;
+	IBrowser browser;
 
 	private volatile String pendingUrl;
 
@@ -126,7 +126,7 @@ public class OpenCodeView extends ViewPart {
 	// URL initialisation - called on every createPartControl
 	// -----------------------------------------------------------------------
 
-	private static boolean isServoyAiConfigured() {
+	static boolean isServoyAiConfigured() {
 		String apiKey = ProviderConfigWriter.getApiKey();
 		return apiKey != null && !apiKey.isBlank() && SkillsZipExtractor.getSkillsZipSource() != null;
 	}
