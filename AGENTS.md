@@ -180,6 +180,7 @@ Each test project (e.g `com.servoy.eclipse.opencode.tests`, `com.servoy.eclipse.
 These tests use no live Eclipse workspace or OSGi container — pure Java, reflection, and mocking.
 
 **Runner:** Plain JUnit tool (`eclipse-ide_runJUnitTests`). When you want to run only plain JUnit tests, it is much faster to use the plain JUnit runner.
+**Coverage while writing tests:** add `withCoverage: "true"` to `runJUnitTests` (also accepted by `eclipse-pde_runJUnitPluginTests`). The result's `coverage.report` lists per source file the uncovered and partly covered lines (EclEmma, current workspace source) in seconds; use it to find untested branches and to check that a test reaches the path it claims. It covers only the classes you ran, so its "Overall" figure is not the bundle coverage: that comes from the Maven recipe in "JaCoCo code coverage" below.
 **Target to test** give it the `projectName` and the `packageName` or `className` or ... that you want to test, according to the available parameters. When running all tests in a package, make sure you pick the correct parent package to run (don't give it packages like `com.servoy.eclipse.developer.mcp.integrationpde.utils` if they have no tests, just utility methods). For example if you want to run all plain junit tests from project `com.servoy.eclipse.developer.mcp.tests` then give the project and package `com.servoy.eclipse.developer.mcp.plainjunit` as parameters.
 
 #### Troubleshooting: JUnit 6 `NoSuchMethodError` (e.g. `Namespace.getParts()`)
@@ -555,6 +556,7 @@ Finding a tool: the catalog lists namespaces, not every tool. Call `search("find
 | `glob` / `grep` for a class or method | `searchTypes` / `searchMethods`; orientation: `getWorkspaceOverview` / `getPackageSummary` |
 | shell `git` | `tools["eclipse-git"].*` |
 | shell test commands | `eclipse-ide` `runJUnitTests` / `runClassTests` / `runTestMethod`; `eclipse-pde` `runJUnitPluginTests`; poll with `getOperationStatus` |
+| Maven run only to see coverage of a class | `runJUnitTests` / `runJUnitPluginTests` with `withCoverage: "true"` (per-file uncovered lines) |
 | manual rename | `tools["eclipse-coder"].refactorRename*` / `refactorMoveJavaType` |
 
 Rules of thumb:
