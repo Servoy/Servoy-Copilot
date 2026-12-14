@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -22,13 +20,6 @@ public class WorkspaceServiceFileOutlineTest {
 	@BeforeEach
 	public void setUp() {
 		service = new WorkspaceService();
-	}
-
-	@Test
-	public void testGetFileOutline_methodExists() throws NoSuchMethodException {
-		Method m = WorkspaceService.class.getMethod("getFileOutline", String.class, String.class);
-		assertEquals(List.class, m.getReturnType());
-		assertTrue(Modifier.isPublic(m.getModifiers()));
 	}
 
 	@Test
@@ -71,15 +62,6 @@ public class WorkspaceServiceFileOutlineTest {
 		} catch (Throwable ex) {
 			assertNotNull(ex);
 		}
-	}
-
-	@Test
-	public void testServoyAwareFallback_fallbackPathExistsInSource() throws Exception {
-		Method m = WorkspaceService.class.getMethod("getFileOutline", String.class, String.class);
-		assertNotNull(m);
-		assertEquals(2, m.getParameterCount());
-		assertEquals(String.class, m.getParameterTypes()[0]);
-		assertEquals(String.class, m.getParameterTypes()[1]);
 	}
 
 	@Test

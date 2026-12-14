@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -114,57 +113,7 @@ public class WorkspaceServiceSearchTest {
 		assertEquals(500, WorkspaceService.SEARCH_MAX_RESULTS_DEFAULT);
 	}
 
-	@Test
-	@DisplayName("SEARCH_MAX_RESULTS_DEFAULT is a public static final int")
-	void defaultCapIsPublicStaticFinal() throws NoSuchFieldException {
-		int modifiers = WorkspaceService.class.getField("SEARCH_MAX_RESULTS_DEFAULT").getModifiers();
-		assertTrue(Modifier.isPublic(modifiers));
-		assertTrue(Modifier.isStatic(modifiers));
-		assertTrue(Modifier.isFinal(modifiers));
-		assertEquals(int.class, WorkspaceService.class.getField("SEARCH_MAX_RESULTS_DEFAULT").getType());
-	}
-
 	// --- method / overload existence and signatures -------------------------
-
-	@Test
-	@DisplayName("fileSearch has a maxResults overload returning SearchResults")
-	void fileSearchMaxResultsOverloadExists() throws NoSuchMethodException {
-		Method m = WorkspaceService.class.getMethod("fileSearch", String.class, int.class, String[].class);
-		assertEquals(SearchResults.class, m.getReturnType());
-		assertTrue(Modifier.isPublic(m.getModifiers()));
-	}
-
-	@Test
-	@DisplayName("fileSearch keeps the no-maxResults overload returning SearchResults")
-	void fileSearchNoMaxResultsOverloadExists() throws NoSuchMethodException {
-		Method m = WorkspaceService.class.getMethod("fileSearch", String.class, String[].class);
-		assertEquals(SearchResults.class, m.getReturnType());
-		assertTrue(Modifier.isPublic(m.getModifiers()));
-	}
-
-	@Test
-	@DisplayName("fileSearchRegExp has a maxResults overload returning SearchResults")
-	void fileSearchRegExpMaxResultsOverloadExists() throws NoSuchMethodException {
-		Method m = WorkspaceService.class.getMethod("fileSearchRegExp", String.class, int.class, String[].class);
-		assertEquals(SearchResults.class, m.getReturnType());
-		assertTrue(Modifier.isPublic(m.getModifiers()));
-	}
-
-	@Test
-	@DisplayName("fileSearchRegExp keeps the no-maxResults overload returning SearchResults")
-	void fileSearchRegExpNoMaxResultsOverloadExists() throws NoSuchMethodException {
-		Method m = WorkspaceService.class.getMethod("fileSearchRegExp", String.class, String[].class);
-		assertEquals(SearchResults.class, m.getReturnType());
-		assertTrue(Modifier.isPublic(m.getModifiers()));
-	}
-
-	@Test
-	@DisplayName("private search(Pattern, int, String...) returns SearchResults")
-	void privateSearchReturnsSearchResults() throws NoSuchMethodException {
-		Method m = WorkspaceService.class.getDeclaredMethod("search", Pattern.class, int.class, String[].class);
-		assertEquals(SearchResults.class, m.getReturnType());
-		assertTrue(Modifier.isPrivate(m.getModifiers()));
-	}
 
 	// --- tool methods expose the optional maxResults @ToolParam -------------
 

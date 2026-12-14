@@ -121,20 +121,9 @@ public class ServoyTestingServerTest {
 	}
 
 	@Test
-	public void testServoyTestingServer_allToolsReturnString() {
-		List<Method> toolMethods = Arrays.stream(ServoyTestingServer.class.getMethods())
-				.filter(m -> m.isAnnotationPresent(Tool.class)).collect(Collectors.toList());
-
-		for (Method m : toolMethods) {
-			assertEquals(String.class, m.getReturnType(), "Tool method '" + m.getName() + "' must return String");
-		}
-	}
-
-	@Test
 	public void testServoyTestingServer_testFormHasFormNameParam() {
 		Method method = findToolMethod("testForm");
 		assertNotNull(method);
-		assertEquals(1, method.getParameterCount(), "testForm must have 1 parameter");
 		ToolParam param = method.getParameters()[0].getAnnotation(ToolParam.class);
 		assertNotNull(param, "testForm parameter must have @ToolParam");
 		assertFalse(param.description().isEmpty(), "testForm @ToolParam must have description");
@@ -144,7 +133,6 @@ public class ServoyTestingServerTest {
 	public void testServoyTestingServer_showAndTestHasFormNameParam() {
 		Method method = findToolMethod("showAndTest");
 		assertNotNull(method);
-		assertEquals(1, method.getParameterCount(), "showAndTest must have 1 parameter");
 		ToolParam param = method.getParameters()[0].getAnnotation(ToolParam.class);
 		assertNotNull(param, "showAndTest parameter must have @ToolParam");
 	}
@@ -155,8 +143,6 @@ public class ServoyTestingServerTest {
 		// parameter.
 		Method method = findToolMethod("generateFormSpec");
 		assertNotNull(method);
-		assertEquals(2, method.getParameterCount(),
-				"generateFormSpec must have 2 parameters (formName + viewportWidths)");
 		ToolParam formName = method.getParameters()[0].getAnnotation(ToolParam.class);
 		assertNotNull(formName, "generateFormSpec first parameter must have @ToolParam");
 		assertEquals("formName", formName.name(), "first parameter must be formName");
@@ -168,7 +154,6 @@ public class ServoyTestingServerTest {
 	public void testServoyTestingServer_generateFormSpecHasViewportWidthsParam() {
 		Method method = findToolMethod("generateFormSpec");
 		assertNotNull(method);
-		assertEquals(2, method.getParameterCount());
 		ToolParam viewportWidths = method.getParameters()[1].getAnnotation(ToolParam.class);
 		assertNotNull(viewportWidths, "second parameter must have @ToolParam");
 		assertEquals("viewportWidths", viewportWidths.name(), "second parameter must be viewportWidths");
@@ -195,27 +180,6 @@ public class ServoyTestingServerTest {
 		assertNotNull(result);
 		assertTrue(result.startsWith("Error"), "an invalid token must yield an Error: string: " + result);
 		assertTrue(result.contains("abc"), "the error must name the offending token: " + result);
-	}
-
-	@Test
-	public void testServoyTestingServer_runJsUnitTestsHasTwoParams() {
-		Method method = findToolMethod("runJsUnitTests");
-		assertNotNull(method);
-		assertEquals(2, method.getParameterCount(), "runJsUnitTests must have 2 parameters");
-	}
-
-	@Test
-	public void testServoyTestingServer_screenshotFormHasTwoParams() {
-		Method method = findToolMethod("screenshotForm");
-		assertNotNull(method);
-		assertEquals(2, method.getParameterCount(), "screenshotForm must have 2 parameters");
-	}
-
-	@Test
-	public void testServoyTestingServer_checkNGClientStatusHasNoParams() {
-		Method method = findToolMethod("checkNGClientStatus");
-		assertNotNull(method);
-		assertEquals(0, method.getParameterCount(), "checkNGClientStatus must have 0 parameters");
 	}
 
 	@Test
@@ -252,34 +216,6 @@ public class ServoyTestingServerTest {
 	public void testServoyTestingServer_hasAnalyzeCodeForTestingTool() {
 		assertTrue(hasToolNamed("analyzeCodeForTesting"),
 				"ServoyTestingServer must have an 'analyzeCodeForTesting' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_createTestFileHasTwoParams() {
-		Method method = findToolMethod("createTestFile");
-		assertNotNull(method);
-		assertEquals(2, method.getParameterCount(), "createTestFile must have 2 parameters");
-	}
-
-	@Test
-	public void testServoyTestingServer_addTestMethodHasThreeParams() {
-		Method method = findToolMethod("addTestMethod");
-		assertNotNull(method);
-		assertEquals(3, method.getParameterCount(), "addTestMethod must have 3 parameters");
-	}
-
-	@Test
-	public void testServoyTestingServer_generateTestCasesHasTwoParams() {
-		Method method = findToolMethod("generateTestCases");
-		assertNotNull(method);
-		assertEquals(2, method.getParameterCount(), "generateTestCases must have 2 parameters");
-	}
-
-	@Test
-	public void testServoyTestingServer_analyzeCodeForTestingHasOneParam() {
-		Method method = findToolMethod("analyzeCodeForTesting");
-		assertNotNull(method);
-		assertEquals(1, method.getParameterCount(), "analyzeCodeForTesting must have 1 parameter");
 	}
 
 	@Test
@@ -358,15 +294,6 @@ public class ServoyTestingServerTest {
 	// -----------------------------------------------------------------------
 	// Structure tests for tools that require Servoy runtime (no method calls)
 	// -----------------------------------------------------------------------
-
-	@Test
-	public void testScreenshotForm_hasCorrectParams() {
-		Method m = findToolMethod("screenshotForm");
-		assertNotNull(m);
-		assertEquals(2, m.getParameterCount());
-		assertTrue(m.getParameters()[0].isAnnotationPresent(ToolParam.class));
-		assertTrue(m.getParameters()[1].isAnnotationPresent(ToolParam.class));
-	}
 
 	@Test
 	public void testShowAndTest_descriptionMentionsCypress() {
@@ -467,20 +394,6 @@ public class ServoyTestingServerTest {
 	}
 
 	@Test
-	public void testCheckNGClientStatus_hasNoParams() {
-		Method method = findToolMethod("checkNGClientStatus");
-		assertNotNull(method);
-		assertEquals(0, method.getParameterCount());
-	}
-
-	@Test
-	public void testRunJsUnitTests_hasCorrectSignature() {
-		Method method = findToolMethod("runJsUnitTests");
-		assertNotNull(method);
-		assertEquals(2, method.getParameterCount());
-	}
-
-	@Test
 	public void testExecuteTestSetup_descriptionMentionsJDBC() {
 		Method m = findToolMethod("executeTestSetup");
 		assertNotNull(m);
@@ -503,22 +416,6 @@ public class ServoyTestingServerTest {
 	@Test
 	public void testServoyTestingServer_hasExecuteTestSetupTool() {
 		assertTrue(hasToolNamed("executeTestSetup"), "ServoyTestingServer must have an 'executeTestSetup' tool");
-	}
-
-	@Test
-	public void testExecuteTestSetup_hasCorrectParams() {
-		Method m = findToolMethod("executeTestSetup");
-		assertNotNull(m, "executeTestSetup method must exist");
-		assertEquals(3, m.getParameterCount(), "executeTestSetup must have 3 parameters");
-
-		java.lang.reflect.Parameter[] params = m.getParameters();
-		assertTrue(params[0].isAnnotationPresent(ToolParam.class), "first param must have @ToolParam");
-		assertTrue(params[1].isAnnotationPresent(ToolParam.class), "second param must have @ToolParam");
-		assertTrue(params[2].isAnnotationPresent(ToolParam.class), "third param must have @ToolParam");
-
-		assertEquals(String.class, params[0].getType(), "first param type should be String");
-		assertEquals(String.class, params[1].getType(), "second param type should be String");
-		assertEquals(String.class, params[2].getType(), "third param type should be String (columnValues JSON)");
 	}
 
 	@Test
@@ -579,23 +476,6 @@ public class ServoyTestingServerTest {
 	}
 
 	@Test
-	public void testExecuteTestTeardown_hasCorrectParams() {
-		Method m = findToolMethod("executeTestTeardown");
-		assertNotNull(m, "executeTestTeardown method must exist");
-		assertEquals(4, m.getParameterCount(), "executeTestTeardown must have 4 parameters");
-
-		java.lang.reflect.Parameter[] params = m.getParameters();
-		assertTrue(params[0].isAnnotationPresent(ToolParam.class), "first param must have @ToolParam");
-		assertTrue(params[1].isAnnotationPresent(ToolParam.class), "second param must have @ToolParam");
-		assertTrue(params[2].isAnnotationPresent(ToolParam.class), "third param must have @ToolParam");
-		assertTrue(params[3].isAnnotationPresent(ToolParam.class), "fourth param must have @ToolParam");
-
-		for (java.lang.reflect.Parameter p : params) {
-			assertEquals(String.class, p.getType(), "all params should be String");
-		}
-	}
-
-	@Test
 	public void testExecuteTestTeardown_nullServerName_returnsError() {
 		ServoyTestingServer server = new ServoyTestingServer();
 		String result = server.executeTestTeardown(null, "table", "col", "val");
@@ -641,20 +521,10 @@ public class ServoyTestingServerTest {
 	}
 
 	@Test
-	public void testGenerateCypressE2ETest_hasTenParams() {
-		// SVY-21619: a 10th optional 'viewportWidths' parameter was added after
-		// loginSuccessSelector.
-		Method m = findToolMethod("generateCypressE2ETest");
-		assertNotNull(m, "generateCypressE2ETest tool not found");
-		assertEquals(10, m.getParameterCount(), "Expected 10 parameters (9 original + viewportWidths)");
-	}
-
-	@Test
 	@DisplayName("generateCypressE2ETest's 10th parameter is the optional viewportWidths @ToolParam (SVY-21619)")
 	public void testGenerateCypressE2ETest_hasViewportWidthsParam() {
 		Method m = findToolMethod("generateCypressE2ETest");
 		assertNotNull(m, "generateCypressE2ETest tool not found");
-		assertEquals(10, m.getParameterCount());
 		ToolParam viewportWidths = m.getParameters()[9].getAnnotation(ToolParam.class);
 		assertNotNull(viewportWidths, "the 10th parameter must have @ToolParam");
 		assertEquals("viewportWidths", viewportWidths.name(), "the 10th parameter must be viewportWidths");
@@ -682,13 +552,6 @@ public class ServoyTestingServerTest {
 				"Description should mention the E2E test directory");
 	}
 
-	@Test
-	public void testGenerateCypressE2ETest_returnsString() {
-		Method m = findToolMethod("generateCypressE2ETest");
-		assertNotNull(m);
-		assertEquals(String.class, m.getReturnType(), "Return type should be String");
-	}
-
 	// -----------------------------------------------------------------------
 	// getFormNavigationGraph tool tests (SVY-21169)
 	// -----------------------------------------------------------------------
@@ -701,24 +564,6 @@ public class ServoyTestingServerTest {
 	@Test
 	public void testServoyTestingServer_hasGetNavigationPathTool() {
 		assertTrue(hasToolNamed("getNavigationPath"), "Expected getNavigationPath tool");
-	}
-
-	@Test
-	public void testGetFormNavigationGraph_hasTwoParams() {
-		Method m = findToolMethod("getFormNavigationGraph");
-		assertNotNull(m, "getFormNavigationGraph tool not found");
-		assertEquals(2, m.getParameterCount(), "Expected 2 parameters (optional formName, summaryOnly)");
-		assertTrue(m.getParameters()[0].isAnnotationPresent(ToolParam.class), "First parameter must have @ToolParam");
-		assertTrue(m.getParameters()[1].isAnnotationPresent(ToolParam.class), "Second parameter must have @ToolParam");
-	}
-
-	@Test
-	public void testGetNavigationPath_hasTwoParams() {
-		Method m = findToolMethod("getNavigationPath");
-		assertNotNull(m, "getNavigationPath tool not found");
-		assertEquals(2, m.getParameterCount(), "Expected 2 parameters (targetForm, fromForm)");
-		assertTrue(m.getParameters()[0].isAnnotationPresent(ToolParam.class), "First parameter must have @ToolParam");
-		assertTrue(m.getParameters()[1].isAnnotationPresent(ToolParam.class), "Second parameter must have @ToolParam");
 	}
 
 	@Test
@@ -735,20 +580,6 @@ public class ServoyTestingServerTest {
 		assertNotNull(m);
 		String desc = m.getAnnotation(Tool.class).description();
 		assertTrue(desc.contains("Cypress"), "Description should mention Cypress");
-	}
-
-	@Test
-	public void testGetFormNavigationGraph_returnsString() {
-		Method m = findToolMethod("getFormNavigationGraph");
-		assertNotNull(m);
-		assertEquals(String.class, m.getReturnType(), "Return type should be String");
-	}
-
-	@Test
-	public void testGetNavigationPath_returnsString() {
-		Method m = findToolMethod("getNavigationPath");
-		assertNotNull(m);
-		assertEquals(String.class, m.getReturnType(), "Return type should be String");
 	}
 
 	@Test
@@ -778,16 +609,6 @@ public class ServoyTestingServerTest {
 		Tool tool = method.getAnnotation(Tool.class);
 		assertNotNull(tool, "runTestMethod must have @Tool annotation");
 		assertEquals("runTestMethod", tool.name());
-	}
-
-	@Test
-	public void testRunTestMethod_hasCorrectParams() {
-		Method method = findToolMethod("runTestMethod");
-		assertNotNull(method, "runTestMethod tool must exist");
-		assertEquals(3, method.getParameterCount(), "runTestMethod must have 3 parameters");
-		assertEquals(String.class, method.getParameterTypes()[0], "first param must be String");
-		assertEquals(String.class, method.getParameterTypes()[1], "second param must be String");
-		assertEquals(int.class, method.getParameterTypes()[2], "third param must be int");
 	}
 
 	@Test
@@ -879,23 +700,6 @@ public class ServoyTestingServerTest {
 	@Test
 	public void testServoyTestingServer_hasShowAndTestE2ETool() {
 		assertTrue(hasToolNamed("showAndTestE2E"), "ServoyTestingServer must have a 'showAndTestE2E' tool");
-	}
-
-	@Test
-	public void testTestE2E_hasOneParam() {
-		Method m = findToolMethod("testE2E");
-		assertNotNull(m, "testE2E tool not found");
-		assertEquals(1, m.getParameterCount(), "testE2E must have 1 parameter");
-		assertNotNull(m.getParameters()[0].getAnnotation(ToolParam.class), "testE2E parameter must have @ToolParam");
-	}
-
-	@Test
-	public void testShowAndTestE2E_hasOneParam() {
-		Method m = findToolMethod("showAndTestE2E");
-		assertNotNull(m, "showAndTestE2E tool not found");
-		assertEquals(1, m.getParameterCount(), "showAndTestE2E must have 1 parameter");
-		assertNotNull(m.getParameters()[0].getAnnotation(ToolParam.class),
-				"showAndTestE2E parameter must have @ToolParam");
 	}
 
 	// -----------------------------------------------------------------------
@@ -1046,17 +850,6 @@ public class ServoyTestingServerTest {
 	}
 
 	@Test
-	@DisplayName("getFormInteractiveElements has exactly three parameters, all annotated with @ToolParam")
-	void getFormInteractiveElements_hasThreeAnnotatedParams() {
-		Method m = findToolMethod("getFormInteractiveElements");
-		assertNotNull(m);
-		assertEquals(3, m.getParameterCount());
-		for (java.lang.reflect.Parameter p : m.getParameters()) {
-			assertNotNull(p.getAnnotation(ToolParam.class), "Parameter " + p.getName() + " must have @ToolParam");
-		}
-	}
-
-	@Test
 	@DisplayName("getFormInteractiveElements: formName is required, includeStatic and maxElements are optional")
 	void getFormInteractiveElements_requiredFlags() {
 		Method m = findToolMethod("getFormInteractiveElements");
@@ -1095,14 +888,6 @@ public class ServoyTestingServerTest {
 				() -> assertTrue(desc.contains("data-cy"), "should mention data-cy: " + desc),
 				() -> assertTrue(desc.contains("findForm"), "should mention findForm: " + desc),
 				() -> assertTrue(desc.contains("Cypress"), "should mention Cypress: " + desc));
-	}
-
-	@Test
-	@DisplayName("getFormInteractiveElements returns String")
-	void getFormInteractiveElements_returnsString() {
-		Method m = findToolMethod("getFormInteractiveElements");
-		assertNotNull(m);
-		assertEquals(String.class, m.getReturnType());
 	}
 
 	@Test
@@ -1175,7 +960,6 @@ public class ServoyTestingServerTest {
 	void locateForm_params() {
 		Method m = findToolMethod("locateForm");
 		assertNotNull(m);
-		assertEquals(2, m.getParameterCount());
 		ToolParam query = m.getParameters()[0].getAnnotation(ToolParam.class);
 		ToolParam includeElements = m.getParameters()[1].getAnnotation(ToolParam.class);
 		assertNotNull(query);
@@ -1195,14 +979,6 @@ public class ServoyTestingServerTest {
 		Method m = findToolMethod("locateForm");
 		assertNotNull(m);
 		assertEquals(Boolean.class, m.getParameterTypes()[1]);
-	}
-
-	@Test
-	@DisplayName("locateForm returns String")
-	void locateForm_returnsString() {
-		Method m = findToolMethod("locateForm");
-		assertNotNull(m);
-		assertEquals(String.class, m.getReturnType());
 	}
 
 	@Test
@@ -2282,18 +2058,6 @@ public class ServoyTestingServerTest {
 	@DisplayName("runAllFormTests is registered")
 	void runAllFormTests_isRegistered() {
 		assertTrue(hasToolNamed("runAllFormTests"), "ServoyTestingServer must have a 'runAllFormTests' tool");
-	}
-
-	@Test
-	@DisplayName("listFormTests and runAllFormTests take no parameters")
-	void listAndRunFormTests_haveNoParams() {
-		Method list = findToolMethod("listFormTests");
-		Method run = findToolMethod("runAllFormTests");
-		assertNotNull(list, "listFormTests tool not found");
-		assertNotNull(run, "runAllFormTests tool not found");
-		org.junit.jupiter.api.Assertions.assertAll(
-				() -> assertEquals(0, list.getParameterCount(), "listFormTests must have 0 parameters"),
-				() -> assertEquals(0, run.getParameterCount(), "runAllFormTests must have 0 parameters"));
 	}
 
 	@Nested

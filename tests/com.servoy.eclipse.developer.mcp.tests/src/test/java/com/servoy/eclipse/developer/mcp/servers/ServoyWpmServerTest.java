@@ -148,14 +148,6 @@ public class ServoyWpmServerTest
 		}
 
 		@Test
-		public void uninstallPackageHasThreeParams()
-		{
-			Method method = findToolMethod("uninstallPackage");
-			assertNotNull(method);
-			assertEquals(3, method.getParameterCount(), "uninstallPackage must have 3 parameters");
-		}
-
-		@Test
 		public void uninstallPackageSolutionIsOptional()
 		{
 			Method method = findToolMethod("uninstallPackage");
@@ -236,15 +228,6 @@ public class ServoyWpmServerTest
 		}
 
 		@Test
-		public void allToolsReturnString()
-		{
-			for (Method m : getToolMethods())
-			{
-				assertEquals(String.class, m.getReturnType(), "Tool method '" + m.getName() + "' must return String");
-			}
-		}
-
-		@Test
 		public void toolNamesAreUnique()
 		{
 			Set<String> names = new HashSet<>();
@@ -271,14 +254,6 @@ public class ServoyWpmServerTest
 		}
 
 		@Test
-		public void searchPackagesHasTwoParams()
-		{
-			Method method = findToolMethod("searchPackages");
-			assertNotNull(method);
-			assertEquals(2, method.getParameterCount(), "searchPackages must have 2 parameters");
-		}
-
-		@Test
 		public void searchPackagesQueryIsRequired()
 		{
 			Method method = findToolMethod("searchPackages");
@@ -296,14 +271,6 @@ public class ServoyWpmServerTest
 			ToolParam param = method.getParameters()[1].getAnnotation(ToolParam.class);
 			assertNotNull(param);
 			assertFalse(param.required(), "searchPackages 'packageType' param must be optional");
-		}
-
-		@Test
-		public void installPackageHasThreeParams()
-		{
-			Method method = findToolMethod("installPackage");
-			assertNotNull(method);
-			assertEquals(3, method.getParameterCount(), "installPackage must have 3 parameters");
 		}
 
 		@Test

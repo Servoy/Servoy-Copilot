@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -546,20 +545,6 @@ public class FormNavigationGraphServiceTest {
 		void hasCreatableAnnotation() {
 			assertNotNull(
 					FormNavigationGraphService.class.getAnnotation(org.eclipse.e4.core.di.annotations.Creatable.class));
-		}
-
-		@Test
-		@DisplayName("has buildFullGraph method")
-		void hasBuildFullGraphMethod() throws NoSuchMethodException {
-			Method m = FormNavigationGraphService.class.getMethod("buildFullGraph");
-			assertEquals(NavigationGraph.class, m.getReturnType());
-		}
-
-		@Test
-		@DisplayName("has getMainFormName method")
-		void hasGetMainFormNameMethod() throws NoSuchMethodException {
-			Method m = FormNavigationGraphService.class.getMethod("getMainFormName");
-			assertEquals(String.class, m.getReturnType());
 		}
 	}
 

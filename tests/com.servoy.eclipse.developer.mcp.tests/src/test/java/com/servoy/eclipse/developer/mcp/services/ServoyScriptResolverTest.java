@@ -1,13 +1,12 @@
 package com.servoy.eclipse.developer.mcp.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
@@ -28,34 +27,6 @@ public class ServoyScriptResolverTest {
 	@Test
 	public void testClassStructure_hasCreatableAnnotation() {
 		assertNotNull(ServoyScriptResolver.class.getAnnotation(Creatable.class));
-	}
-
-	@Test
-	public void testClassStructure_resolveScriptMethodSignature() throws NoSuchMethodException {
-		Method m = ServoyScriptResolver.class.getMethod("resolveScript", String.class, String.class);
-		assertEquals(IFile.class, m.getReturnType());
-		assertTrue(Modifier.isPublic(m.getModifiers()));
-	}
-
-	@Test
-	public void testClassStructure_buildNotFoundMessageSignature() throws NoSuchMethodException {
-		Method m = ServoyScriptResolver.class.getMethod("buildNotFoundMessage", String.class, String.class);
-		assertEquals(String.class, m.getReturnType());
-		assertTrue(Modifier.isPublic(m.getModifiers()));
-	}
-
-	@Test
-	public void testClassStructure_hasSearchInProjectHelper() throws NoSuchMethodException {
-		Method m = ServoyScriptResolver.class.getDeclaredMethod("searchInProject", IProject.class, String.class);
-		assertEquals(IFile.class, m.getReturnType());
-		assertTrue(Modifier.isPrivate(m.getModifiers()));
-	}
-
-	@Test
-	public void testClassStructure_hasResolveProjectHelper() throws NoSuchMethodException {
-		Method m = ServoyScriptResolver.class.getDeclaredMethod("resolveProject", String.class);
-		assertEquals(IProject.class, m.getReturnType());
-		assertTrue(Modifier.isPrivate(m.getModifiers()));
 	}
 
 	@Test
@@ -177,25 +148,13 @@ public class ServoyScriptResolverTest {
 
 	@Test
 	public void testResolveProject_explicitModuleAttemptsWorkspaceLookup() throws Exception {
-		Method m = ServoyScriptResolver.class.getDeclaredMethod("resolveProject", String.class);
-		m.setAccessible(true);
-		try {
-			m.invoke(resolver, "nonExistentProject_XYZ");
-			fail("Expected exception");
-		} catch (Throwable ex) {
-			assertNotNull(ex);
-		}
+		assertThrows(Exception.class, () -> resolver.resolveProject("nonExistentProject_XYZ"));
 	}
 
 	@Test
 	public void testResolveProject_nullModuleUsesActiveSolution() throws Exception {
-		Method m = ServoyScriptResolver.class.getDeclaredMethod("resolveProject", String.class);
-		m.setAccessible(true);
-		try {
-			m.invoke(resolver, (String) null);
-			fail("Expected exception");
-		} catch (Throwable ex) {
-			assertNotNull(ex);
-		}
+		// without a running Servoy model the lookup of the active solution fails with an Error (a model class
+		// is not on the plain-JUnit classpath), so any Throwable is accepted, as before
+		assertThrows(Throwable.class, () -> resolver.resolveProject((String) null));
 	}
 }

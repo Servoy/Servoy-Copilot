@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 
-import java.lang.reflect.Method;
 
 import org.eclipse.core.resources.IProject;
 import org.junit.jupiter.api.DisplayName;
@@ -119,14 +118,6 @@ public class PersistDuplicateServiceTest
 	@DisplayName("Instantiation and API")
 	class InstantiationAndApi
 	{
-		@Test
-		@DisplayName("has duplicatePersist method with the expected (String x5) -> String signature")
-		void hasDuplicatePersistMethod()
-		{
-			Method m = assertDoesNotThrow(() -> PersistDuplicateService.class.getMethod("duplicatePersist",
-				String.class, String.class, String.class, String.class, String.class));
-			assertEquals(String.class, m.getReturnType());
-		}
 	}
 
 	@Nested

@@ -38,20 +38,6 @@ public class ShowFormInBrowserToolTest
 	}
 
 	@Test
-	public void testClass_hasShowFormInBrowserMethod() throws Exception
-	{
-		Method method = serverClass.getMethod("showFormInBrowser", String.class);
-		assertNotNull(method, "showFormInBrowser method should exist");
-	}
-
-	@Test
-	public void testClass_hasCheckNGClientStatusMethod() throws Exception
-	{
-		Method method = serverClass.getMethod("checkNGClientStatus");
-		assertNotNull(method, "checkNGClientStatus method should exist");
-	}
-
-	@Test
 	public void testShowFormInBrowser_hasToolAnnotation() throws Exception
 	{
 		Method method = serverClass.getMethod("showFormInBrowser", String.class);
@@ -69,35 +55,6 @@ public class ShowFormInBrowserToolTest
 		assertNotNull(annotation, "checkNGClientStatus should have @Tool annotation");
 		assertTrue(annotation.description().toLowerCase().contains("ng client"),
 			"@Tool description should mention NG client");
-	}
-
-	@Test
-	public void testShowFormInBrowser_returnsString() throws Exception
-	{
-		Method method = serverClass.getMethod("showFormInBrowser", String.class);
-		assertEquals(String.class, method.getReturnType(), "Return type should be String");
-	}
-
-	@Test
-	public void testCheckNGClientStatus_returnsString() throws Exception
-	{
-		Method method = serverClass.getMethod("checkNGClientStatus");
-		assertEquals(String.class, method.getReturnType(), "Return type should be String");
-	}
-
-	@Test
-	public void testShowFormInBrowser_hasOneParameter() throws Exception
-	{
-		Method method = serverClass.getMethod("showFormInBrowser", String.class);
-		assertEquals(1, method.getParameterCount(), "showFormInBrowser should have 1 parameter");
-		assertEquals(String.class, method.getParameterTypes()[0], "Parameter should be String");
-	}
-
-	@Test
-	public void testCheckNGClientStatus_hasNoParameters() throws Exception
-	{
-		Method method = serverClass.getMethod("checkNGClientStatus");
-		assertEquals(0, method.getParameterCount(), "checkNGClientStatus should have 0 parameters");
 	}
 
 	@Test

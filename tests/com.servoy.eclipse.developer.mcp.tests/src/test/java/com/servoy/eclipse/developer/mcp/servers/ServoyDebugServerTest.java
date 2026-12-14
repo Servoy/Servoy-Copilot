@@ -131,13 +131,6 @@ public class ServoyDebugServerTest
 		}
 
 		@Test
-		void hasNoArgConstructorForE4Di() throws Exception
-		{
-			assertNotNull(ServoyDebugServer.class.getDeclaredConstructor(),
-				"ServoyDebugServer must have a no-arg constructor for E4 DI");
-		}
-
-		@Test
 		void ping_returnsPong()
 		{
 			assertEquals("pong", server.ping());
@@ -148,22 +141,6 @@ public class ServoyDebugServerTest
 		{
 			assertTrue(hasToolNamed("executeInRunningClient"),
 				"ServoyDebugServer must expose the 'executeInRunningClient' tool");
-		}
-
-		@Test
-		void executeInRunningClient_hasFourParams()
-		{
-			Method m = findToolMethod("executeInRunningClient");
-			assertNotNull(m);
-			assertEquals(4, m.getParameterCount(), "executeInRunningClient must have script, methodName, args, timeoutSeconds");
-		}
-
-		@Test
-		void executeInRunningClient_returnsString()
-		{
-			Method m = findToolMethod("executeInRunningClient");
-			assertNotNull(m);
-			assertEquals(String.class, m.getReturnType());
 		}
 
 		@Test

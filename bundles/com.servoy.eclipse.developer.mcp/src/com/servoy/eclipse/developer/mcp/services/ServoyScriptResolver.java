@@ -158,7 +158,7 @@ public class ServoyScriptResolver
 		return null;
 	}
 
-	private IProject resolveProject(String moduleName)
+	IProject resolveProject(String moduleName)
 	{
 		if (moduleName != null && !moduleName.isBlank())
 		{

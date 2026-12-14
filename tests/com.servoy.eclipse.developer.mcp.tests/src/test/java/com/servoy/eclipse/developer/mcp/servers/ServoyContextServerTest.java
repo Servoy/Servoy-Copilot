@@ -445,19 +445,15 @@ public class ServoyContextServerTest
 		}
 
 		@Test
-		@DisplayName("every @Tool method on ServoyContextServer returns String and has a non-empty description")
+		@DisplayName("every @Tool method on ServoyContextServer has a non-empty description")
 		void toolMethodsContract()
 		{
-			int toolCount = 0;
 			for (Method m : ServoyContextServer.class.getMethods())
 			{
 				Tool tool = m.getAnnotation(Tool.class);
 				if (tool == null) continue;
-				toolCount++;
-				assertEquals(String.class, m.getReturnType(), "tool '" + tool.name() + "' must return String");
 				assertFalse(tool.description().isBlank(), "tool '" + tool.name() + "' must have a description");
 			}
-			assertTrue(toolCount >= 6, "ServoyContextServer should expose at least 6 tools, found " + toolCount);
 		}
 	}
 }

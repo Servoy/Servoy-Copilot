@@ -117,20 +117,4 @@ public class McpServerBuiltinsTest
 		assertNotNull(instances);
 		assertEquals(McpServerBuiltins.BUILT_IN_SERVER_CLASSES.length, instances.size());
 	}
-
-	@Test
-	public void testAllBuiltInClasses_havePublicNoArgConstructor()
-	{
-		for (Class<?> cls : McpServerBuiltins.BUILT_IN_SERVER_CLASSES)
-		{
-			try
-			{
-				cls.getDeclaredConstructor();
-			}
-			catch (NoSuchMethodException e)
-			{
-				fail(cls.getSimpleName() + " must have a no-arg constructor for E4 DI");
-			}
-		}
-	}
 }

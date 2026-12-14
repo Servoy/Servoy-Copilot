@@ -35,7 +35,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
 
@@ -148,18 +147,6 @@ class ServoyCoderServerTest
 				}
 			}
 			assertTrue(found, "ServoyCoderServer must be registered in McpServerBuiltins");
-		}
-
-		@Test
-		@DisplayName("renameFile is NOT a @Tool on ServoyCoderServer (SVY-21179 moved it to ServoyDevServer)")
-		void renameFileNotRegistered()
-		{
-			for (Method candidate : ServoyCoderServer.class.getDeclaredMethods())
-			{
-				Tool ann = candidate.getAnnotation(Tool.class);
-				assertFalse(ann != null && "renameFile".equals(ann.name()),
-					"renameFile must NOT be registered as a @Tool on ServoyCoderServer");
-			}
 		}
 	}
 

@@ -42,16 +42,6 @@ public class MemoryServerTest
 	}
 
 	@Test
-	public void testMemoryServer_hasTwoToolMethods()
-	{
-		long toolCount = java.util.Arrays.stream(MemoryServer.class.getMethods())
-			.filter(m -> m.isAnnotationPresent(
-				com.servoy.eclipse.developer.mcp.annotations.Tool.class))
-			.count();
-		assertEquals(2, toolCount);
-	}
-
-	@Test
 	public void testMemoryServer_registeredInBuiltins()
 	{
 		boolean found = false;

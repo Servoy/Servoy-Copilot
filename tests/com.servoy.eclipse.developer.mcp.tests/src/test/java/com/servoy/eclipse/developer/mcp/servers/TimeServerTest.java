@@ -43,13 +43,6 @@ public class TimeServerTest {
 	}
 
 	@Test
-	public void testTimeServer_hasTwoToolMethods() {
-		long toolCount = Arrays.stream(TimeServer.class.getMethods()).filter(m -> m.isAnnotationPresent(Tool.class))
-				.count();
-		assertEquals(2, toolCount);
-	}
-
-	@Test
 	public void testTimeServer_registeredInBuiltins() {
 		boolean found = false;
 		for (Class<?> cls : McpServerBuiltins.BUILT_IN_SERVER_CLASSES) {

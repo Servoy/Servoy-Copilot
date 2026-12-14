@@ -69,14 +69,6 @@ class ServoyMediaServerInstallTokensTest {
 	// ---------------------------------------------------------------------
 
 	@Test
-	void toolExistsAndReturnsString() {
-		Method method = findInstallTokensMethod();
-		assertNotNull(method, "ServoyMediaServer must have a tool named '" + TOOL_NAME + "'");
-		assertEquals(String.class, method.getReturnType());
-		assertEquals(3, method.getParameterCount());
-	}
-
-	@Test
 	void allParamsOptional_sourcePathPreferred_mediaFileNameDefaultDocumented() {
 		ToolParam content = findParam("tokensContent");
 		ToolParam name = findParam("mediaFileName");

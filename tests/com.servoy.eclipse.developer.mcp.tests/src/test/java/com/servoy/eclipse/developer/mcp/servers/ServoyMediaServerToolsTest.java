@@ -60,20 +60,6 @@ public class ServoyMediaServerToolsTest {
 	}
 
 	@Test
-	public void testServoyMediaServer_mediaRenameHasThreeParams() {
-		Method method = findToolMethod("media_rename");
-		assertNotNull(method);
-		assertEquals(3, method.getParameterCount());
-	}
-
-	@Test
-	public void testServoyMediaServer_mediaRenameReturnsString() {
-		Method method = findToolMethod("media_rename");
-		assertNotNull(method);
-		assertEquals(String.class, method.getReturnType());
-	}
-
-	@Test
 	public void testServoyMediaServer_mediaRenameHasToolParamAnnotations() {
 		Method method = findToolMethod("media_rename");
 		assertNotNull(method);

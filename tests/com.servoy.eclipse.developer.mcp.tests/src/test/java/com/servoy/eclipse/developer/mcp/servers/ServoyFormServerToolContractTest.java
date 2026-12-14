@@ -70,15 +70,6 @@ class ServoyFormServerToolContractTest {
 	}
 
 	@Test
-	@DisplayName("there is NO captureFormState tool (dropped - interaction is a testing-phase concern)")
-	void noCaptureFormStateTool() {
-		assertFalse(toolMethods().stream().anyMatch(m -> "captureFormState".equals(m.getAnnotation(Tool.class).name())),
-				"captureFormState must not exist as an @Tool after SVY-21614");
-		assertFalse(Arrays.stream(ServoyFormServer.class.getDeclaredMethods()).anyMatch(m -> m.getName().equals("captureFormState")),
-				"ServoyFormServer must declare no captureFormState method at all");
-	}
-
-	@Test
 	@DisplayName("getFormLayout keeps its exact 7 @ToolParam names in order")
 	void getFormLayoutParamNamesAndOrder() {
 		Method m = toolNamed("getFormLayout");

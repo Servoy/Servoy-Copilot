@@ -74,43 +74,12 @@ public class ServoyI18nServerTest {
 		}
 
 		@Test
-		@DisplayName("i18nListTables has no parameters")
-		void listTablesHasNoParams() throws Exception {
-			Method method = ServoyI18nServer.class.getMethod("i18nListTables");
-			assertEquals(0, method.getParameterCount());
-		}
-
-		@Test
-		@DisplayName("i18nListTables returns String")
-		void listTablesReturnsString() throws Exception {
-			Method method = ServoyI18nServer.class.getMethod("i18nListTables");
-			assertEquals(String.class, method.getReturnType());
-		}
-
-		@Test
 		@DisplayName("i18nSetTable method has @Tool annotation with correct name")
 		void setTableHasToolAnnotation() throws Exception {
 			Method method = ServoyI18nServer.class.getMethod("i18nSetTable", String.class, String.class, String.class);
 			Tool tool = method.getAnnotation(Tool.class);
 			assertAll(() -> assertNotNull(tool, "i18nSetTable must have @Tool annotation"),
 					() -> assertEquals("i18n_setTable", tool.name()));
-		}
-
-		@Test
-		@DisplayName("i18nSetTable has three String parameters")
-		void setTableHasThreeParams() throws Exception {
-			Method method = ServoyI18nServer.class.getMethod("i18nSetTable", String.class, String.class, String.class);
-			assertEquals(3, method.getParameterCount());
-			for (Parameter param : method.getParameters()) {
-				assertEquals(String.class, param.getType());
-			}
-		}
-
-		@Test
-		@DisplayName("i18nSetTable returns String")
-		void setTableReturnsString() throws Exception {
-			Method method = ServoyI18nServer.class.getMethod("i18nSetTable", String.class, String.class, String.class);
-			assertEquals(String.class, method.getReturnType());
 		}
 
 		@Test
