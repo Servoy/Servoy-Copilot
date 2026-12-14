@@ -176,7 +176,7 @@ class RunOpencodeCommandRunTest {
 		}
 
 		@Override
-		String getActiveProjectPath() {
+		String getWorkingDirectory() {
 			return projectPath;
 		}
 
@@ -283,6 +283,19 @@ class RunOpencodeCommandRunTest {
 
 			assertEquals(dir, job.exeCommandCwd);
 			assertFalse(job.command.environment.containsKey("PWD"));
+		}
+
+		@Test
+		@DisplayName("without an active solution the server cwd and PWD follow the fallback working directory")
+		void fallbackWorkingDirectory() throws Exception {
+			File dir = installDirWithExecutable();
+			TestJob job = job(dir, 0, Map.of());
+			job.projectPath = tmp.resolve("workspace-root").toString();
+
+			job.runJob(new NullProgressMonitor());
+
+			assertEquals(new File(job.projectPath), job.exeCommandCwd);
+			assertEquals(job.projectPath, job.command.environment.get("PWD"));
 		}
 
 		@Test

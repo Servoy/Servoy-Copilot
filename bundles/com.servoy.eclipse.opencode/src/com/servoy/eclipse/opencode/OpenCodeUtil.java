@@ -20,8 +20,12 @@ package com.servoy.eclipse.opencode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.function.Supplier;
 
 import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IWorkspaceRoot;
+import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.IPath;
 
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.extensions.IServoyModel;
@@ -64,6 +68,63 @@ public class OpenCodeUtil {
 			ServoyLog.logError("OpenCodeUtil: cannot resolve active project path", e); //$NON-NLS-1$
 			return null;
 		}
+	}
+
+	/**
+	 * Returns the directory opencode works in: the active solution's directory
+	 * (see {@link #getActiveProjectPath()}) when a solution is active, otherwise
+	 * the Eclipse workspace root, returned as is (not walked up to a git root).
+	 * <p>
+	 * Caveats of the workspace-root fallback: the codebase-index plugin may crawl
+	 * it and write {@code .opencode/index} there, and no {@code AGENTS.MD} is
+	 * written into it nor is the index ignorer run for it.
+	 * </p>
+	 *
+	 * @return the working directory, or {@code null} if even the fallback cannot
+	 *         be resolved
+	 */
+	public static String resolveWorkingDirectory() {
+		return resolveWorkingDirectory(OpenCodeUtil::getActiveProjectPath, OpenCodeUtil::fallbackWorkingDirectory);
+	}
+
+	static String resolveWorkingDirectory(Supplier<String> activeProjectPath, Supplier<String> fallback) {
+		String active = activeProjectPath.get();
+		if (active != null && !active.isBlank())
+			return active;
+		String fb = fallback.get();
+		return (fb != null && !fb.isBlank()) ? fb : null;
+	}
+
+	static String fallbackWorkingDirectory() {
+		try {
+			return workspaceRootPath(ResourcesPlugin.getWorkspace().getRoot());
+		} catch (IllegalStateException e) {
+			ServoyLog.logError("OpenCodeUtil: workspace not available for the fallback working directory", e); //$NON-NLS-1$
+			return null;
+		}
+	}
+
+	static String workspaceRootPath(IWorkspaceRoot root) {
+		if (root == null)
+			return null;
+		IPath location = root.getLocation();
+		if (location == null)
+			return null;
+		String path = location.toOSString();
+		return path.isBlank() ? null : path;
+	}
+
+	/**
+	 * Runs the per-solution setup for the given solution path: updates
+	 * {@code AGENTS.MD} in its root and applies the index ignorer. Only to be
+	 * called with a solution path, never with the workspace-root fallback.
+	 */
+	static void applyPerSolutionSetup(String activePath) {
+		if (activePath == null)
+			return;
+		Path root = Path.of(activePath);
+		SkillsZipExtractor.updateAgentsMdForProject(root);
+		OpencodeIndexIgnorer.apply(root);
 	}
 
 	/**

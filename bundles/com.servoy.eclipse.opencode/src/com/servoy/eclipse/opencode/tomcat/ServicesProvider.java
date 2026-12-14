@@ -35,7 +35,7 @@ import com.servoy.eclipse.opencode.OpenCodeUtil;
  * Only the root context {@code ""} is served, consistent with the other Servoy
  * providers. The servlet is handed to Tomcat as an already-constructed
  * {@link ServletInstance} so it can capture the opencode port supplier and the
- * project-path resolver at construction time (a container-instantiated
+ * working-directory resolver at construction time (a container-instantiated
  * annotated servlet could not reach that bundle state).
  * </p>
  *
@@ -50,7 +50,7 @@ public class ServicesProvider implements IServicesProvider {
 			HashSet<ServletInstance> set = new HashSet<>();
 			set.add(new ServletInstance(new OpencodeChatServlet(ServicesProvider::resolvePort,
 					ServicesProvider::resolvePassword, ServicesProvider::isServerReady, ServicesProvider::waitForServer,
-					OpenCodeUtil::getActiveProjectPath, ServicesProvider::resolveBundleResource,
+					OpenCodeUtil::resolveWorkingDirectory, ServicesProvider::resolveBundleResource,
 					OpenCodeUtil::getActiveSolutionName,
 					() -> new KiroUsageSnapshotReader(
 						() -> KiroUsageSnapshotReader.defaultCandidateDirs(OpenCodeUtil.getServoyOpencodeConfigDir()), true)

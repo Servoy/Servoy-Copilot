@@ -134,7 +134,7 @@ public class RunOpencodeCommand extends Job {
 			ServoyLog.logInfo("OpenCode: port " + DEFAULT_PORT + " in use, using port " + port + " instead.");
 		}
 
-		String projectPath = getActiveProjectPath();
+		String projectPath = getWorkingDirectory();
 
 		// opencode ships as a native executable. Launch it directly (rather than
 		// via `npm exec`) so its working directory can be the Servoy project root:
@@ -231,9 +231,9 @@ public class RunOpencodeCommand extends Job {
 		return Activator.getInstance();
 	}
 
-	/** @return the path of the active Servoy project, or {@code null}. */
-	String getActiveProjectPath() {
-		return OpenCodeUtil.getActiveProjectPath();
+	/** @return the active solution's directory, else the fallback working directory, or {@code null}. */
+	String getWorkingDirectory() {
+		return OpenCodeUtil.resolveWorkingDirectory();
 	}
 
 	/** Creates the command that launches the native opencode executable. */
@@ -264,14 +264,14 @@ public class RunOpencodeCommand extends Job {
 		return exitCode != 0 && exitCode != RunNPMCommand.EXIT_CODE_CANCELLED && !monitorCanceled;
 	}
 
-	/** The server runs in the project root when known, otherwise in the install directory. */
+	/** The server runs in the project root or fallback working directory when known, otherwise in the install directory. */
 	static File chooseWorkingDirectory(String projectPath, File opencodeDir) {
 		return (projectPath != null && !projectPath.isEmpty()) ? new File(projectPath) : opencodeDir;
 	}
 
 	/**
 	 * Builds the environment of the server process: the Servoy XDG overrides, the caller's extra
-	 * variables, {@code PWD} (when a project is active) and the freshly generated basic-auth password.
+	 * variables, {@code PWD} (when a working directory is known) and the freshly generated basic-auth password.
 	 */
 	static Map<String, String> buildServerEnvironment(Map<String, String> additional, String projectPath,
 			String serverPassword) {

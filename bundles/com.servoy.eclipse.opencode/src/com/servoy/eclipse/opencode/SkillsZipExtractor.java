@@ -96,6 +96,44 @@ public class SkillsZipExtractor {
 	}
 
 	/**
+	 * Updates {@code AGENTS.MD} in the given project root from the skills zip.
+	 * Quietly does nothing when extraction is disabled or no zip source exists.
+	 */
+	static void updateAgentsMdForProject(Path projectRoot) {
+		if (shouldSkipExtraction()) {
+			com.servoy.eclipse.model.util.ServoyLog
+					.logInfo("SkillsZipExtractor: SERVOY_SKILL_OVERWRITE=false, AGENTS.MD skipped."); //$NON-NLS-1$
+			return;
+		}
+		String source = getSkillsZipSource();
+		if (source == null) {
+			com.servoy.eclipse.model.util.ServoyLog
+					.logInfo("SkillsZipExtractor: no skills zip source, AGENTS.MD skipped."); //$NON-NLS-1$
+			return;
+		}
+		byte[] zipBytes;
+		try (InputStream is = openZipStream(source)) {
+			zipBytes = is.readAllBytes();
+		} catch (IOException e) {
+			com.servoy.eclipse.model.util.ServoyLog.logError("SkillsZipExtractor: failed to open skills zip", e); //$NON-NLS-1$
+			return;
+		}
+		updateAgentsMdForProject(zipBytes, projectRoot);
+	}
+
+	/**
+	 * Writes or updates {@code AGENTS.MD} in the project root from already loaded
+	 * zip bytes, logging (not throwing) on failure.
+	 */
+	static void updateAgentsMdForProject(byte[] zipBytes, Path projectRoot) {
+		try {
+			writeOrUpdateAgentsMd(new java.io.ByteArrayInputStream(zipBytes), projectRoot);
+		} catch (IOException e) {
+			com.servoy.eclipse.model.util.ServoyLog.logError("SkillsZipExtractor: failed to write AGENTS.MD", e); //$NON-NLS-1$
+		}
+	}
+
+	/**
 	 * Returns the skills zip source (HTTP URL or file path) from the system
 	 * property, or {@code null} if the property is absent or the file does not
 	 * exist.

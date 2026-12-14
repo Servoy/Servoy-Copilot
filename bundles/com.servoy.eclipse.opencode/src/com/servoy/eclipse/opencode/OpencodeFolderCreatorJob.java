@@ -244,12 +244,7 @@ public class OpencodeFolderCreatorJob extends Job {
 
 				String projectRoot = OpenCodeUtil.getActiveProjectPath();
 				if (projectRoot != null) {
-					try {
-						SkillsZipExtractor.writeOrUpdateAgentsMd(new ByteArrayInputStream(zipBytes),
-								Path.of(projectRoot));
-					} catch (IOException e) {
-						ServoyLog.logError("OpencodeFolderCreatorJob: failed to write AGENTS.MD", e); //$NON-NLS-1$
-					}
+					SkillsZipExtractor.updateAgentsMdForProject(zipBytes, Path.of(projectRoot));
 				} else {
 					ServoyLog.logInfo("OpencodeFolderCreatorJob: no active project, AGENTS.MD skipped."); //$NON-NLS-1$
 				}

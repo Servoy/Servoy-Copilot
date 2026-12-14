@@ -21,6 +21,10 @@ import java.io.IOException;
 import java.net.URL;
 
 import org.eclipse.core.runtime.FileLocator;
+import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.ui.IPartListener2;
 import org.eclipse.ui.IWorkbenchPartReference;
@@ -55,10 +59,10 @@ import com.servoy.j2db.server.shared.ApplicationServerRegistry;
  * <li>Login not yet done - show loading, wait for login event.</li>
  * <li>Login done, Servoy AI not configured - show "enable Servoy AI" page.</li>
  * <li>Dev/external-server override - use that URL directly.</li>
- * <li>No active solution - show "no solution" page, wait for project
- * event.</li>
  * <li>All conditions met - start opencode (first time) and navigate to the
- * servlet URL.</li>
+ * servlet URL. Without an active solution the chat works against the fallback
+ * working directory; a persistent listener switches the directory when a
+ * solution is activated or deactivated.</li>
  * </ol>
  * </p>
  *
@@ -75,11 +79,13 @@ public class OpenCodeView extends ViewPart {
 	private IPartListener2 partListener;
 
 	/**
-	 * Non-null only while this view is waiting for the first active solution.
-	 * Cleared (and removed from the model) on first {@code activeProjectChanged}
-	 * call or when the view is disposed.
+	 * Registered once in {@link #createPartControl(Composite)} and removed when the
+	 * view is disposed.
 	 */
 	private IActiveProjectListener activeProjectListener;
+
+	private final ActiveSolutionSwitcher switcher = new ActiveSolutionSwitcher(OpenCodeUtil::resolveWorkingDirectory,
+			dir -> scheduleReload(), OpenCodeView::scheduleSolutionSetup, OpenCodeUtil::getActiveProjectPath);
 
 	// -----------------------------------------------------------------------
 	// ViewPart lifecycle
@@ -89,6 +95,7 @@ public class OpenCodeView extends ViewPart {
 	public void createPartControl(Composite parent) {
 		browser = BrowserFactory.createBrowser(parent);
 		initUrl();
+		registerActiveProjectListener();
 	}
 
 	@Override
@@ -133,13 +140,11 @@ public class OpenCodeView extends ViewPart {
 
 	/**
 	 * Single state machine for the view URL. Re-entered whenever any precondition
-	 * changes (login completes, solution activated).
+	 * changes (login completes, solution activated or deactivated).
 	 * <ol>
 	 * <li>Login not yet done - show loading, wait for login event.</li>
 	 * <li>Login done, Servoy AI not configured - show "enable Servoy AI" page.</li>
 	 * <li>Dev/external-server override - use that URL directly.</li>
-	 * <li>No active solution - show "no solution" page, wait for project
-	 * event.</li>
 	 * <li>All conditions met - start opencode (first time) and navigate.</li>
 	 * </ol>
 	 */
@@ -168,15 +173,7 @@ public class OpenCodeView extends ViewPart {
 			return;
 		}
 
-		// State 4: no active solution yet
-		String projectPath = getActiveProjectPath();
-		if (projectPath == null) {
-			browser.setUrl(getPageUrl("/resources/opencode-no-solution.html")); //$NON-NLS-1$
-			registerActiveProjectListener();
-			return;
-		}
-
-		// State 5: all conditions met - start opencode if not already started
+		// State 4: all conditions met - start opencode if not already started
 		Activator activator = Activator.getInstance();
 		if (activator == null)
 			return;
@@ -186,7 +183,11 @@ public class OpenCodeView extends ViewPart {
 		// project that is activated later (and only then is seen to hold .opencode)
 		// still gets the resource filter that stops Eclipse refreshing on the index
 		// worker's heartbeat file (SVY-21507).
-		OpencodeIndexIgnorer.apply(java.nio.file.Path.of(projectPath));
+		String projectPath = OpenCodeUtil.getActiveProjectPath();
+		if (projectPath != null) {
+			OpencodeIndexIgnorer.apply(java.nio.file.Path.of(projectPath));
+		}
+		switcher.markApplied(OpenCodeUtil.resolveWorkingDirectory());
 
 		activator.ensureServerStarting();
 
@@ -200,10 +201,12 @@ public class OpenCodeView extends ViewPart {
 	}
 
 	// -----------------------------------------------------------------------
-	// Active-project listener (no-solution path)
+	// Active-project listener (solution switching)
 	// -----------------------------------------------------------------------
 
 	private void registerActiveProjectListener() {
+		if (activeProjectListener != null)
+			return;
 		IServoyModel model = ServoyModelFinder.getServoyModel();
 		if (model == null)
 			return;
@@ -211,10 +214,7 @@ public class OpenCodeView extends ViewPart {
 		activeProjectListener = new IActiveProjectListener.ActiveProjectListener() {
 			@Override
 			public void activeProjectChanged(ServoyProject activeProject) {
-				if (activeProject == null)
-					return;
-				unregisterActiveProjectListener();
-				onActiveSolutionAvailable();
+				switcher.activeProjectChanged();
 			}
 		};
 
@@ -244,11 +244,26 @@ public class OpenCodeView extends ViewPart {
 	}
 
 	/**
-	 * Called when a solution is activated - re-enter the state machine on the UI
-	 * thread.
+	 * Called when the working directory changed - re-enter the state machine on the
+	 * UI thread (the callback may run on any thread).
 	 */
-	private void onActiveSolutionAvailable() {
+	private void scheduleReload() {
+		if (browser == null || browser.isDisposed())
+			return;
 		PlatformUI.getWorkbench().getDisplay().asyncExec(this::initUrl);
+	}
+
+	/** Runs the per-solution setup (AGENTS.MD, index ignorer) off the UI thread. */
+	private static void scheduleSolutionSetup(String solutionPath) {
+		Job job = new Job("Servoy AI: prepare solution") { //$NON-NLS-1$
+			@Override
+			protected IStatus run(IProgressMonitor monitor) {
+				OpenCodeUtil.applyPerSolutionSetup(solutionPath);
+				return Status.OK_STATUS;
+			}
+		};
+		job.setSystem(true);
+		job.schedule();
 	}
 
 	// -----------------------------------------------------------------------
@@ -324,16 +339,6 @@ public class OpenCodeView extends ViewPart {
 	// -----------------------------------------------------------------------
 	// Path helpers
 	// -----------------------------------------------------------------------
-
-	/**
-	 * Returns the path to open in opencode for the currently active Servoy solution
-	 * project, walking up to the git root if found.
-	 *
-	 * @return the path, or {@code null} if no solution is active
-	 */
-	private String getActiveProjectPath() {
-		return OpenCodeUtil.getActiveProjectPath();
-	}
 
 	/**
 	 * Builds the URL of the Servoy AI chat UI served by {@link OpencodeChatServlet}

@@ -50,9 +50,9 @@ import java.util.function.Supplier;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.j2db.util.MimeTypes;
 
+import jakarta.servlet.AsyncContext;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
-import jakarta.servlet.AsyncContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServlet;
@@ -204,9 +204,10 @@ public class OpencodeChatServlet extends HttpServlet {
 	 *                            launches), or {@code null} when unsecured
 	 * @param serverReadySupplier whether the opencode server is ready now
 	 * @param waitForServer       blocks until the server is ready (readiness gate)
-	 * @param projectPathSupplier resolves the single active Servoy project
-	 *                            directory, or {@code null} if no solution is
-	 *                            active
+	 * @param projectPathSupplier resolves the working directory: the active
+	 *                            solution's directory, else the fallback
+	 *                            (workspace root); {@code null} only when even
+	 *                            the fallback cannot be resolved
 	 * @param resourceResolver    resolves a bundle-relative resource path to a URL;
 	 *                            the argument is the path (e.g.
 	 *                            {@code /webui-dist/index.html})
