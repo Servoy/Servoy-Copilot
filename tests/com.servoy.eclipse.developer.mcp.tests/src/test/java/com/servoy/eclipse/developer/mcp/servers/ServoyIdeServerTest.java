@@ -34,6 +34,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -50,6 +53,7 @@ import org.junit.jupiter.api.Test;
 import com.servoy.eclipse.developer.mcp.McpServerBuiltins;
 import com.servoy.eclipse.developer.mcp.annotations.McpServer;
 import com.servoy.eclipse.developer.mcp.annotations.Tool;
+import com.servoy.eclipse.developer.mcp.annotations.ToolParam;
 import com.servoy.eclipse.developer.mcp.servers.ServoyIdeServer;
 import com.servoy.eclipse.developer.mcp.services.CodeAnalysisService;
 import com.servoy.eclipse.developer.mcp.services.FileStructureService;
@@ -1078,6 +1082,104 @@ class ServoyIdeServerTest
 		private void assertArrayEquals(String[] expected, String[] actual)
 		{
 			assertEquals(Arrays.asList(expected), Arrays.asList(actual));
+		}
+
+		// moved from services/WorkspaceServiceSearchTest: these helpers belong to ServoyIdeServer
+		@Test
+		@DisplayName("ServoyIdeServer.fileSearch tool exposes a maxResults parameter")
+		void fileSearchToolHasMaxResultsParam() throws Exception {
+			assertTrue(toolMethodHasMaxResultsParam("fileSearch"),
+					"fileSearch tool method should accept a maxResults parameter");
+		}
+		@Test
+		@DisplayName("ServoyIdeServer.fileSearchRegExp tool exposes a maxResults parameter")
+		void fileSearchRegExpToolHasMaxResultsParam() throws Exception {
+			assertTrue(toolMethodHasMaxResultsParam("fileSearchRegExp"),
+					"fileSearchRegExp tool method should accept a maxResults parameter");
+		}
+		@Test
+		@DisplayName("parseMaxResults returns the default for null, blank or whitespace")
+		void parseMaxResultsDefaultsOnMissing() throws Exception {
+			int def = WorkspaceService.SEARCH_MAX_RESULTS_DEFAULT;
+			assertEquals(def, parseMaxResults(null));
+			assertEquals(def, parseMaxResults(""));
+			assertEquals(def, parseMaxResults("   "));
+		}
+		@Test
+		@DisplayName("parseMaxResults returns the default for non-numeric input instead of throwing")
+		void parseMaxResultsDefaultsOnNonNumeric() throws Exception {
+			int def = WorkspaceService.SEARCH_MAX_RESULTS_DEFAULT;
+			assertEquals(def, parseMaxResults("abc"));
+			assertEquals(def, parseMaxResults("12x"));
+			assertEquals(def, parseMaxResults("1.5"));
+		}
+		@Test
+		@DisplayName("parseMaxResults parses a valid number, trimming surrounding whitespace")
+		void parseMaxResultsParsesValidNumber() throws Exception {
+			assertEquals(10, parseMaxResults("10"));
+			assertEquals(500, parseMaxResults(" 500 "));
+			assertEquals(-1, parseMaxResults("-1"));
+		}
+		@Test
+		@DisplayName("formatSearchResults marks a truncated result as having more matches")
+		void formatSearchResultsTruncatedHeader() throws Exception {
+			List<SearchResult> matches = new ArrayList<>();
+			for (int i = 1; i <= 3; i++) {
+				matches.add(new SearchResult("/proj/f" + i + ".js", i, "function foo" + i + "()"));
+			}
+			String rendered = formatSearchResults(new SearchResults(matches, true));
+
+			String header = rendered.lines().findFirst().orElse("");
+			// The truncation header must explicitly tell the caller MORE matches exist.
+			assertTrue(header.toLowerCase().contains("more matches exist"),
+					"truncated header should state more matches exist, was: " + header);
+			assertTrue(header.toLowerCase().contains("truncated"),
+					"truncated header should say results were truncated, was: " + header);
+			// It must still reflect how many are shown ("first N") and must NOT claim an
+			// exact total.
+			assertTrue(header.contains("first 3"), "truncated header should state 'first N' shown, was: " + header);
+			// Each match is still listed.
+			assertTrue(rendered.contains("/proj/f1.js:1"));
+			assertTrue(rendered.contains("/proj/f3.js:3"));
+		}
+		@Test
+		@DisplayName("formatSearchResults renders a plain N match(es) header when not truncated")
+		void formatSearchResultsPlainHeader() throws Exception {
+			List<SearchResult> matches = List.of(new SearchResult("/proj/a.js", 10, "foundset.getSize()"),
+					new SearchResult("/proj/b.js", 20, "application.output('x')"));
+			String rendered = formatSearchResults(new SearchResults(matches, false));
+
+			String header = rendered.lines().findFirst().orElse("");
+			assertTrue(header.contains("2 match(es)"),
+					"non-truncated header should report the exact count, was: " + header);
+			// A non-truncated result must NOT claim more matches exist.
+			assertFalse(header.toLowerCase().contains("more matches exist"),
+					"non-truncated header must not claim more matches exist, was: " + header);
+			assertFalse(header.toLowerCase().contains("truncated"),
+					"non-truncated header must not say truncated, was: " + header);
+			// Match content is trimmed in the listing.
+			assertTrue(rendered.contains("/proj/a.js:10 - foundset.getSize()"));
+		}
+		@Test
+		@DisplayName("formatSearchResults reports no matches for an empty result")
+		void formatSearchResultsEmpty() throws Exception {
+			String rendered = formatSearchResults(new SearchResults(List.of(), false));
+			assertEquals("No matches found.", rendered);
+		}
+
+		/** True when the named ServoyIdeServer tool method has a parameter annotated @ToolParam(name = "maxResults"). */
+		private boolean toolMethodHasMaxResultsParam(String toolMethodName)
+		{
+			for (Method method : ServoyIdeServer.class.getDeclaredMethods())
+			{
+				if (!method.getName().equals(toolMethodName)) continue;
+				for (Parameter p : method.getParameters())
+				{
+					ToolParam param = p.getAnnotation(ToolParam.class);
+					if (param != null && "maxResults".equals(param.name())) return true;
+				}
+			}
+			return false;
 		}
 	}
 }
