@@ -354,12 +354,9 @@ public class FormNavigationGraphServiceTest {
 	@DisplayName("resolveTabPanelType")
 	class ResolveTabPanelTypeTests {
 		private String invokeResolveTabPanelType(int orientation) throws Exception {
-			java.lang.reflect.Constructor<?> ctor = com.servoy.j2db.persistence.TabPanel.class
-					.getDeclaredConstructors()[0];
-			ctor.setAccessible(true);
-			com.servoy.j2db.persistence.TabPanel tabPanel = (com.servoy.j2db.persistence.TabPanel) ctor
-					.newInstance(null, com.servoy.j2db.util.UUID.randomUUID());
-			tabPanel.setTabOrientation(orientation);
+			// resolveTabPanelType only reads the orientation; the TabPanel constructor is not public
+			com.servoy.j2db.persistence.TabPanel tabPanel = mock(com.servoy.j2db.persistence.TabPanel.class);
+			when(tabPanel.getTabOrientation()).thenReturn(orientation);
 
 			return service.resolveTabPanelType(tabPanel);
 		}

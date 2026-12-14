@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
 
 import java.util.Collections;
 import java.util.List;
@@ -376,13 +378,8 @@ public class ResolvedElementsProcessorTest
 		elementSource.setAttribute(TypeCreator.RESOURCE, spec);
 		processor.processElementSource(node, elementSource);
 
-		java.lang.reflect.Constructor< ? > ctor = com.servoy.j2db.persistence.Relation.class.getDeclaredConstructors()[0];
-		ctor.setAccessible(true);
-		com.servoy.j2db.persistence.ISupportChilds parentProxy = createProxy(
-			com.servoy.j2db.persistence.ISupportChilds.class, (proxy, method, args) -> null);
-		Object uuidParam = ctor.getParameterTypes()[1].getDeclaredMethod("randomUUID").invoke(null);
-		com.servoy.j2db.persistence.Relation relation = (com.servoy.j2db.persistence.Relation)ctor.newInstance(parentProxy, uuidParam);
-		relation.setName("myRelation");
+		Relation relation = mock(Relation.class);
+		when(relation.getName()).thenReturn("myRelation");
 		elementSource.setAttribute(TypeCreator.RESOURCE, relation);
 
 		try
@@ -409,13 +406,8 @@ public class ResolvedElementsProcessorTest
 		org.eclipse.dltk.javascript.typeinfo.model.Property elementSource = org.eclipse.dltk.javascript.typeinfo.model.TypeInfoModelFactory.eINSTANCE.createProperty();
 		elementSource.setName("testProp");
 
-		java.lang.reflect.Constructor< ? > ctor = com.servoy.j2db.persistence.Relation.class.getDeclaredConstructors()[0];
-		ctor.setAccessible(true);
-		com.servoy.j2db.persistence.ISupportChilds parentProxy = createProxy(
-			com.servoy.j2db.persistence.ISupportChilds.class, (proxy, method, args) -> null);
-		Object uuidParam = ctor.getParameterTypes()[1].getDeclaredMethod("randomUUID").invoke(null);
-		com.servoy.j2db.persistence.Relation relation = (com.servoy.j2db.persistence.Relation)ctor.newInstance(parentProxy, uuidParam);
-		relation.setName("myRelation");
+		Relation relation = mock(Relation.class);
+		when(relation.getName()).thenReturn("myRelation");
 		elementSource.setAttribute(TypeCreator.RESOURCE, relation);
 
 		try
@@ -542,52 +534,15 @@ public class ResolvedElementsProcessorTest
 	@Test
 	public void testProcessForeignElements_RMethodFunctionWrapper() throws Exception
 	{
-		// Create a real RMethodFunctionWrapper via reflection (internal class)
+		// a real RMethodFunctionWrapper (DLTK), through its public constructor
 		// IRFunctionType stub: returns empty parameters list, null return type
-		org.eclipse.dltk.javascript.typeinfo.IRFunctionType functionType = createProxy(
-			org.eclipse.dltk.javascript.typeinfo.IRFunctionType.class, (proxy, method, args) -> {
-				return switch (method.getName())
-				{
-					case "getParameters" -> Collections.emptyList();
-					case "getReturnType" -> null;
-					case "getTypeSystem" -> null;
-					default -> null;
-				};
-			});
+		org.eclipse.dltk.javascript.typeinfo.IRFunctionType functionType = mock(org.eclipse.dltk.javascript.typeinfo.IRFunctionType.class);
+		when(functionType.getParameters()).thenReturn(Collections.emptyList());
 
 		// IValueReference stub: returns null for all attribute lookups
-		org.eclipse.dltk.javascript.typeinference.IValueReference reference = createProxy(
-			org.eclipse.dltk.javascript.typeinference.IValueReference.class, (proxy, method, args) -> null);
+		org.eclipse.dltk.javascript.typeinference.IValueReference reference = mock(org.eclipse.dltk.javascript.typeinference.IValueReference.class);
 
-		Class< ? > clazz = Class.forName("org.eclipse.dltk.internal.javascript.validation.RMethodFunctionWrapper");
-		java.lang.reflect.Constructor< ? > ctor = clazz.getDeclaredConstructors()[0];
-		ctor.setAccessible(true);
-		Class< ? >[] paramTypes = ctor.getParameterTypes();
-		IRMethod wrapper;
-		if (paramTypes.length == 2 && paramTypes[0].getName().contains("IValueReference"))
-			wrapper = (IRMethod)ctor.newInstance(reference, functionType);
-		else
-			wrapper = (IRMethod)ctor.newInstance(functionType, reference);
-		// Ensure the functionType field is set (field may not be assigned by constructor in all DLTK versions)
-		try
-		{
-			java.lang.reflect.Field ftField = clazz.getDeclaredField("functionType");
-			ftField.setAccessible(true);
-			if (ftField.get(wrapper) == null) ftField.set(wrapper, functionType);
-		}
-		catch (NoSuchFieldException e)
-		{
-			// field might be in superclass
-			for (java.lang.reflect.Field f : clazz.getSuperclass().getDeclaredFields())
-			{
-				if (f.getName().equals("functionType"))
-				{
-					f.setAccessible(true);
-					if (f.get(wrapper) == null) f.set(wrapper, functionType);
-					break;
-				}
-			}
-		}
+		IRMethod wrapper = new org.eclipse.dltk.internal.javascript.validation.RMethodFunctionWrapper(functionType, reference);
 
 		SelectionResult result = new SelectionResult();
 		result.foreignElements.add(wrapper);
@@ -625,14 +580,8 @@ public class ResolvedElementsProcessorTest
 		com.fasterxml.jackson.databind.node.ObjectNode node = MAPPER.createObjectNode();
 		org.eclipse.dltk.javascript.typeinfo.model.Property elementSource = org.eclipse.dltk.javascript.typeinfo.model.TypeInfoModelFactory.eINSTANCE.createProperty();
 		elementSource.setName("testElement");
-		IFormElement formElementProxy = createProxy(IFormElement.class, (proxy, method, args) -> {
-			return switch (method.getName())
-			{
-				case "getName" -> "myButton";
-				case "getParent" -> null;
-				default -> null;
-			};
-		});
+		IFormElement formElementProxy = mock(IFormElement.class);
+		when(formElementProxy.getName()).thenReturn("myButton");
 		elementSource.setAttribute(TypeCreator.RESOURCE, formElementProxy);
 
 		processor.processElementSource(node, elementSource);
@@ -649,13 +598,8 @@ public class ResolvedElementsProcessorTest
 		org.eclipse.dltk.javascript.typeinfo.model.Property elementSource = org.eclipse.dltk.javascript.typeinfo.model.TypeInfoModelFactory.eINSTANCE.createProperty();
 		elementSource.setName("testRel");
 
-		java.lang.reflect.Constructor<Relation> ctor = Relation.class.getDeclaredConstructor(
-			com.servoy.j2db.persistence.ISupportChilds.class, com.servoy.j2db.util.UUID.class);
-		ctor.setAccessible(true);
-		com.servoy.j2db.persistence.ISupportChilds parentProxy = createProxy(
-			com.servoy.j2db.persistence.ISupportChilds.class, (proxy, method, args) -> null);
-		Relation relation = ctor.newInstance(parentProxy, com.servoy.j2db.util.UUID.randomUUID());
-		relation.setName("orders_to_customers");
+		Relation relation = mock(Relation.class);
+		when(relation.getName()).thenReturn("orders_to_customers");
 		elementSource.setAttribute(TypeCreator.RESOURCE, relation);
 
 		try
@@ -678,15 +622,10 @@ public class ResolvedElementsProcessorTest
 		org.eclipse.dltk.javascript.typeinfo.model.Property elementSource = org.eclipse.dltk.javascript.typeinfo.model.TypeInfoModelFactory.eINSTANCE.createProperty();
 		elementSource.setName("testVL");
 
-		java.lang.reflect.Constructor< ? > ctor = ValueList.class.getDeclaredConstructors()[0];
-		ctor.setAccessible(true);
-		com.servoy.j2db.persistence.ISupportChilds parentProxy = createProxy(
-			com.servoy.j2db.persistence.ISupportChilds.class, (proxy, method, args) -> null);
-		Object uuidParam = ctor.getParameterTypes()[1].getDeclaredMethod("randomUUID").invoke(null);
-		ValueList valuelist = (ValueList)ctor.newInstance(parentProxy, uuidParam);
-		valuelist.setName("statusValues");
-		valuelist.setDataProviderID1("status_id");
-		valuelist.setCustomValues("value1\nvalue2\nvalue3");
+		ValueList valuelist = mock(ValueList.class);
+		when(valuelist.getName()).thenReturn("statusValues");
+		when(valuelist.getDataProviderID1()).thenReturn("status_id");
+		when(valuelist.getCustomValues()).thenReturn("value1\nvalue2\nvalue3");
 		elementSource.setAttribute(TypeCreator.RESOURCE, valuelist);
 
 		try
@@ -710,14 +649,9 @@ public class ResolvedElementsProcessorTest
 		org.eclipse.dltk.javascript.typeinfo.model.Property elementSource = org.eclipse.dltk.javascript.typeinfo.model.TypeInfoModelFactory.eINSTANCE.createProperty();
 		elementSource.setName("testVL2");
 
-		java.lang.reflect.Constructor< ? > ctor = ValueList.class.getDeclaredConstructors()[0];
-		ctor.setAccessible(true);
-		com.servoy.j2db.persistence.ISupportChilds parentProxy = createProxy(
-			com.servoy.j2db.persistence.ISupportChilds.class, (proxy, method, args) -> null);
-		Object uuidParam = ctor.getParameterTypes()[1].getDeclaredMethod("randomUUID").invoke(null);
-		ValueList valuelist = (ValueList)ctor.newInstance(parentProxy, uuidParam);
-		valuelist.setName("simpleVL");
-		valuelist.setCustomValues("not-a-uuid-value");
+		ValueList valuelist = mock(ValueList.class);
+		when(valuelist.getName()).thenReturn("simpleVL");
+		when(valuelist.getCustomValues()).thenReturn("not-a-uuid-value");
 		elementSource.setAttribute(TypeCreator.RESOURCE, valuelist);
 
 		try
@@ -741,15 +675,10 @@ public class ResolvedElementsProcessorTest
 		org.eclipse.dltk.javascript.typeinfo.model.Property elementSource = org.eclipse.dltk.javascript.typeinfo.model.TypeInfoModelFactory.eINSTANCE.createProperty();
 		elementSource.setName("testVL3");
 
-		java.lang.reflect.Constructor< ? > ctor = ValueList.class.getDeclaredConstructors()[0];
-		ctor.setAccessible(true);
-		com.servoy.j2db.persistence.ISupportChilds parentProxy = createProxy(
-			com.servoy.j2db.persistence.ISupportChilds.class, (proxy, method, args) -> null);
-		Object uuidParam = ctor.getParameterTypes()[1].getDeclaredMethod("randomUUID").invoke(null);
-		ValueList valuelist = (ValueList)ctor.newInstance(parentProxy, uuidParam);
-		valuelist.setName("relatedVL");
-		valuelist.setDataSource("db:/myserver/mytable");
-		valuelist.setRelationName("orders_to_customers");
+		ValueList valuelist = mock(ValueList.class);
+		when(valuelist.getName()).thenReturn("relatedVL");
+		when(valuelist.getDataSource()).thenReturn("db:/myserver/mytable");
+		when(valuelist.getRelationName()).thenReturn("orders_to_customers");
 		elementSource.setAttribute(TypeCreator.RESOURCE, valuelist);
 
 		try
@@ -1649,39 +1578,33 @@ public class ResolvedElementsProcessorTest
 		}
 	}
 
-	@SuppressWarnings("unchecked")
-	private static <T> T createProxy(Class<T> iface, java.lang.reflect.InvocationHandler handler)
+	/** The declaring type of a field or method: a mocked IType that only knows its name, or null. */
+	private static org.eclipse.dltk.core.IType declaringType(String declaringTypeName)
 	{
-		return (T)java.lang.reflect.Proxy.newProxyInstance(
-			iface.getClassLoader(), new Class<?>[] { iface }, handler);
+		if (declaringTypeName == null) return null;
+		org.eclipse.dltk.core.IType type = mock(org.eclipse.dltk.core.IType.class);
+		when(type.getElementName()).thenReturn(declaringTypeName);
+		return type;
 	}
 
-	private static org.eclipse.dltk.core.ILocalVariable createLocalVariableProxy(String name, String type, String path)
+	private static org.eclipse.dltk.core.ILocalVariable createLocalVariableProxy(String name, String type, String path) throws Exception
 	{
-		return createProxy(org.eclipse.dltk.core.ILocalVariable.class, (proxy, method, args) -> {
-			return switch (method.getName())
-			{
-				case "getElementName" -> name;
-				case "getType" -> type;
-				case "getPath" -> new org.eclipse.core.runtime.Path(path);
-				case "exists" -> true;
-				default -> null;
-			};
-		});
+		org.eclipse.dltk.core.ILocalVariable element = mock(org.eclipse.dltk.core.ILocalVariable.class);
+		when(element.getElementName()).thenReturn(name);
+		when(element.getType()).thenReturn(type);
+		when(element.getPath()).thenReturn(new org.eclipse.core.runtime.Path(path));
+		when(element.exists()).thenReturn(true);
+		return element;
 	}
 
-	private static org.eclipse.dltk.core.IMethod createMethodProxy(String name, String path, org.eclipse.dltk.core.IParameter[] params)
+	private static org.eclipse.dltk.core.IMethod createMethodProxy(String name, String path, org.eclipse.dltk.core.IParameter[] params) throws Exception
 	{
-		return createProxy(org.eclipse.dltk.core.IMethod.class, (proxy, method, args) -> {
-			return switch (method.getName())
-			{
-				case "getElementName" -> name;
-				case "getPath" -> new org.eclipse.core.runtime.Path(path);
-				case "getParameters" -> params;
-				case "exists" -> true;
-				default -> null;
-			};
-		});
+		org.eclipse.dltk.core.IMethod element = mock(org.eclipse.dltk.core.IMethod.class);
+		when(element.getElementName()).thenReturn(name);
+		when(element.getPath()).thenReturn(new org.eclipse.core.runtime.Path(path));
+		when(element.getParameters()).thenReturn(params);
+		when(element.exists()).thenReturn(true);
+		return element;
 	}
 
 	private static class StubIParameter implements org.eclipse.dltk.core.IParameter
@@ -1714,60 +1637,39 @@ public class ResolvedElementsProcessorTest
 		}
 	}
 
-	private static org.eclipse.dltk.core.IField createFieldProxy(String name, String type, String path, String declaringTypeName)
+	private static org.eclipse.dltk.core.IField createFieldProxy(String name, String type, String path, String declaringTypeName) throws Exception
 	{
-		return createProxy(org.eclipse.dltk.core.IField.class, (proxy, method, args) -> {
-			return switch (method.getName())
-			{
-				case "getElementName" -> name;
-				case "getType" -> type;
-				case "getPath" -> new org.eclipse.core.runtime.Path(path);
-				case "getDeclaringType" -> declaringTypeName != null
-					? createProxy(org.eclipse.dltk.core.IType.class, (p2, m2, a2) -> {
-						if ("getElementName".equals(m2.getName())) return declaringTypeName;
-						return null;
-					})
-					: null;
-				case "exists" -> true;
-				default -> null;
-			};
-		});
+		org.eclipse.dltk.core.IField element = mock(org.eclipse.dltk.core.IField.class);
+		when(element.getElementName()).thenReturn(name);
+		when(element.getType()).thenReturn(type);
+		when(element.getPath()).thenReturn(new org.eclipse.core.runtime.Path(path));
+		org.eclipse.dltk.core.IType declaringType = declaringType(declaringTypeName);
+		when(element.getDeclaringType()).thenReturn(declaringType);
+		when(element.exists()).thenReturn(true);
+		return element;
 	}
 
-	private static org.eclipse.dltk.core.IType createTypeProxy(String name, String path, String[] superClasses)
+	private static org.eclipse.dltk.core.IType createTypeProxy(String name, String path, String[] superClasses) throws Exception
 	{
-		return createProxy(org.eclipse.dltk.core.IType.class, (proxy, method, args) -> {
-			return switch (method.getName())
-			{
-				case "getElementName" -> name;
-				case "getPath" -> new org.eclipse.core.runtime.Path(path);
-				case "getSuperClasses" -> superClasses;
-				case "getDeclaringType" -> null;
-				case "exists" -> true;
-				default -> null;
-			};
-		});
+		org.eclipse.dltk.core.IType element = mock(org.eclipse.dltk.core.IType.class);
+		when(element.getElementName()).thenReturn(name);
+		when(element.getPath()).thenReturn(new org.eclipse.core.runtime.Path(path));
+		when(element.getSuperClasses()).thenReturn(superClasses);
+		when(element.exists()).thenReturn(true);
+		return element;
 	}
 
 	private static org.eclipse.dltk.core.IMethod createMethodProxyWithDeclaringType(String name, String path,
-		org.eclipse.dltk.core.IParameter[] params, String declaringTypeName)
+		org.eclipse.dltk.core.IParameter[] params, String declaringTypeName) throws Exception
 	{
-		return createProxy(org.eclipse.dltk.core.IMethod.class, (proxy, method, args) -> {
-			return switch (method.getName())
-			{
-				case "getElementName" -> name;
-				case "getPath" -> new org.eclipse.core.runtime.Path(path);
-				case "getParameters" -> params;
-				case "getDeclaringType" -> declaringTypeName != null
-					? createProxy(org.eclipse.dltk.core.IType.class, (p2, m2, a2) -> {
-						if ("getElementName".equals(m2.getName())) return declaringTypeName;
-						return null;
-					})
-					: null;
-				case "exists" -> true;
-				default -> null;
-			};
-		});
+		org.eclipse.dltk.core.IMethod element = mock(org.eclipse.dltk.core.IMethod.class);
+		when(element.getElementName()).thenReturn(name);
+		when(element.getPath()).thenReturn(new org.eclipse.core.runtime.Path(path));
+		when(element.getParameters()).thenReturn(params);
+		org.eclipse.dltk.core.IType declaringType = declaringType(declaringTypeName);
+		when(element.getDeclaringType()).thenReturn(declaringType);
+		when(element.exists()).thenReturn(true);
+		return element;
 	}
 
 }

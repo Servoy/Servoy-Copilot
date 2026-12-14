@@ -20,8 +20,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.withSettings;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 
@@ -405,11 +407,13 @@ public class ServoyMediaServerToolsTest {
 		return server.renameFolderMedia(oldFolder, newFolder, solution, project);
 	}
 
+	/**
+	 * A real Solution (no repository): its constructor is not public, so Mockito creates it through that constructor and
+	 * every method keeps its real behaviour (CALLS_REAL_METHODS); the test itself needs no reflection.
+	 */
 	private Solution createTestSolution() throws Exception {
 		SolutionMetaData metaData = new SolutionMetaData(UUID.randomUUID(), "testSolution", 43, 1, 1);
-		Constructor<Solution> ctor = Solution.class.getDeclaredConstructor(IRepository.class, SolutionMetaData.class);
-		ctor.setAccessible(true);
-		return ctor.newInstance(null, metaData);
+		return mock(Solution.class, withSettings().useConstructor((IRepository)null, metaData).defaultAnswer(CALLS_REAL_METHODS));
 	}
 
 	private void createAndAddMedia(Solution solution, String name) throws Exception {
@@ -417,9 +421,8 @@ public class ServoyMediaServerToolsTest {
 	}
 
 	private Media createAndAddMediaReturning(Solution solution, String name) throws Exception {
-		Constructor<Media> ctor = Media.class.getDeclaredConstructor(ISupportChilds.class, UUID.class);
-		ctor.setAccessible(true);
-		Media media = ctor.newInstance(solution, UUID.randomUUID());
+		// a real Media, created like the Solution above
+		Media media = mock(Media.class, withSettings().useConstructor((ISupportChilds)solution, UUID.randomUUID()).defaultAnswer(CALLS_REAL_METHODS));
 		media.setName(name);
 		solution.addChild(media);
 		return media;
