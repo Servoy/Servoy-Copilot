@@ -719,8 +719,8 @@ class ServoyDevServerTest
 		{
 			ServoyDevServer server = new ServoyDevServer();
 			String expected = "{\"errors\":[\"serverName is required\"]}";
-			assertEquals(expected, server.syncDbiWithDatabase(null, "t"));
-			assertEquals(expected, server.syncDbiWithDatabase("   ", null));
+			assertEquals(expected, server.syncDbiWithDatabase(null, "t", null, null, null));
+			assertEquals(expected, server.syncDbiWithDatabase("   ", null, true, null, null));
 		}
 	}
 

@@ -803,7 +803,7 @@ class ServoyDevServerDatabaseBranchesTest
 		void serverNotFound() throws Exception
 		{
 			assertEquals("{\"errors\":[\"Server not found: srv\"]}",
-				serverWith(serverManagerWith("srv", null), modelWithDmm(null)).syncDbiWithDatabase("srv", null));
+				serverWith(serverManagerWith("srv", null), modelWithDmm(null)).syncDbiWithDatabase("srv", "orders", null, null, null));
 		}
 
 		@Test
@@ -812,11 +812,11 @@ class ServoyDevServerDatabaseBranchesTest
 		{
 			IServerInternal server = mock(IServerInternal.class, org.mockito.Mockito.withSettings().extraInterfaces(com.servoy.j2db.persistence.IServer.class));
 			assertEquals("{\"errors\":[\"DataModelManager not available\"]}",
-				serverWith(serverManagerWith("srv", server), modelWithDmm(null)).syncDbiWithDatabase("srv", null));
+				serverWith(serverManagerWith("srv", server), modelWithDmm(null)).syncDbiWithDatabase("srv", "orders", null, null, null));
 		}
 
 		@Test
-		@DisplayName("syncDbiWithDatabase returns an all-empty result when no .dbi server-info folder exists")
+		@DisplayName("syncDbiWithDatabase returns an all-empty result and never pauses .dbi writes when the table has no .dbi")
 		void emptySync() throws Exception
 		{
 			IServerInternal server = mock(IServerInternal.class, org.mockito.Mockito.withSettings().extraInterfaces(com.servoy.j2db.persistence.IServer.class));
@@ -825,17 +825,16 @@ class ServoyDevServerDatabaseBranchesTest
 
 			com.servoy.eclipse.model.repository.DataModelManager dmm = mock(
 				com.servoy.eclipse.model.repository.DataModelManager.class);
-			// no server-info folder -> every phase returns early, writes stay toggled off/on
+			// no server-info folder and no .dbi for the table -> nothing to plan
 			lenient().when(dmm.getServerInformationFolder(any(String.class))).thenReturn(null);
 
 			String result = serverWith(serverManagerWith("srv", server), modelWithDmm(dmm))
-				.syncDbiWithDatabase("srv", null);
-			assertEquals(
-				"{\"tablesCreated\":[],\"orphanTables\":[],\"tablesModified\":[],\"errors\":[]}",
+				.syncDbiWithDatabase("srv", "orders", null, null, null);
+			assertTrue(result.contains("\"tablesCreated\":[],\"orphanTables\":[],\"tablesModified\":[]"), result);
+			assertTrue(result.contains("\"errors\":[\"Table not found in the database and no .dbi file exists: orders\"]"),
 				result);
-			// writes are disabled during the sync and re-enabled in the finally block
-			verify(dmm).setWritesEnabled(false);
-			verify(dmm).setWritesEnabled(true);
+			// an empty plan changes nothing: .dbi writing is never paused
+			verify(dmm, never()).setWritesEnabled(anyBoolean());
 		}
 	}
 

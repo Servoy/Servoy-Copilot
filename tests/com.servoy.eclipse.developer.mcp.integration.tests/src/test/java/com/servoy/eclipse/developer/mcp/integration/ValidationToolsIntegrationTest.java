@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import com.servoy.eclipse.developer.mcp.integration.utils.DialogGuardBaseCopy;
 import com.servoy.eclipse.developer.mcp.integration.utils.TestUtilitiesClassCopy;
 import com.servoy.eclipse.developer.mcp.servers.ServoyDevServer;
-import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 
 /**
  * Integration tests for the validation-related MCP tools on {@link ServoyDevServer}:
@@ -195,7 +194,7 @@ public class ValidationToolsIntegrationTest extends DialogGuardBaseCopy
 	@Test
 	public void testSyncDbiWithDatabase_nullServerName_returnsError()
 	{
-		String result = devServer.syncDbiWithDatabase(null, null);
+		String result = devServer.syncDbiWithDatabase(null, null, null, null, null);
 		assertNotNull(result);
 		assertTrue(result.contains("serverName is required"), "Should require serverName: " + result);
 	}
@@ -203,7 +202,7 @@ public class ValidationToolsIntegrationTest extends DialogGuardBaseCopy
 	@Test
 	public void testSyncDbiWithDatabase_blankServerName_returnsError()
 	{
-		String result = devServer.syncDbiWithDatabase("   ", null);
+		String result = devServer.syncDbiWithDatabase("   ", null, null, null, null);
 		assertNotNull(result);
 		assertTrue(result.contains("serverName is required"), "Should require serverName: " + result);
 	}
@@ -211,43 +210,17 @@ public class ValidationToolsIntegrationTest extends DialogGuardBaseCopy
 	@Test
 	public void testSyncDbiWithDatabase_nonExistentServer_returnsError()
 	{
-		String result = devServer.syncDbiWithDatabase("nonexistent_server_xyz", null);
+		String result = devServer.syncDbiWithDatabase("nonexistent_server_xyz", "t", null, null, null);
 		assertNotNull(result);
 		assertTrue(result.contains("Server not found"), "Should report server not found: " + result);
 	}
 
 	@Test
-	public void testSyncDbiWithDatabase_validServer_runsSync()
+	public void testSyncDbiWithDatabase_noTableName_returnsTableNameRequired()
 	{
-		String serverName = findAvailableServer();
-		if (serverName == null)
-			return; // no server available in this environment
-
-		String result = devServer.syncDbiWithDatabase(serverName, null);
+		String result = devServer.syncDbiWithDatabase("any_server", null, null, null, null);
 		assertNotNull(result);
-		// A valid server should produce a JSON result (may contain errors array but not the
-		// "serverName is required" / "Server not found" guard messages)
-		assertFalse(result.contains("serverName is required"), "Should not be a guard error: " + result);
-		assertFalse(result.contains("Server not found"), "Should not be server-not-found: " + result);
+		assertTrue(result.contains("tableName is required"), "Should require tableName: " + result);
 	}
 
-	// -------------------------------------------------------------------------
-	// Helpers
-	// -------------------------------------------------------------------------
-
-	private String findAvailableServer()
-	{
-		try
-		{
-			String[] serverNames = ApplicationServerRegistry.get().getServerManager()
-				.getServerNames(true, true, true, false);
-			if (serverNames != null && serverNames.length > 0)
-				return serverNames[0];
-		}
-		catch (Exception e)
-		{
-			// no server manager available
-		}
-		return null;
-	}
 }

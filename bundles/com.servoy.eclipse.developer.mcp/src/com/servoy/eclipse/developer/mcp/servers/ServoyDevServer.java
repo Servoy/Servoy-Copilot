@@ -36,7 +36,6 @@ import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IResource;
-import org.eclipse.core.resources.IResourceVisitor;
 import org.eclipse.core.resources.IWorkspaceRunnable;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
@@ -406,14 +405,32 @@ public class ServoyDevServer {
 	// syncDbiWithDatabase tool
 	// -------------------------------------------------------------------------
 
-	@Tool(name = "syncDbiWithDatabase", description = "Synchronizes the database schema with .dbi file definitions for a given server. Creates tables that exist in .dbi files but not in the DB, reports tables that exist in the DB but have no .dbi file, and for existing tables syncs columns (add/remove/update) to match the .dbi definitions. Call after git pulls or .dbi file changes to keep the database in sync. Returns: JSON text, also as structuredContent (the same object).", type = "object")
+	@Tool(name = "syncDbiWithDatabase", description = "Synchronizes the database schema of ONE table with its .dbi file definition. tableName is required: pass the one table whose .dbi changed; only that table is touched, no other table, .dbi file or column is changed. Creates the table if only the .dbi exists, and adds columns that are in the .dbi but missing in the DB. It never drops data by default: DB columns that are not in the .dbi (columnsNotInDbi) and real column type conflicts (typeConflicts) are only reported, and are removed/re-created only when allowDrop=true (data in those columns is lost). dryRun=true reports what would change without changing anything. allTables=true (instead of tableName) is a report-only scan of the whole server: it never changes anything and cannot be combined with allowDrop. If the call times out the operation may still be running. Returns: JSON text, also as structuredContent (the same object).", type = "object")
 	public String syncDbiWithDatabase(
 			@ToolParam(name = "serverName", description = "Name of the database server to synchronize.", required = true) String serverName,
-			@ToolParam(name = "tableName", description = "Table name to sync only a specific table. If not specified, syncs all tables.", required = false) String tableName) {
+			@ToolParam(name = "tableName", description = "The one table to sync. Required unless allTables=true.", required = false) String tableName,
+			@ToolParam(name = "allTables", description = "When true (instead of tableName) scans the whole server and only reports what would change (always a dry run). Default false.", required = false, type = "boolean") Boolean allTables,
+			@ToolParam(name = "dryRun", description = "When true, reports what would change and changes nothing. Default false.", required = false, type = "boolean") Boolean dryRun,
+			@ToolParam(name = "allowDrop", description = "When true, DB columns not in the .dbi are dropped and columns with a real type conflict are dropped and re-created (data loss). Only allowed with tableName. Default false.", required = false, type = "boolean") Boolean allowDrop) {
 		if (serverName == null || serverName.isBlank()) {
 			return "{\"errors\":[\"serverName is required\"]}";
 		}
 		String filterTableName = (tableName != null && !tableName.isBlank()) ? tableName : null;
+		boolean scanAll = Boolean.TRUE.equals(allTables);
+		boolean drop = Boolean.TRUE.equals(allowDrop);
+		if (filterTableName == null && !scanAll) {
+			return "{\"errors\":[\"tableName is required. Pass the one table whose .dbi changed. A server-wide scan needs allTables=true and is report-only.\"]}";
+		}
+		if (filterTableName != null && scanAll) {
+			return "{\"errors\":[\"Pass either tableName or allTables=true, not both.\"]}";
+		}
+		if (scanAll && drop) {
+			return "{\"errors\":[\"allowDrop is only allowed for a single table (tableName).\"]}";
+		}
+		if (scanAll && Boolean.FALSE.equals(dryRun)) {
+			return "{\"errors\":[\"allTables=true is report-only; dryRun=false is not allowed. Sync each table separately with tableName.\"]}";
+		}
+		boolean dry = scanAll || Boolean.TRUE.equals(dryRun);
 
 		IServerInternal server = (IServerInternal) getServerManager()
 				.getServer(serverName, false, false);
@@ -426,224 +443,182 @@ public class ServoyDevServer {
 			return "{\"errors\":[\"DataModelManager not available\"]}";
 		}
 
-		List<String> tablesCreated = new ArrayList<>();
-		List<String> orphanTables = new ArrayList<>();
-		List<Map<String, Object>> tablesModified = new ArrayList<>();
-		List<String> errors = new ArrayList<>();
-
+		SyncResult result = new SyncResult();
 		try {
-			dmm.setWritesEnabled(false);
-
-			syncMissingTables(server, dmm, filterTableName, tablesCreated, errors);
-			findOrphanTables(server, dmm, filterTableName, orphanTables);
-			syncExistingTableColumns(server, dmm, filterTableName, tablesModified, errors);
+			IFolder serverInfoFolder = dmm.getServerInformationFolder(server.getName());
+			Collection<String> existingTables = server.getTableAndViewNames(true);
+			if (scanAll) {
+				List<String> names = new ArrayList<>();
+				if (serverInfoFolder != null && serverInfoFolder.exists()) {
+					for (IResource member : serverInfoFolder.members()) {
+						String fileName = member.getName();
+						if (member.getType() == IResource.FILE && fileName.endsWith(DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT)) {
+							names.add(fileName.substring(0, fileName.length() - DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT.length()));
+						}
+					}
+				}
+				for (String name : existingTables) {
+					if (!names.contains(name))
+						names.add(name);
+				}
+				for (String name : names) {
+					syncOneTable(server, dmm, serverInfoFolder, existingTables, name, true, false, result);
+				}
+			} else {
+				syncOneTable(server, dmm, serverInfoFolder, existingTables, filterTableName, dry, drop, result);
+			}
 		} catch (Exception e) {
-			errors.add("Unexpected error: " + e.getMessage());
+			result.errors.add("Unexpected error: " + e.getMessage());
 			ServoyLog.logError("syncDbiWithDatabase failed", e);
-		} finally {
-			dmm.setWritesEnabled(true);
+		}
+
+		if (!drop && (!result.columnsNotInDbi.isEmpty() || !result.typeConflicts.isEmpty())) {
+			result.notes.add(
+					"Columns were reported, not changed. Re-run with allowDrop=true for this table only if losing the column data is intended.");
 		}
 
 		StringBuilder sb = new StringBuilder();
-		sb.append("{\"tablesCreated\":").append(toJsonArray(tablesCreated));
-		sb.append(",\"orphanTables\":").append(toJsonArray(orphanTables));
-		sb.append(",\"tablesModified\":").append(toJsonModifiedArray(tablesModified));
-		sb.append(",\"errors\":").append(toJsonArray(errors));
+		sb.append("{\"serverName\":\"").append(escapeJson(serverName)).append("\"");
+		sb.append(",\"tableName\":").append(filterTableName == null ? "null" : "\"" + escapeJson(filterTableName) + "\"");
+		sb.append(",\"dryRun\":").append(dry);
+		sb.append(",\"allowDrop\":").append(drop);
+		sb.append(",\"tablesCreated\":").append(toJsonArray(result.tablesCreated));
+		sb.append(",\"orphanTables\":").append(toJsonArray(result.orphanTables));
+		sb.append(",\"tablesModified\":").append(toJsonModifiedArray(result.tablesModified));
+		sb.append(",\"plannedChanges\":").append(toJsonPlannedArray(result.plannedChanges));
+		sb.append(",\"columnsNotInDbi\":").append(toJsonObjectArray(result.columnsNotInDbi,
+				new String[] { "table", "column", "dbType" }));
+		sb.append(",\"typeConflicts\":").append(toJsonObjectArray(result.typeConflicts,
+				new String[] { "table", "column", "dbType", "dbiType" }));
+		sb.append(",\"notes\":").append(toJsonArray(result.notes));
+		sb.append(",\"errors\":").append(toJsonArray(result.errors));
 		sb.append("}");
 		return sb.toString();
 	}
 
-	private void syncMissingTables(IServerInternal server, DataModelManager dmm, String filterTableName,
-			List<String> tablesCreated, List<String> errors) {
-		try {
-			IFolder serverInfoFolder = dmm.getServerInformationFolder(server.getName());
-			if (serverInfoFolder == null || !serverInfoFolder.exists())
-				return;
-
-			Collection<String> existingTables = server.getTableAndViewNames(true);
-			List<String> newTableNames = new ArrayList<>();
-
-			serverInfoFolder.accept((IResourceVisitor) resource -> {
-				if (resource.getType() != IResource.FILE)
-					return true;
-				String fileName = resource.getName();
-				if (!fileName.endsWith(DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT))
-					return true;
-
-				String tName = fileName.substring(0,
-						fileName.length() - DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT.length());
-
-				if (filterTableName != null && !filterTableName.equals(tName))
-					return true;
-				if (tName.startsWith(DataModelManager.TEMP_UPPERCASE_PREFIX))
-					return true;
-				if (!tName.equals(tName.toLowerCase()))
-					return true;
-				if (existingTables.contains(tName))
-					return true;
-
-				try {
-					IFile dbiFile = dmm.getDBIFile(server.getName(), tName);
-					if (dbiFile == null || !dbiFile.exists())
-						return true;
-
-					String dbiContent;
-					try (InputStream is = dbiFile.getContents()) {
-						dbiContent = Utils.getTXTFileContent(is, Charset.forName("UTF8"));
-					}
-
-					if (dbiContent != null && !dbiContent.isBlank()) {
-						EclipseDatabaseUtils.createNewTableFromColumnInfo(server, tName, dbiContent,
-								EclipseDatabaseUtils.UPDATE_NOW, false);
-						newTableNames.add(tName);
-						tablesCreated.add(tName);
-					}
-				} catch (Exception e) {
-					errors.add("Failed to create table '" + tName + "': " + e.getMessage());
-					ServoyLog.logWarning("syncDbiWithDatabase: failed to create table " + tName, e);
-				}
-				return true;
-			}, IResource.DEPTH_ONE, IResource.NONE);
-
-			if (!newTableNames.isEmpty()) {
-				TableChangeHandler.getInstance().fireTablesAdded(server, newTableNames.toArray(new String[0]));
-			}
-		} catch (Exception e) {
-			errors.add("Phase 1 error: " + e.getMessage());
-			ServoyLog.logError("syncDbiWithDatabase phase 1 failed", e);
-		}
+	/** Collected output of one syncDbiWithDatabase call. */
+	private static final class SyncResult {
+		final List<String> tablesCreated = new ArrayList<>();
+		final List<String> orphanTables = new ArrayList<>();
+		final List<Map<String, Object>> tablesModified = new ArrayList<>();
+		final List<Map<String, Object>> plannedChanges = new ArrayList<>();
+		final List<String[]> columnsNotInDbi = new ArrayList<>();
+		final List<String[]> typeConflicts = new ArrayList<>();
+		final List<String> notes = new ArrayList<>();
+		final List<String> errors = new ArrayList<>();
 	}
 
-	private void findOrphanTables(IServerInternal server, DataModelManager dmm, String filterTableName,
-			List<String> orphanTables) {
+	/**
+	 * Plans (and when not dryRun, applies) the sync of exactly one table. Never touches any other table.
+	 */
+	private void syncOneTable(IServerInternal server, DataModelManager dmm, IFolder serverInfoFolder,
+			Collection<String> existingTables, String tName, boolean dryRun, boolean allowDrop, SyncResult result) {
 		try {
-			IFolder serverInfoFolder = dmm.getServerInformationFolder(server.getName());
-			if (serverInfoFolder == null || !serverInfoFolder.exists())
-				return;
+			boolean inDb = existingTables.contains(tName);
+			IFile dbiFile = inDb
+					? (serverInfoFolder != null ? serverInfoFolder
+							.getFile(tName + DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT) : null)
+					: dmm.getDBIFile(server.getName(), tName);
+			boolean hasDbi = dbiFile != null && dbiFile.exists();
 
-			Collection<String> existingTables = server.getTableAndViewNames(true);
-			for (String tName : existingTables) {
-				if (filterTableName != null && !filterTableName.equals(tName))
-					continue;
-				IFile dbiFile = serverInfoFolder.getFile(tName + DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT);
-				if (!dbiFile.exists()) {
-					orphanTables.add(tName);
+			if (!hasDbi) {
+				if (inDb) {
+					result.orphanTables.add(tName);
+				} else {
+					result.errors.add("Table not found in the database and no .dbi file exists: " + tName);
 				}
+				return;
 			}
-		} catch (Exception e) {
-			ServoyLog.logWarning("syncDbiWithDatabase: findOrphanTables failed", e);
-		}
-	}
+			if (!inDb && (tName.startsWith(DataModelManager.TEMP_UPPERCASE_PREFIX) || !tName.equals(tName.toLowerCase()))) {
+				return;
+			}
 
-	private void syncExistingTableColumns(IServerInternal server, DataModelManager dmm, String filterTableName,
-			List<Map<String, Object>> tablesModified, List<String> errors) {
-		try {
-			Collection<String> existingTables = server.getTableAndViewNames(true);
-			IFolder serverInfoFolder = dmm.getServerInformationFolder(server.getName());
-			if (serverInfoFolder == null || !serverInfoFolder.exists())
+			String dbiContent;
+			try (InputStream is = dbiFile.getContents()) {
+				dbiContent = Utils.getTXTFileContent(is, Charset.forName("UTF8"));
+			}
+			if (dbiContent == null || dbiContent.isBlank())
 				return;
 
-			for (String tName : existingTables) {
-				if (filterTableName != null && !filterTableName.equals(tName))
-					continue;
+			TableDef tableDef = inDb ? DatabaseUtils.deserializeTableInfo(dbiContent) : null;
+			ITable table = inDb ? server.getTable(tName) : null;
+			if (inDb && (tableDef == null || table == null))
+				return;
 
-				IFile dbiFile = serverInfoFolder.getFile(tName + DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT);
-				if (!dbiFile.exists())
-					continue;
+			DbiSyncPlanner.TableSyncPlan plan = DbiSyncPlanner.planTableSync(table, tableDef);
 
+			for (Column c : plan.columnsNotInDbi) {
+				result.columnsNotInDbi.add(new String[] { tName, c.getName(), String.valueOf(c.getColumnType()) });
+			}
+			for (DbiSyncPlanner.TypeConflict tc : plan.typeConflicts) {
+				result.typeConflicts.add(
+						new String[] { tName, tc.dbColumn().getName(), String.valueOf(tc.dbColumn().getColumnType()), String.valueOf(tc.dbiDef().columnType) });
+			}
+
+			if (dryRun) {
+				if (plan.hasAdditiveChanges()) {
+					Map<String, Object> planned = new HashMap<>();
+					planned.put("name", tName);
+					planned.put("createTable", plan.createTable);
+					List<String> toAdd = new ArrayList<>();
+					for (ColumnInfoDef cid : plan.columnsToAdd)
+						toAdd.add(cid.name);
+					planned.put("columnsToAdd", toAdd);
+					result.plannedChanges.add(planned);
+				}
+				return;
+			}
+
+			if (plan.createTable) {
+				dmm.setWritesEnabled(false);
 				try {
-					String dbiContent;
-					try (InputStream is = dbiFile.getContents()) {
-						dbiContent = Utils.getTXTFileContent(is, Charset.forName("UTF8"));
-					}
-					if (dbiContent == null || dbiContent.isBlank())
-						continue;
-
-					TableDef tableDef = DatabaseUtils.deserializeTableInfo(dbiContent);
-					if (tableDef == null)
-						continue;
-
-					ITable table = server.getTable(tName);
-					if (table == null)
-						continue;
-
-					Map<String, Object> tableInfo = syncTableColumns(server, dmm, table, tableDef, errors);
-					if (tableInfo != null) {
-						tablesModified.add(tableInfo);
-					}
-				} catch (Exception e) {
-					errors.add("Failed to sync columns for '" + tName + "': " + e.getMessage());
-					ServoyLog.logWarning("syncDbiWithDatabase: failed to sync " + tName, e);
+					EclipseDatabaseUtils.createNewTableFromColumnInfo(server, tName, dbiContent,
+							EclipseDatabaseUtils.UPDATE_NOW, false);
+					result.tablesCreated.add(tName);
+				} finally {
+					dmm.setWritesEnabled(true);
 				}
+				TableChangeHandler.getInstance().fireTablesAdded(server, new String[] { tName });
+				return;
+			}
+
+			boolean willChange = !plan.columnsToAdd.isEmpty() || (allowDrop && (!plan.columnsNotInDbi.isEmpty() || !plan.typeConflicts.isEmpty()));
+			if (!willChange)
+				return; // in sync (or only reported): no DDL, no suppression, no reload
+
+			Map<String, Object> tableInfo = applyPlan(server, dmm, table, plan, allowDrop, result.errors);
+			if (tableInfo != null) {
+				result.tablesModified.add(tableInfo);
 			}
 		} catch (Exception e) {
-			errors.add("Phase 3 error: " + e.getMessage());
-			ServoyLog.logError("syncDbiWithDatabase phase 3 failed", e);
+			result.errors.add("Failed to sync '" + tName + "': " + e.getMessage());
+			ServoyLog.logWarning("syncDbiWithDatabase: failed to sync " + tName, e);
 		}
 	}
 
 	@SuppressWarnings("restriction")
-	private Map<String, Object> syncTableColumns(IServerInternal server, DataModelManager dmm, ITable table,
-			TableDef tableDef, List<String> errors) {
+	private Map<String, Object> applyPlan(IServerInternal server, DataModelManager dmm, ITable table,
+			DbiSyncPlanner.TableSyncPlan plan, boolean allowDrop, List<String> errors) {
 		List<String> columnsAdded = new ArrayList<>();
 		List<String> columnsRemoved = new ArrayList<>();
 		List<String> columnsUpdated = new ArrayList<>();
 		IValidateName validator = createLenientValidator();
 
+		dmm.setWritesEnabled(false);
 		try {
-			Map<String, Column> existingColumns = new HashMap<>();
-			for (Column col : table.getColumns()) {
-				existingColumns.put(col.getName(), col);
+			for (ColumnInfoDef cid : plan.columnsToAdd) {
+				if (createColumnFromDef(server, table, validator, cid))
+					columnsAdded.add(cid.name);
 			}
-
-			Map<String, ColumnInfoDef> dbiColumns = new HashMap<>();
-			if (tableDef.columnInfoDefSet != null) {
-				for (ColumnInfoDef cid : tableDef.columnInfoDefSet) {
-					dbiColumns.put(cid.name, cid);
+			if (allowDrop) {
+				for (DbiSyncPlanner.TypeConflict tc : plan.typeConflicts) {
+					table.removeColumn(tc.dbColumn());
+					if (createColumnFromDef(server, table, validator, tc.dbiDef()))
+						columnsUpdated.add(tc.dbiDef().name);
 				}
-			}
-
-			for (Map.Entry<String, ColumnInfoDef> entry : dbiColumns.entrySet()) {
-				String colName = entry.getKey();
-				ColumnInfoDef cid = entry.getValue();
-				Column existingCol = existingColumns.get(colName);
-
-				if (existingCol == null) {
-					Column newCol = table.createNewColumn(validator, cid.name, cid.columnType);
-					if (newCol != null) {
-						if ((cid.flags & IBaseColumn.PK_COLUMN) != 0)
-							newCol.setDatabasePK(true);
-						newCol.setFlags(cid.flags);
-						newCol.setAllowNull(cid.allowNull);
-						int seqType = cid.autoEnterSubType;
-						if (seqType > 0 && !server.supportsSequenceType(seqType, null)) {
-							seqType = ColumnInfo.SERVOY_SEQUENCE;
-						}
-						newCol.setSequenceType(seqType);
-						columnsAdded.add(colName);
-					}
-				} else if (!Column.isColumnInfoCompatible(existingCol.getColumnType(), cid.columnType, true)) {
-					table.removeColumn(existingCol);
-					Column newCol = table.createNewColumn(validator, cid.name, cid.columnType);
-					if (newCol != null) {
-						if ((cid.flags & IBaseColumn.PK_COLUMN) != 0)
-							newCol.setDatabasePK(true);
-						newCol.setFlags(cid.flags);
-						newCol.setAllowNull(cid.allowNull);
-						int seqType = cid.autoEnterSubType;
-						if (seqType > 0 && !server.supportsSequenceType(seqType, null)) {
-							seqType = ColumnInfo.SERVOY_SEQUENCE;
-						}
-						newCol.setSequenceType(seqType);
-						columnsUpdated.add(colName);
-					}
-				}
-			}
-
-			for (Map.Entry<String, Column> entry : existingColumns.entrySet()) {
-				if (!dbiColumns.containsKey(entry.getKey())) {
-					table.removeColumn(entry.getValue());
-					columnsRemoved.add(entry.getKey());
+				for (Column c : plan.columnsNotInDbi) {
+					table.removeColumn(c);
+					columnsRemoved.add(c.getName());
 				}
 			}
 
@@ -660,9 +635,61 @@ public class ServoyDevServer {
 			}
 		} catch (Exception e) {
 			errors.add("Error syncing columns for '" + table.getName() + "': " + e.getMessage());
-			ServoyLog.logWarning("syncDbiWithDatabase: syncTableColumns failed for " + table.getName(), e);
+			ServoyLog.logWarning("syncDbiWithDatabase: applyPlan failed for " + table.getName(), e);
+		} finally {
+			dmm.setWritesEnabled(true);
 		}
 		return null;
+	}
+
+	private boolean createColumnFromDef(IServerInternal server, ITable table, IValidateName validator,
+			ColumnInfoDef cid) throws Exception {
+		Column newCol = table.createNewColumn(validator, cid.name, cid.columnType);
+		if (newCol == null)
+			return false;
+		if ((cid.flags & IBaseColumn.PK_COLUMN) != 0)
+			newCol.setDatabasePK(true);
+		newCol.setFlags(cid.flags);
+		newCol.setAllowNull(cid.allowNull);
+		int seqType = cid.autoEnterSubType;
+		if (seqType > 0 && !server.supportsSequenceType(seqType, null)) {
+			seqType = ColumnInfo.SERVOY_SEQUENCE;
+		}
+		newCol.setSequenceType(seqType);
+		return true;
+	}
+
+	@SuppressWarnings("unchecked")
+	private String toJsonPlannedArray(List<Map<String, Object>> list) {
+		StringBuilder sb = new StringBuilder("[");
+		for (int i = 0; i < list.size(); i++) {
+			if (i > 0)
+				sb.append(",");
+			Map<String, Object> entry = list.get(i);
+			sb.append("{\"name\":\"").append(escapeJson((String) entry.get("name"))).append("\"");
+			sb.append(",\"createTable\":").append(entry.get("createTable"));
+			sb.append(",\"columnsToAdd\":").append(toJsonArray((List<String>) entry.get("columnsToAdd")));
+			sb.append("}");
+		}
+		sb.append("]");
+		return sb.toString();
+	}
+
+	private String toJsonObjectArray(List<String[]> list, String[] keys) {
+		StringBuilder sb = new StringBuilder("[");
+		for (int i = 0; i < list.size(); i++) {
+			if (i > 0)
+				sb.append(",");
+			sb.append("{");
+			for (int k = 0; k < keys.length; k++) {
+				if (k > 0)
+					sb.append(",");
+				sb.append("\"").append(keys[k]).append("\":\"").append(escapeJson(list.get(i)[k])).append("\"");
+			}
+			sb.append("}");
+		}
+		sb.append("]");
+		return sb.toString();
 	}
 
 	private IValidateName createLenientValidator() {
