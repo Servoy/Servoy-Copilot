@@ -12,7 +12,13 @@
         <relativePath>../..</relativePath>
     </parent>
     <artifactId>com.servoy.eclipse.developer.mcp.tests</artifactId>
+    <!-- The unit tests of com.servoy.eclipse.developer.mcp: a fragment of it, each test in the package of the class it tests.
+         The tests that need an OSGi runtime are in com.servoy.eclipse.developer.mcp.integration.tests. -->
     <packaging>eclipse-test-plugin</packaging>
+    <properties>
+        <!-- the bundle these unit tests belong to: the test run is configured once in the parent pom (maven-surefire-plugin) -->
+        <test.host>com.servoy.eclipse.developer.mcp</test.host>
+    </properties>
     <build>
         <!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
         <testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
@@ -24,101 +30,9 @@
                     <skip>true</skip>
                 </configuration>
             </plugin>
-            <!-- JaCoCo code coverage (SVY: coverage recipe).
-                 prepare-agent writes the -javaagent:... string into the property named
-                 'jacocoArgLine' (NOT the default 'argLine', because this module sets its own
-                 literal surefire <argLine> and we want the concatenation to be explicit).
-                 The surefire <argLine> below references it as @{jacocoArgLine} (late
-                 evaluation), so the agent actually reaches the forked test JVM - that is the
-                 step the servoy-eclipse attempt was missing, and why no jacoco.exec was ever
-                 written there. The RESULT is target/jacoco.exec with the runtime coverage data.
-
-                 The HTML/XML report is NOT generated here: this test plugin Require-Bundles the
-                 production bundle (com.servoy.eclipse.developer.mcp), so the classes exercised
-                 at runtime belong to that bundle, not to this module's target/classes (which
-                 holds only the compiled test classes). The jacoco 'report' goal can only
-                 analyze the current module's own build output - it has no classDirectories/
-                 sourceDirectories parameters - so the report is produced in the production
-                 bundle's own module, pointed at this exec file, as a second step (see the
-                 production bundle pom / the recipe). -->
-            <plugin>
-                <groupId>org.jacoco</groupId>
-                <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.13</version>
-                <executions>
-                    <execution>
-                        <id>jacoco-prepare-agent</id>
-                        <goals>
-                            <goal>prepare-agent</goal>
-                        </goals>
-                        <configuration>
-                            <propertyName>jacocoArgLine</propertyName>
-                            <destFile>${project.build.directory}/jacoco.exec</destFile>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <!-- the unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>${surefire-plugin-version}</version>
-                <dependencies>
-                    <dependency>
-                        <groupId>org.apache.maven.surefire</groupId>
-                        <artifactId>surefire-junit-platform</artifactId>
-                        <version>${surefire-plugin-version}</version>
-                    </dependency>
-                </dependencies>
-                <executions>
-                    <!-- the eclipse-test-plugin lifecycle only binds tycho-surefire:test, so bind plain surefire explicitly -->
-                    <execution>
-                        <id>plainjunit-tests</id>
-                        <phase>test</phase>
-                        <goals>
-                            <goal>test</goal>
-                        </goals>
-                    </execution>
-                </executions>
-                <configuration>
-                    <!-- Every class of the project is handed to JUnit, which finds the tests by their @Test.
-                         Each test sits in the package of the class it tests (package-private access, no bridge
-                         classes); the tests that need an OSGi runtime are in com.servoy.eclipse.developer.mcp.integration.tests. -->
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                    <!-- Test against the host bundle's compiled CLASSES, not its packaged jar.
-                         The parent pom signs every module's jar (maven-jarsigner-plugin), and a test class that
-                         lives in a production package (every test here, for package-private access) is unsigned,
-                         so the JVM refuses to mix it with the signed classes of that package: "signer information
-                         does not match signer information of other classes in the same package". Exclude the jar
-                         and put target/classes of the host bundle on the classpath instead (unsigned, same package,
-                         so the tests keep their package-private access). The host is built before this module in
-                         the reactor, so target/classes exists. -->
-                    <classpathDependencyExcludes>
-                        <classpathDependencyExclude>com.servoy:com.servoy.eclipse.developer.mcp</classpathDependencyExclude>
-                    </classpathDependencyExcludes>
-                    <additionalClasspathElements>
-                        <additionalClasspathElement>${project.basedir}/../../bundles/com.servoy.eclipse.developer.mcp/target/classes</additionalClasspathElement>
-                    </additionalClasspathElements>
-                    <!-- @{jacocoArgLine} is the JaCoCo agent, set by prepare-agent above. Late
-                         (@{...}) evaluation so the resolved -javaagent reaches the fork. -->
-                    <argLine>@{jacocoArgLine} -Xms128m -Xmx512m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED</argLine>
-                </configuration>
-            </plugin>
-            <!-- tycho-surefire always starts an OSGi runtime; the integration tests are in com.servoy.eclipse.developer.mcp.integration.tests -->
-            <plugin>
-                <groupId>org.eclipse.tycho</groupId>
-                <artifactId>tycho-surefire-plugin</artifactId>
-                <version>${tycho-version}</version>
-                <configuration>
-                    <skip>true</skip>
-                    <!-- Force the JUnit Platform (junit6) provider. The Eclipse target platform
-                         always contributes org.junit (JUnit 4) to the test runtime, so Tycho's
-                         automatic framework detection would otherwise pick the junit4 provider
-                         and report "No tests found" for these pure-Jupiter tests. -->
-                    <providerHint>junit6</providerHint>
-                </configuration>
             </plugin>
         </plugins>
     </build>

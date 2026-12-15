@@ -51,7 +51,7 @@ import com.servoy.j2db.persistence.Solution;
  * Integration tests for the behaviour cases that {@code generateFormSpec} emits (SVY-21517): the model is built from the real form, so the
  * generated {@code .spec.cy.js} must contain the trigger of the bound handler, the recognised on-form assertion and the labelled off-form
  * comment. Needs the active solution, the form persists and the script methods, so it runs as a JUnit Plug-in test. The pure parts are covered by
- * {@code HandlerEffectRecognizerTest} and {@code FormSpecModelBuilderTest} (plainjunit).
+ * {@code HandlerEffectRecognizerTest} and {@code FormSpecModelBuilderTest} (unit tests).
  */
 public class FormSpecBehaviourIntegrationTest extends AbstractTitaniumIntegrationTestCopy {
 

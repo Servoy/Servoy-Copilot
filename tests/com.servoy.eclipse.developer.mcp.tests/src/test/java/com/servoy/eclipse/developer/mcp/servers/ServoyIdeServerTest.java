@@ -98,7 +98,7 @@ import com.servoy.eclipse.developer.mcp.services.WorkspaceService.SearchResults;
  * no production visibility is widened and no seam is introduced for the test.
  * The collaborators are stubbed only at the boundary - their real behaviour
  * (workspace/model/console/editor/DLTK) needs the workbench and stays in the
- * {@code integrationpde} suite. These tests never touch
+ * integration tests. These tests never touch
  * {@code ServoyModelManager} / {@code ResourcesPlugin}; the {@code IFile}/
  * {@code IProject} they hand around are themselves mocks.
  * </p>

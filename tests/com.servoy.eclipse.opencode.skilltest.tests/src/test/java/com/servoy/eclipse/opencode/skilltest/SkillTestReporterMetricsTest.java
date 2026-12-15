@@ -51,7 +51,7 @@ import com.servoy.eclipse.opencode.skilltest.RunMetrics.TokenUsage;
  * The reporter persists to a fixed path
  * ({@link SkillTestPaths#lastResultsFile()}); this test saves and restores any
  * pre-existing file around each case so a developer's real results are never
- * clobbered, and the whole suite stays headless ({@code plainjunit}).
+ * clobbered, and the whole suite stays headless (plain unit tests).
  * </p>
  */
 class SkillTestReporterMetricsTest {

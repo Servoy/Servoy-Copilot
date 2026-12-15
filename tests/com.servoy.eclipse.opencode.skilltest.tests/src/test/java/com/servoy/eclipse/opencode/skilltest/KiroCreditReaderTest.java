@@ -71,7 +71,7 @@ import org.junit.jupiter.api.io.TempDir;
  * <p>
  * All tests point the reader at a temp dir via the injectable candidate-list
  * seam ({@code new KiroCreditReader(List<File>)}) so they stay headless
- * ({@code plainjunit}).
+ * (plain unit tests).
  * </p>
  */
 class KiroCreditReaderTest {

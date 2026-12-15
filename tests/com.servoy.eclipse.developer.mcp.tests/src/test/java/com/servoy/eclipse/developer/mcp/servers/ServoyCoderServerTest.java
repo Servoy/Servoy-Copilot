@@ -71,7 +71,7 @@ import com.servoy.eclipse.developer.mcp.services.ServoySolutionService;
  * introduced just for the test). The collaborators are stubbed only at the boundary
  * to drive the server's branches; their own behaviour (the real file edit, the real
  * Servoy-repository delete, the real DLTK validation) needs the workbench / model /
- * DLTK and stays in the {@code integrationpde} suite.
+ * DLTK and stays in the integration tests.
  * </p>
  *
  * @since 2026.11

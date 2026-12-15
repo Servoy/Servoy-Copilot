@@ -70,7 +70,7 @@ import com.servoy.eclipse.developer.mcp.services.WpmService.ScoredPackage;
  * <p>
  * The collaborators' real behaviour (the SPM network calls, the installed-package
  * walk, the parsed-{@code .spec} introspection) needs the workbench / an active
- * solution and stays in the {@code integrationpde} suite.
+ * solution and stays in the integration tests.
  * </p>
  *
  * @since 2026.11

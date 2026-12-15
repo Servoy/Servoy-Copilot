@@ -148,7 +148,7 @@ public class RunningClientExecutionIntegrationTest extends AbstractTitaniumInteg
 		// The thin MCP tool layer (ServoyDebugServer.executeInRunningClient) with a valid
 		// request but no running client. This exercises the same blocking
 		// ApplicationServerRegistry.get() path as execute() above, so it needs a live app
-		// server and belongs here rather than in the plainjunit ServoyDebugServerTest (where
+		// server and belongs here rather than in the unit test ServoyDebugServerTest (where
 		// it would hang forever instead of returning a message).
 		ServoyDebugServer server = new ServoyDebugServer();
 		if (debugReadyClientOrNull() != null) {

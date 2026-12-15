@@ -63,7 +63,7 @@ import com.servoy.eclipse.developer.mcp.services.GitService;
  * only at the boundary. {@code GitService}'s real git behaviour (EGit/JGit against a
  * working tree, the project/repo resolution, and the exceptions it throws for a missing
  * project) is <em>not</em> exercised here - that lives in {@code GitService}'s own
- * temp-repo plainjunit tests and the {@code integrationpde} suite. These tests assert
+ * temp-repo unit tests and the integration tests. These tests assert
  * exclusively what the server does with the arguments and with the delegate's result.
  * </p>
  *

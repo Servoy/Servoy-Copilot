@@ -169,7 +169,25 @@ pipeline {
                         configFile(fileId: 'maven_toolchain', variable: 'TOOLCHAIN')
                     ]) {
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                            sh 'mvn -B -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" verify -Pintegration -pl bundles/com.servoy.eclipse.developer.mcp,bundles/com.servoy.eclipse.opencode,tests/com.servoy.eclipse.developer.mcp.integration.tests,tests/com.servoy.eclipse.opencode.integration.tests -am $Dproperties'
+                            // The integration test projects are listed in the root pom.xml (property integration.test.projects);
+                            // the ones a job of their own runs are in integration.test.projects.own.job. A tests/*.integration.tests
+                            // project of the repository (tracked by git) that is in neither list fails the stage, so it cannot stay unrun.
+                            sh '''
+                                set -e
+                                PROJECTS=$(mvn -B -q -N -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" help:evaluate -Dexpression=integration.test.projects -DforceStdout)
+                                OWN_JOB=$(mvn -B -q -N -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" help:evaluate -Dexpression=integration.test.projects.own.job -DforceStdout)
+                                echo "Integration test projects: $PROJECTS (run by their own job: $OWN_JOB)"
+                                MISSING=""
+                                for p in $(git ls-files 'tests/*.integration.tests/pom.xml' | cut -d/ -f2); do
+                                    case ",$PROJECTS,$OWN_JOB," in *",$p,"*) ;; *) MISSING="$MISSING $p" ;; esac
+                                done
+                                if [ -n "$MISSING" ]; then
+                                    echo "ERROR: not listed in integration.test.projects of the root pom.xml:$MISSING"
+                                    exit 1
+                                fi
+                                PL=$(echo "$PROJECTS" | sed 's#\\([^,]*\\)#tests/\\1#g')
+                                mvn -B -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" verify -Pintegration -pl bundles/com.servoy.eclipse.developer.mcp,bundles/com.servoy.eclipse.opencode,$PL -am $Dproperties
+                            '''
                         }
                     }
                 }
@@ -181,16 +199,15 @@ pipeline {
             }
         }
         stage('Coverage Report') {
-            // JaCoCo coverage for ALL Java tests - plainjunit AND the integrationpde PDE tests.
+            // JaCoCo coverage for ALL Java tests - the unit tests (.tests) AND the integration tests (.integration.tests).
             // This runs AFTER 'Integration Tests' on purpose: the integration run writes
-            // target/jacoco-it.exec in each module that holds integration tests (the jacoco-prepare-agent-it execution
-            // sets tycho.testArgLine, surfaced into the integration-profile tycho-surefire argLine
-            // via the additionalTestArgLine indirection), and the plainjunit run in
-            // 'Build with Tycho 5' already wrote target/jacoco.exec.
+            // target/jacoco-it.exec in each .integration.tests project (the jacoco-prepare-agent-it execution
+            // sets tycho.testArgLine, surfaced into the tycho-surefire argLine via the additionalTestArgLine
+            // indirection), and the unit test run in 'Build with Tycho 5' already wrote target/jacoco.exec.
             // The jacoco 'report' goal cannot be redirected to another module's classes, so it is
-            // run in each PRODUCTION bundle (-Pcoverage-report), which first MERGES both exec files
-            // into target/jacoco-merged.exec ('merge' goal) and then reports this bundle's own
-            // classes against the merged data ('report' goal). So the published number reflects
+            // run in each PRODUCTION bundle (-Pcoverage-report, root pom), which first MERGES the exec files
+            // of all test projects into target/jacoco-merged.exec ('merge' goal) and then reports this bundle's
+            // own classes against the merged data ('report' goal). So the published number reflects
             // unit + integration coverage. See AGENTS.md "JaCoCo code coverage".
             when { expression { !params.WIPE_WORKSPACE && env.SKILLTEST_ONLY != 'true' } }
             steps {
@@ -205,7 +222,7 @@ pipeline {
             }
             post {
                 always {
-                    // Java (JaCoCo) coverage of the plainjunit + integrationpde tests (merged).
+                    // Java (JaCoCo) coverage of the unit + integration tests (merged).
                     recordCoverage(
                         tools: [[parser: 'JACOCO', pattern: '**/target/site/jacoco/jacoco.xml']],
                         id: 'jacoco-java',

@@ -64,7 +64,7 @@ import com.servoy.j2db.persistence.Solution;
  * (that belongs in servoy-eclipse).
  * </p>
  * <p>
- * <b>What stays for the integrationpde suite (not reachable here).</b> Everything
+ * <b>What stays for the integration tests (not reachable here).</b> Everything
  * that touches the real Eclipse workspace or the app-server registry:
  * {@code renameScope} (IFile.move), {@code rawFileRename} (IFile.move), the
  * IFile-resolution branches of {@code renameByPath} (findFilesForLocationURI /

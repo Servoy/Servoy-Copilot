@@ -84,7 +84,7 @@ import com.servoy.eclipse.developer.mcp.services.LocalHistoryService;
  * <p>
  * The real Local History walk and the {@code ResourcesPlugin} / workspace
  * collaboration in {@link LocalHistoryService} itself need a live workbench and
- * stay in the {@code integrationpde} suite.
+ * stay in the integration tests.
  * </p>
  *
  * @since 2026.11

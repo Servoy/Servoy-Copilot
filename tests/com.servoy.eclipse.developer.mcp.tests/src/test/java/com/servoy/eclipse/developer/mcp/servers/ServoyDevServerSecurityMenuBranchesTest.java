@@ -76,7 +76,7 @@ import com.servoy.j2db.util.UUID;
  * asserted per tool.</li>
  * </ul>
  * <p>
- * <b>What is left for the integrationpde suite (and why):</b> the security
+ * <b>What is left for the integration tests (and why):</b> the security
  * tools reach the user manager through the private {@code getUserManager()},
  * which calls {@code ServoyModelManager.getServoyModelManager().getServoyModel()
  * .getUserManager()}. There is <em>no swappable collaborator field</em> for the
@@ -128,7 +128,7 @@ class ServoyDevServerSecurityMenuBranchesTest
 	// no-active-solution, element-not-found, empty-security-info rendering and
 	// all-skipped-bulk paths - each of which returns BEFORE any
 	// getSecurityClientId() call. The success paths (and the actual manager
-	// mutation) stay in the integrationpde suite.
+	// mutation) stay in the integration tests.
 	// =======================================================================
 
 	/** Subclass whose {@link ServoyDevServer#getServoyModel()} returns the given mock. */

@@ -46,7 +46,7 @@ import com.servoy.eclipse.opencode.skilltest.RunMetrics.KiroUsage;
  * <p>
  * All tests point the reader at temp files via the injectable candidate-list
  * seam ({@code new KiroUsageReader(List<File>)}) so they stay headless
- * ({@code plainjunit}).
+ * (plain unit tests).
  * </p>
  */
 class KiroUsageReaderTest {

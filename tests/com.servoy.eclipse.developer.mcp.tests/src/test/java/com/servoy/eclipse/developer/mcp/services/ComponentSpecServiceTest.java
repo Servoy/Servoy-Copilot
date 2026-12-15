@@ -69,7 +69,7 @@ import com.servoy.eclipse.developer.mcp.services.ComponentSpecService;
  * {@code getState(...)} - {@code listObjects}, {@code getObjectSpec},
  * {@code getObjectDocs}, {@code getHandlerNames}, {@code packageNames} - needs
  * the Servoy runtime ({@code WebComponentSpecProvider}/
- * {@code WebServiceSpecProvider}) and stays for the {@code integrationpde}
+ * {@code WebServiceSpecProvider}) and stays for the integration
  * tests; it is intentionally not exercised here.
  * </p>
  *

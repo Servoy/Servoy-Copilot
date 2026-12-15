@@ -18,70 +18,26 @@
 	<build>
 		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes -->
 		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
-		<plugins>
-			<!-- tycho-surefire always starts an OSGi runtime; it only runs in the integration profile -->
-			<plugin>
-				<groupId>org.eclipse.tycho</groupId>
-				<artifactId>tycho-surefire-plugin</artifactId>
-				<version>${tycho-version}</version>
-				<configuration>
-					<skip>true</skip>
-					<!-- Force the JUnit Platform (junit6) provider. The Eclipse target platform always contributes org.junit
-					     (JUnit 4) to the test runtime, so Tycho's automatic framework detection would otherwise pick the junit4
-					     provider and report "No tests found" for these pure-Jupiter tests. -->
-					<providerHint>junit6</providerHint>
-				</configuration>
-			</plugin>
-		</plugins>
 	</build>
 	<profiles>
+		<!-- The run itself (workbench, JaCoCo agent) is configured once in the parent pom; this profile switches it on. The
+		     Jenkinsfile runs the projects listed in integration.test.projects (parent pom). -->
 		<profile>
 			<id>integration</id>
-			<!-- additionalTestArgLine holds the LITERAL string ${tycho.testArgLine}; Maven expands it only when the
-			     tycho-surefire <argLine> dereferences it, after jacoco:prepare-agent has set tycho.testArgLine. A direct
-			     reference would be resolved too early and the JaCoCo agent would never reach the forked workbench JVM. -->
 			<properties>
-				<additionalTestArgLine>${tycho.testArgLine}</additionalTestArgLine>
+				<servoy.pde.tests.skip>false</servoy.pde.tests.skip>
+				<!-- these tests start no Servoy application server -->
+				<servoy.install.skip>true</servoy.install.skip>
 			</properties>
 			<build>
 				<plugins>
-					<!-- JaCoCo agent for the workbench JVM; it writes target/jacoco-it.exec, which the coverage-report profile
-					     of com.servoy.eclipse.opencode merges with the unit tests' jacoco.exec. -->
-					<plugin>
-						<groupId>org.jacoco</groupId>
-						<artifactId>jacoco-maven-plugin</artifactId>
-						<version>0.8.13</version>
-						<executions>
-							<execution>
-								<id>jacoco-prepare-agent-it</id>
-								<goals>
-									<goal>prepare-agent</goal>
-								</goals>
-								<configuration>
-									<!-- default propertyName for eclipse-test-plugin is tycho.testArgLine -->
-									<destFile>${project.build.directory}/jacoco-it.exec</destFile>
-								</configuration>
-							</execution>
-						</executions>
-					</plugin>
 					<plugin>
 						<groupId>org.eclipse.tycho</groupId>
 						<artifactId>tycho-surefire-plugin</artifactId>
 						<version>${tycho-version}</version>
 						<configuration>
-							<skip>false</skip>
-							<providerHint>junit6</providerHint>
-							<!-- every class of the project is handed to JUnit, which finds the tests by their @Test -->
-							<includes>
-								<include>**/*.java</include>
-							</includes>
-							<useUIHarness>true</useUIHarness>
-							<useUIThread>false</useUIThread>
-							<product>com.servoy.eclipse.core.ide</product>
-							<application>org.eclipse.ui.ide.workbench</application>
-							<!-- ${additionalTestArgLine} carries the JaCoCo agent (see above) -->
+							<!-- the parent's argLine without the Servoy application server and its servoy.properties -->
 							<argLine>${additionalTestArgLine} -Xms256m -Xmx2048m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED -Dorg.osgi.framework.system.packages.extra=sun.security.x509 -Dservoy.cloud.skipCheckout=true -Dchromium.integration.eclipse.disable=true -Dorg.eclipse.ui.testing=true</argLine>
-							<deleteOsgiDataDirectory>false</deleteOsgiDataDirectory>
 							<dependencies>
 								<dependency>
 									<type>eclipse-plugin</type>

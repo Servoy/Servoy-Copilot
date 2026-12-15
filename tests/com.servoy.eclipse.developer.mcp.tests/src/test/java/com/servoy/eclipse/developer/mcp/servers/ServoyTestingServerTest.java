@@ -998,7 +998,7 @@ public class ServoyTestingServerTest {
 	// These exercise ONLY the server's own no-active-project / no-active-solution
 	// guards, reached through the protected getServoyModel() seam. The Servoy core
 	// is stubbed to return null/empty at the boundary; nothing of the core's real
-	// behaviour is under test (that belongs to servoy-eclipse / integrationpde).
+	// behaviour is under test (that belongs to servoy-eclipse / the integration tests).
 	// -----------------------------------------------------------------------
 
 	/** A {@link ServoyTestingServer} whose model seam returns the supplied mock. */
@@ -1258,7 +1258,7 @@ public class ServoyTestingServerTest {
 	// the delegate's result, and the exception -> "Error:" marshalling that must
 	// never let an exception escape a tool. The collaborators' real behaviour
 	// (the JSUnit run, the Cypress render, the DLTK/model work) needs the
-	// workbench / a running client and stays in the integrationpde suite.
+	// workbench / a running client and stays in the integration tests.
 	//
 	// None of these tests touch ServoyModelManager or ResourcesPlugin: the tools
 	// that resolve the active solution themselves are reached through the

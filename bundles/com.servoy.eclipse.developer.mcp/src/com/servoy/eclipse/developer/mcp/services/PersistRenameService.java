@@ -700,8 +700,7 @@ public class PersistRenameService {
 		return null;
 	}
 
-	// public (instead of private) so PersistRenameServiceTest, now in a different
-	// package after the plainjunit split, can call it directly rather than via
+	// public (instead of private) so PersistRenameServiceTest can call it directly rather than via
 	// reflection — reflective getDeclaredMethod() forces resolution of every
 	// declared method's signature in this class, which can throw
 	// NoClassDefFoundError if an unrelated OSGi bundle (e.g. com.servoy.eclipse.core,

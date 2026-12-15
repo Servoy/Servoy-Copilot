@@ -104,7 +104,7 @@ import com.servoy.j2db.query.ColumnType;
  * Everything else in the database tools reaches the static
  * {@code ApplicationServerRegistry} server lookup, which needs the workbench and
  * has <strong>no injectable seam</strong>, so its happy paths stay in the
- * {@code integrationpde} suite:
+ * integration tests:
  * <ul>
  * <li>{@code listTables} / {@code getTableInfo} / {@code executeSQL} /
  * {@code createServer} / {@code syncDbiWithDatabase} call the static server

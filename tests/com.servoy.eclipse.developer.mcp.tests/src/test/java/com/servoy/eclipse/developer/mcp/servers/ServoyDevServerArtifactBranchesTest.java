@@ -85,7 +85,7 @@ import com.servoy.j2db.persistence.ValueList;
  * without triggering {@code ServoyModelManager.<clinit>} / a live workbench.
  * </p>
  * <p>
- * <b>What still needs the integrationpde suite.</b> The join-type mapping and
+ * <b>What still needs the integration tests.</b> The join-type mapping and
  * the valuelist <em>type</em> dispatch (custom|database|related|global_method)
  * live inside the collaborator {@code ServoyArtifactCreationService}, not in
  * these two tool bodies - the bodies pass the raw {@code joinType}/{@code type}
@@ -95,7 +95,7 @@ import com.servoy.j2db.persistence.ValueList;
  * <p>
  * <b>The server-manager seam.</b> {@code autoDetectRelationColumns} used to
  * reach the static {@code ApplicationServerRegistry.get().getServerManager()},
- * which a plainjunit fork cannot satisfy. That grab now goes through the second
+ * which a unit test fork (no OSGi) cannot satisfy. That grab now goes through the second
  * overridable seam {@code protected IServerManagerInternal getServerManager()},
  * which {@link ModelSeamServer} overrides to return a Mockito-mocked
  * {@link com.servoy.j2db.persistence.IServerManagerInternal}. That unlocks the
@@ -104,7 +104,7 @@ import com.servoy.j2db.persistence.ValueList;
  * the server/table lookups, and the three auto-detect outcomes (found by
  * {@code <table>_id}, found by the primary PK column name, and not found ->
  * helper returns {@code null} so the column stays unresolved). The real persist
- * of the resulting relation stays in {@code integrationpde}.
+ * of the resulting relation stays in the integration tests.
  * </p>
  *
  * @since 2026.11

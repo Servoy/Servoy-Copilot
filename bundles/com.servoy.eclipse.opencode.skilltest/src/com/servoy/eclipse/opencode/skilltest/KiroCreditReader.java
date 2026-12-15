@@ -76,7 +76,7 @@ import com.servoy.eclipse.model.util.ServoyLog;
  * - the exact method the opencode bundle itself uses to decide where to write
  * {@code kiro.db} / {@code kiro-usage.json} - so the writer and this reader
  * agree by construction in the same JVM. A secondary fallback probe covers a
- * no-OSGi {@code plainjunit} test (where the method returns no usable dir), and
+ * no-OSGi unit test (where the method returns no usable dir), and
  * the candidate-dir list is injectable so a test can point it at a temp dir
  * with fixtures.
  * </p>
@@ -125,7 +125,7 @@ public final class KiroCreditReader {
 	/**
 	 * Builds the ordered candidate config-dir list: the single-source-of-truth
 	 * {@code OpenCodeUtil.getServoyOpencodeConfigDir()} first, then the secondary
-	 * safety-net probes (so a no-OSGi {@code plainjunit} test still resolves). Kept
+	 * safety-net probes (so a no-OSGi unit test still resolves). Kept
 	 * package-visible so {@code KiroCreditReaderTest} can exercise the resolution.
 	 *
 	 * @return the ordered candidate dirs (never {@code null})
@@ -187,7 +187,7 @@ public final class KiroCreditReader {
 	static File servoyOpencodeConfigDir() {
 		try {
 			return com.servoy.eclipse.opencode.OpenCodeUtil.getServoyOpencodeConfigDir().toFile();
-		} catch (Throwable t) { // NOSONAR - no OSGi (plainjunit): fall back to the probe list
+		} catch (Throwable t) { // NOSONAR - no OSGi (unit test): fall back to the probe list
 			return null;
 		}
 	}

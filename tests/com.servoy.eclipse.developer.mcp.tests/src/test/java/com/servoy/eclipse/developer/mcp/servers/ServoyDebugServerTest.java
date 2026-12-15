@@ -57,7 +57,7 @@ import com.servoy.eclipse.developer.mcp.services.RunningClientExecutionService;
  * {@literal ->} {@code "Error: "} marshalling that must never let an exception escape
  * a tool. The collaborators' real behaviour (the running-client execution, the
  * Eclipse debug-model inspection) needs the workbench / a launched debug client and
- * stays in the {@code integrationpde} suite.
+ * stays in the integration tests.
  * </p>
  *
  * @since 2026.11

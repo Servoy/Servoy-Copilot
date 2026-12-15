@@ -40,15 +40,11 @@ import com.servoy.eclipse.developer.mcp.services.FormLayoutInspectionService;
  * dependency, so <b>no production seam is needed and no production code is
  * changed</b> and no mock is required. Everything else in the service
  * (rendering, screenshot capture, HTTP probing, FS spills) needs a real
- * embedded browser / workbench and stays in the integrationpde suite.
+ * embedded browser / workbench and stays in the integration tests.
  * </p>
  * <p>
- * The test lives in a different package than the production class
- * ({@code ...plainjunit.services} vs {@code ...services}), so the package-visible
- * statics and the private instance method are reached by reflection
- * ({@code setAccessible}); the public static {@code extractErrorMessage} is
- * called directly. This mirrors the {@code FileStructureServiceTest} style
- * (pure helpers + reflection, zero production change).
+ * The test lives in the package of the production class, so the package-visible
+ * helpers and the public static {@code extractErrorMessage} are called directly.
  * </p>
  *
  * @since 2026.06

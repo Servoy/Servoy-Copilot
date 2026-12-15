@@ -58,7 +58,7 @@ import com.servoy.j2db.persistence.ValueList;
  * behaviour is NOT under test here (that belongs in servoy-eclipse).
  * </p>
  * <p>
- * <b>What stays for the integrationpde suite.</b> The actual duplicate build is
+ * <b>What stays for the integration tests.</b> The actual duplicate build is
  * {@code PersistCloner.intelligentClonePersist(...)} - a static that walks /
  * mutates the real persistence model - and {@code copyFormFiles} touches
  * {@code ResourcesPlugin.getWorkspace()}. These tests therefore stop <em>before</em>

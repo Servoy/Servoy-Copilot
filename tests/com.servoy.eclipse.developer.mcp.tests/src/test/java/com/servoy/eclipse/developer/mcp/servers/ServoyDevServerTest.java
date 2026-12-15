@@ -109,7 +109,7 @@ import com.servoy.j2db.util.UUID;
  * drive the server's own branches / formatting; their real behaviour (the DLTK
  * resolution, the real validation, the real Servoy-repository
  * rename/duplicate/menu work) needs the workbench / model / DLTK and stays in
- * the {@code integrationpde} suite - as do every tool's happy paths, which reach
+ * the integration tests - as do every tool's happy paths, which reach
  * the static model / server-registry.
  * </p>
  *
@@ -1118,8 +1118,8 @@ class ServoyDevServerTest
 
 		// createTable's SQL-identifier / temp_ / svy_ prefix rules run AFTER a ServoyModelManager
 		// access, so they trigger ServoyModelManager.<clinit> (ResourcesPlugin.getWorkspace) and are
-		// only reachable with a live workbench - that guard stays in the integrationpde suite. Only
-		// the two early "required" guards below are plainjunit-safe (they return before the model).
+		// only reachable with a live workbench - that guard stays in the integration tests. Only
+		// the two early "required" guards below are unit-test-safe (they return before the model).
 
 		@Test
 		@DisplayName("createTable requires a serverName for a database (non in-memory) table")

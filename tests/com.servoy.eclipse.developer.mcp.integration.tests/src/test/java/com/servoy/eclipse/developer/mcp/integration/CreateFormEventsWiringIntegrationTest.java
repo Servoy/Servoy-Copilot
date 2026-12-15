@@ -52,7 +52,7 @@ import com.servoy.j2db.persistence.WebComponent;
  * active Servoy solution (the tool resolves the just-created form from the
  * active project's editing flattened solution, creates real
  * {@code ScriptMethod} persists, and sets the form's event-method IDs), so they
- * must run under the PDE harness - hence the {@code integrationpde} package,
+ * must run under the PDE harness - hence the integration test project,
  * the {@link TestUtilitiesClassCopy} base, and the {@code *IntegrationTest}
  * suffix.
  * </p>

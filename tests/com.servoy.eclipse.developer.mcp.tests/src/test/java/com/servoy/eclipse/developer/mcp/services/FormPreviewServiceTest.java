@@ -67,7 +67,7 @@ import com.servoy.j2db.persistence.WebComponent;
  * {@code FormPreviewService} has two sides. Its <b>render/screenshot</b> side
  * (showFormInBrowser / screenshotForm / buildScreenshotSpec, which drive the
  * external browser and the bundled Cypress runner) genuinely needs the workbench
- * and stays in the {@code integrationpde} suite. Its <b>validation</b> side is
+ * and stays in the integration tests. Its <b>validation</b> side is
  * our own logic over mockable model / spec / marker objects: the type-mismatch
  * check, the web-component / layout-container spec walk, the problem-marker
  * collection, the orchestration over those, and the small filesystem helpers

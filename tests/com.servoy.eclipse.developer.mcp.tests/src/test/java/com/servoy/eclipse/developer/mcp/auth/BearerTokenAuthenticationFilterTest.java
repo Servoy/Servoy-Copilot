@@ -72,7 +72,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * DNS-rebinding request from {@code 127.0.0.1} passed the loopback peer check —
  * now a present, non-loopback {@code Origin} is refused with 404. The login-token
  * requirement reads the real secure store, so it is exercised by the
- * integrationpde test rather than here (the seam is faked in these plain tests).
+ * integration test rather than here (the seam is faked in these plain tests).
  * </p>
  *
  * <p>
@@ -209,7 +209,7 @@ class BearerTokenAuthenticationFilterTest {
 	// on-purpose bypass from commit 1c4b7bc. The fake-offline-login hole is closed
 	// inside isServoyInternalUser() (it also requires a server-issued login token),
 	// not by forcing the bearer token here. That requirement is covered by the
-	// integrationpde test that exercises the real secure-store path.
+	// integration test that exercises the real secure-store path.
 
 	@Nested
 	class InternalUser {

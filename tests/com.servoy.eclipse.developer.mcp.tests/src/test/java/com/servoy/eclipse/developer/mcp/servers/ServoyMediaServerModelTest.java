@@ -47,7 +47,7 @@ import com.servoy.j2db.persistence.Solution;
 /**
  * Plain-JUnit (no OSGi / no workbench) unit tests for the <em>model-side</em> branches of
  * {@link ServoyMediaServer}'s two tool bodies - the branches that were previously only reachable
- * from the {@code integrationpde} suite because they grab the active Servoy model as their first
+ * from the integration tests because they grab the active Servoy model as their first
  * statement. They are now reachable here through the {@code protected getServoyModel()} seam: the
  * {@link SeamServer} subclass below overrides it to return a Mockito-mocked
  * {@link IDeveloperServoyModel}, so the server's own resolution / guard / dispatch / formatting
@@ -68,7 +68,7 @@ import com.servoy.j2db.persistence.Solution;
  * {@code ResourcesPlugin} touch) and the mediaFileName validation branches.</li>
  * </ul>
  * <p>
- * <b>What stays in {@code integrationpde}.</b> Everything from {@code mediaRename}'s
+ * <b>What stays in the integration tests.</b> Everything from {@code mediaRename}'s
  * {@code saveEditingSolutionNodes} onward, and all of {@code installDesignTokens} past its
  * {@code ResourcesPlugin.getWorkspace()} call (the real media-file write, the medias.obj
  * registration, the stylesheet {@code @import} write) - those need a real workspace and app
