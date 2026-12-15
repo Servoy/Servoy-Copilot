@@ -113,6 +113,23 @@ public final class Baseline {
 	}
 
 	/**
+	 * One SQL statement the runner executes against a database server before
+	 * replay, after the solution is materialized and activated (SVY-21955). It
+	 * puts the database in a state a {@code .dbi}/git source cannot express, e.g. a
+	 * column that exists only in the database, for a negative test that checks the
+	 * agent leaves it alone. Parsed from {@code precondition.setupSql}; run in
+	 * order through the {@code servoy-dev/executeSQL} MCP tool.
+	 *
+	 * @param server   the database server name (e.g. {@code udm})
+	 * @param sql      the statement (DDL or DML, no SELECT)
+	 * @param optional when {@code true} a failing statement is logged and skipped
+	 *                 (e.g. a DROP COLUMN that resets a previous run's state);
+	 *                 otherwise a failure fails the setup
+	 */
+	public record SetupSql(String server, String sql, boolean optional) {
+	}
+
+	/**
 	 * The workspace fixture to reset before each replay attempt, JUnit
 	 * {@code @Before}-style, so every run starts from the same state the golden was
 	 * recorded against. Parsed from the {@code precondition} block of the sidecar.
@@ -320,6 +337,7 @@ public final class Baseline {
 	private final Source source;
 	private final List<String> cleanProjects;
 	private final List<Input> inputs;
+	private final List<SetupSql> setupSql;
 	private final Fixture fixture;
 	private final Compare compare;
 	private final List<OutcomeAssertion> expected;
@@ -380,6 +398,20 @@ public final class Baseline {
 			List<Input> inputs, Fixture fixture, Compare compare, List<OutcomeAssertion> expected,
 			JsUnitVerify jsUnitVerify, AcceptanceVerify acceptanceVerify, List<Budget> budgets,
 			SessionTranscript goldenTranscript) {
+		this(id, title, active, promptOverride, agent, model, maxAttempts, timeoutSeconds, solution, source,
+				cleanProjects, inputs, Collections.<SetupSql>emptyList(), fixture, compare, expected, jsUnitVerify,
+				acceptanceVerify, budgets, goldenTranscript);
+	}
+
+	/**
+	 * Full constructor including the {@code precondition.setupSql} statements
+	 * (SVY-21955).
+	 */
+	public Baseline(String id, String title, boolean active, String promptOverride, String agent, String model,
+			int maxAttempts, int timeoutSeconds, String solution, Source source, List<String> cleanProjects,
+			List<Input> inputs, List<SetupSql> setupSql, Fixture fixture, Compare compare,
+			List<OutcomeAssertion> expected, JsUnitVerify jsUnitVerify, AcceptanceVerify acceptanceVerify,
+			List<Budget> budgets, SessionTranscript goldenTranscript) {
 		this.id = id;
 		this.title = title;
 		this.active = active;
@@ -392,6 +424,7 @@ public final class Baseline {
 		this.source = source == null ? Source.empty() : source;
 		this.cleanProjects = cleanProjects == null ? Collections.emptyList() : List.copyOf(cleanProjects);
 		this.inputs = inputs == null ? Collections.emptyList() : List.copyOf(inputs);
+		this.setupSql = setupSql == null ? Collections.emptyList() : List.copyOf(setupSql);
 		this.fixture = fixture;
 		this.compare = compare == null ? Compare.defaults() : compare;
 		this.expected = expected == null ? Collections.emptyList() : List.copyOf(expected);
@@ -457,6 +490,15 @@ public final class Baseline {
 	 */
 	public List<Input> inputs() {
 		return inputs;
+	}
+
+	/**
+	 * @return the SQL statements to run before replay (parsed from
+	 *         {@code precondition.setupSql}), in order. Never {@code null}; empty
+	 *         when the baseline declares none.
+	 */
+	public List<SetupSql> setupSql() {
+		return setupSql;
 	}
 
 	/**

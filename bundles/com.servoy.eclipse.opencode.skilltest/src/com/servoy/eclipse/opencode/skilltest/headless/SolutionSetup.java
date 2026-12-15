@@ -178,6 +178,54 @@ public final class SolutionSetup {
 			}
 			default -> throw new IllegalStateException("unknown source type: " + source.type()); //$NON-NLS-1$
 		}
+
+		// 3. Database state the source cannot express (SVY-21955), after activation.
+		if (!baseline.setupSql().isEmpty()) {
+			if (mcp == null) {
+				throw new IllegalStateException("'setupSql' needs the MCP tool client (not available)"); //$NON-NLS-1$
+			}
+			runSetupSql(baseline.setupSql(), (server, sql) -> mcp.callDevTool("executeSQL", //$NON-NLS-1$
+					java.util.Map.of("serverName", server, "sql", sql)), logger); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+	}
+
+	/** Runs one SQL statement on a server and returns the tool's text result. */
+	@FunctionalInterface
+	interface SqlRunner {
+		String run(String server, String sql) throws Exception;
+	}
+
+	/**
+	 * Runs the baseline's {@code setupSql} statements in order. The
+	 * {@code executeSQL} tool reports a failure as text, not as an MCP error, so a
+	 * statement counts as successful only when the result says
+	 * {@code SQL executed successfully}. A failing optional statement is logged
+	 * and skipped; any other failure throws, so the baseline does not run against
+	 * a database that is not in the state it expects.
+	 *
+	 * @param statements the statements to run
+	 * @param runner     executes one statement
+	 * @param logger     setup log
+	 * @throws IllegalStateException when a non-optional statement fails
+	 */
+	static void runSetupSql(List<Baseline.SetupSql> statements, SqlRunner runner, SetupLogger logger) {
+		for (Baseline.SetupSql statement : statements) {
+			String label = statement.server() + ": " + statement.sql(); //$NON-NLS-1$
+			String failure;
+			try {
+				String result = runner.run(statement.server(), statement.sql());
+				failure = result != null && result.contains("SQL executed successfully") ? null : result; //$NON-NLS-1$
+			} catch (Exception e) {
+				failure = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+			}
+			if (failure == null) {
+				logger.log("[skilltest] setupSql ok - " + label); //$NON-NLS-1$
+			} else if (statement.optional()) {
+				logger.log("[skilltest] setupSql (optional) failed, skipped - " + label + " -> " + failure); //$NON-NLS-1$ //$NON-NLS-2$
+			} else {
+				throw new IllegalStateException("setupSql failed - " + label + " -> " + failure); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+		}
 	}
 
 	/**

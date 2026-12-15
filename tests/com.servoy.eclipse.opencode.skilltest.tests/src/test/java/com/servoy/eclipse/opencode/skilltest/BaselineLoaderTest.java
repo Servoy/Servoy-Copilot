@@ -178,6 +178,53 @@ class BaselineLoaderTest {
 	}
 
 	@Nested
+	class SetupSqlParsing {
+
+		private String sidecarWithPrecondition(String preconditionBody) {
+			return "{"
+					+ "\"id\":\"sq\",\"title\":\"sq\",\"active\":true,\"export\":\"export.json\","
+					+ "\"promptOverride\":\"p\",\"maxAttempts\":1,\"timeoutSeconds\":180,"
+					+ "\"precondition\":" + preconditionBody + "}";
+		}
+
+		@Test
+		@DisplayName("parses setupSql statements in order, with optional defaulting to false")
+		void parsesStatements(@TempDir Path root) throws IOException {
+			File folder = writeBaseline(root, "sq", sidecarWithPrecondition("{\"solution\":\"s\",\"setupSql\":["
+					+ "{\"server\":\" udm \",\"sql\":\"ALTER TABLE companies DROP COLUMN bait\",\"optional\":true},"
+					+ "{\"server\":\"udm\",\"sql\":\"ALTER TABLE companies ADD COLUMN bait VARCHAR(10)\"}]}"),
+					GOLDEN_EXPORT);
+
+			List<Baseline.SetupSql> sql = BaselineLoader.load(folder).setupSql();
+
+			assertEquals(List.of(
+					new Baseline.SetupSql("udm", "ALTER TABLE companies DROP COLUMN bait", true),
+					new Baseline.SetupSql("udm", "ALTER TABLE companies ADD COLUMN bait VARCHAR(10)", false)), sql);
+		}
+
+		@Test
+		@DisplayName("skips setupSql entries without a server or sql, and non-object entries")
+		void skipsIncompleteEntries(@TempDir Path root) throws IOException {
+			File folder = writeBaseline(root, "sq", sidecarWithPrecondition("{\"solution\":\"s\",\"setupSql\":["
+					+ "{\"sql\":\"ALTER TABLE a ADD COLUMN b INT\"},"
+					+ "{\"server\":\"udm\",\"sql\":\"  \"},"
+					+ "\"ALTER TABLE a ADD COLUMN c INT\","
+					+ "{\"server\":\"udm\",\"sql\":\"ALTER TABLE a ADD COLUMN d INT\"}]}"),
+					GOLDEN_EXPORT);
+
+			assertEquals(List.of(new Baseline.SetupSql("udm", "ALTER TABLE a ADD COLUMN d INT", false)),
+					BaselineLoader.load(folder).setupSql());
+		}
+
+		@Test
+		@DisplayName("setupSql is empty when the precondition declares none")
+		void emptyWhenAbsent(@TempDir Path root) throws IOException {
+			File folder = writeBaseline(root, "sq", sidecarWithPrecondition("{\"solution\":\"s\"}"), GOLDEN_EXPORT);
+			assertTrue(BaselineLoader.load(folder).setupSql().isEmpty());
+		}
+	}
+
+	@Nested
 	class EffectivePrompt {
 
 		@Test

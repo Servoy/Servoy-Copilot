@@ -519,6 +519,7 @@ public final class BaselineLoader {
 		Baseline.Source source = null;
 		List<String> cleanProjects = List.of();
 		List<Baseline.Input> inputs = List.of();
+		List<Baseline.SetupSql> setupSql = List.of();
 		JsonNode precondition = root.get("precondition"); //$NON-NLS-1$
 		if (precondition != null) {
 			solution = optText(precondition, "solution"); //$NON-NLS-1$
@@ -526,6 +527,7 @@ public final class BaselineLoader {
 			source = parseSource(precondition.get("source")); //$NON-NLS-1$
 			cleanProjects = stringArray(precondition.get("cleanProjects")); //$NON-NLS-1$
 			inputs = parseInputs(precondition.get("inputs")); //$NON-NLS-1$
+			setupSql = parseSetupSql(precondition.get("setupSql")); //$NON-NLS-1$
 		}
 
 		Baseline.Compare compare = parseCompare(root.get("compare")); //$NON-NLS-1$
@@ -538,8 +540,43 @@ public final class BaselineLoader {
 		SessionTranscript golden = loadExport(new File(folder, exportName));
 
 		return new Baseline(id, title, active, promptOverride, agent, model, maxAttempts, timeoutSeconds, solution,
-				source, cleanProjects, inputs, fixture, compare, expected, jsUnitVerify, acceptanceVerify, budgets,
-				golden);
+				source, cleanProjects, inputs, setupSql, fixture, compare, expected, jsUnitVerify, acceptanceVerify,
+				budgets, golden);
+	}
+
+	/**
+	 * Parses the {@code precondition.setupSql} block (SVY-21955): SQL statements
+	 * the runner executes before replay. Shape:
+	 *
+	 * <pre>
+	 * "setupSql": [
+	 *   { "server": "udm", "sql": "ALTER TABLE companies DROP COLUMN skilltest_bait", "optional": true },
+	 *   { "server": "udm", "sql": "ALTER TABLE companies ADD COLUMN skilltest_bait VARCHAR(10)" }
+	 * ]
+	 * </pre>
+	 *
+	 * Entries without a {@code server} or {@code sql} are skipped.
+	 *
+	 * @param node the {@code setupSql} JSON node (may be {@code null})
+	 * @return the parsed statements (never {@code null}; empty when none)
+	 */
+	static List<Baseline.SetupSql> parseSetupSql(JsonNode node) {
+		List<Baseline.SetupSql> result = new ArrayList<>();
+		if (node == null || !node.isArray()) {
+			return result;
+		}
+		for (JsonNode entry : node) {
+			if (entry == null || !entry.isObject()) {
+				continue;
+			}
+			String server = optText(entry, "server"); //$NON-NLS-1$
+			String sql = optText(entry, "sql"); //$NON-NLS-1$
+			if (server == null || server.isBlank() || sql == null || sql.isBlank()) {
+				continue;
+			}
+			result.add(new Baseline.SetupSql(server.trim(), sql.trim(), entry.path("optional").asBoolean(false))); //$NON-NLS-1$
+		}
+		return result;
 	}
 
 	/**
