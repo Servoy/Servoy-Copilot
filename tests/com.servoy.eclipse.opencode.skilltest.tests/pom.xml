@@ -14,6 +14,8 @@
 	<packaging>eclipse-test-plugin</packaging>
 
 	<build>
+		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
+		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
@@ -22,12 +24,58 @@
 					<skip>true</skip>
 				</configuration>
 			</plugin>
-			<!-- Default lifecycle: SKIP tests. This module is in the parent <modules>
-			     only so the skilltest Jenkins job can select it with -pl; it must NOT run
-			     anything in the main (developer_ai_plugin) 'clean install' build - launching
-			     a test runtime there failed the whole build. The real skill-test scenarios
-			     run ONLY via the 'integration' profile below. (The pure-logic unit tests are
-			     run from the IDE; they are not part of the CI lifecycle.) -->
+			<!-- the unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime and without an LLM -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>${surefire-plugin-version}</version>
+				<dependencies>
+					<dependency>
+						<groupId>org.apache.maven.surefire</groupId>
+						<artifactId>surefire-junit-platform</artifactId>
+						<version>${surefire-plugin-version}</version>
+					</dependency>
+				</dependencies>
+				<executions>
+					<!-- the eclipse-test-plugin lifecycle only binds tycho-surefire:test, so bind plain surefire explicitly -->
+					<execution>
+						<id>plainjunit-tests</id>
+						<phase>test</phase>
+						<goals>
+							<goal>test</goal>
+						</goals>
+					</execution>
+				</executions>
+				<configuration>
+					<!-- Every class of the project is handed to JUnit, which finds the tests by their @Test.
+					     Each test sits in the package of the class it tests (package-private access, no bridge classes). -->
+					<includes>
+						<include>**/*.java</include>
+					</includes>
+					<!-- The tests that need a running workbench and a real LLM: they run only on request
+					     (SkillTestCiRunnerTest in the skilltest Jenkins job through the 'integration' profile below). -->
+					<excludes>
+						<exclude>**/SkillTestCiRunnerTest.java</exclude>
+						<exclude>**/SkillScenarioIntegrationTest.java</exclude>
+						<exclude>**/AbstractSkillScenarioTest.java</exclude>
+					</excludes>
+					<!-- Test against the host bundle's compiled CLASSES, not its packaged jar.
+					     The parent pom signs every module's jar (maven-jarsigner-plugin), and a test class that
+					     lives in a production package is unsigned, so the JVM refuses to mix it with the signed
+					     classes of that package: "signer information does not match signer information of other
+					     classes in the same package". Exclude the jar and put target/classes of the host bundle on
+					     the classpath instead. The host is built before this module in the reactor. -->
+					<classpathDependencyExcludes>
+						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.opencode.skilltest</classpathDependencyExclude>
+					</classpathDependencyExcludes>
+					<additionalClasspathElements>
+						<additionalClasspathElement>${project.basedir}/../../bundles/com.servoy.eclipse.opencode.skilltest/target/classes</additionalClasspathElement>
+					</additionalClasspathElements>
+					<argLine>-Xms128m -Xmx512m -ea</argLine>
+				</configuration>
+			</plugin>
+			<!-- tycho-surefire always starts an OSGi runtime: skipped in the main build, used only by the
+			     'integration' profile below for the real skill-test scenarios. -->
 			<plugin>
 				<groupId>org.eclipse.tycho</groupId>
 				<artifactId>tycho-surefire-plugin</artifactId>
@@ -128,6 +176,14 @@
 			</properties>
 			<build>
 				<plugins>
+					<!-- the skilltest job runs only the real scenarios; the unit tests already run in the main build -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<skip>true</skip>
+						</configuration>
+					</plugin>
 					<!-- Extract ONLY application_server/** from the Servoy tarball. The IDE
 					     bundles are NOT taken from the tarball (that is what broke the old
 					     approach); tycho-surefire resolves them from the target platform. -->
