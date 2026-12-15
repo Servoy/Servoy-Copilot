@@ -124,85 +124,114 @@ both wrappers (`SwtBrowserWrapper` / `ChromiumWrapper`) in `com.servoy.eclipse.u
 
 ## Testing
 
-### Test bundles
+### Test projects
 
-- `com.servoy.eclipse.opencode.tests` - OSGi fragment of the opencode bundle, split into
-  `...opencode.tests.plainjunit` (pure JUnit, no OSGi runtime; covers `McpConfigWriter`,
-  `OpencodeFolderCreatorJob` helpers, `OpencodeIndexIgnorer` and the `.tomcat` BFF -
-  `OpencodeChatServletTest`, `OpencodeChatServletGuardTest`, `ServicesProviderTest`) and
-  `...opencode.tests.integrationpde` (needs the OSGi container, e.g. `SkillsZipExtractorTest`).
-- `com.servoy.eclipse.developer.mcp.tests` — OSGi fragment of the developer.mcp bundle,
-  source in `src/test/java/`. **Pure JUnit 5/6 (Jupiter).** Both plain unit tests and
-  integration tests that need a running Eclipse workbench + Servoy App Server.
-  `...plainjunit.auth.BearerTokenAuthenticationFilterTest` covers the SVY-21688 per-request
-  `/dev_mcp` gate (loopback → `@servoy.com` internal bypass → `GENAI_API_KEY` entitlement →
-  bearer token, all denies a bare 404 with no `WWW-Authenticate`/`Allow` header and no body),
-  faking the internal-user decision via the `isServoyInternalUser()` seam and driving
-  `GENAI_API_KEY` as a save/restored system property, over both `service()` and `doFilter()`.
+Tests are separated by **project**, not by package and not by class-name suffix. In both kinds the
+test class is in the **package of the class it tests**; an integration test is in
+`<that package>.integration`. The build hands every class of a test project to JUnit, which runs the
+classes that carry Jupiter test annotations (`@Test`, `@ParameterizedTest`, ...): nothing selects tests
+by package or by name, there are no `@Suite`/`AllXxxTests` classes, and nothing is registered anywhere.
 
-### Jupiter conventions (developer.mcp.tests)
+- **Unit tests** - the fragment `<bundle>.tests` (`Fragment-Host:` the bundle under test):
+  - `com.servoy.eclipse.opencode.tests`: `McpConfigWriter`, `OpencodeFolderCreatorJob` helpers,
+    `OpencodeIndexIgnorer`, `SkillsZipExtractor`, the `.tomcat` BFF (`OpencodeChatServlet*Test`,
+    `ServicesProviderTest`).
+  - `com.servoy.eclipse.developer.mcp.tests`: the MCP servers and services (guards, validation,
+    delegation through a seam + mock, result formatting). E.g. `auth.BearerTokenAuthenticationFilterTest`
+    covers the SVY-21688 per-request `/dev_mcp` gate (loopback -> `@servoy.com` internal bypass ->
+    `GENAI_API_KEY` entitlement -> bearer token; all denies are a bare 404), through the `getApiKey()`
+    and `isServoyInternalUser()` seams.
+  - `com.servoy.eclipse.opencode.skilltest.tests`: the skill-test logic (matchers, loaders, reports,
+    history, trends); no workbench and no LLM.
+  - They run in every build, on a flat classpath without an OSGi runtime (plain surefire).
+- **Integration tests** - the project `<bundle>.integration.tests`, package
+  `<package of the class>.integration`, public API only:
+  - `com.servoy.eclipse.opencode.integration.tests` (starts no application server; e.g.
+    `SkillsZipExtractorIntegrationTest`, `OpencodeChatServletPromptTest`, `OpencodeChatServletRealOpencodeTest`);
+  - `com.servoy.eclipse.developer.mcp.integration.tests` (a full Servoy Developer with the application server).
+  - They start a full workbench, so they run only with `-Pintegration` (the Jenkinsfile stage
+    "Integration Tests"); the normal build compiles them and runs nothing.
+- **The real skill-test scenarios** - `com.servoy.eclipse.opencode.skilltest.integration.tests`
+  (`SkillTestCiRunnerTest`): a running workbench and a real LLM. Run only by `Jenkinsfile.skilltest`
+  (`-Pintegration -Dservoy.skilltest.run=true`), never by the main build. Not listed in
+  `integration.test.projects`, but in `integration.test.projects.own.job`.
+- `com.servoy.eclipse.servoypilot.assistenttests` is reference-only (it needs the deleted servoypilot
+  bundle) and still selects by package (`unit` / `integration`); it is not part of the build described here.
+- **Shared infrastructure** of the integration tests: this repo has no support project. The
+  `*Copy` classes (`TestUtilitiesClassCopy`, `DialogGuardBaseCopy`, ...) are in
+  `com.servoy.eclipse.developer.mcp.integration.utils`, mirror servoy-eclipse's originals and are kept
+  in sync (see `AGENTS.md`).
+
+### Jupiter conventions
 
 - **Always write new tests as Jupiter** (`org.junit.jupiter.api.*`). No JUnit 4 remains.
 - Use `org.junit.jupiter.api.Assertions` directly (message-last argument order).
-- `@DisplayName` ONLY on `@Test`/`@ParameterizedTest`/`@Nested` **methods**, never on the
-  top-level class (class-level display names break Jenkins/Tycho-surefire grouping).
-- No `public` modifier needed. No silent skips (`Assumptions`/`assumeXxx`) — fix setup or
-  fail loudly. `@Test(expected=…)` → `assertThrows(...)`; `@Rule`/`ExternalResource` → a
-  JUnit 5 extension via `@ExtendWith`.
+- `@DisplayName` is allowed on test classes, `@Nested` classes and test methods: the reports use the
+  physical class name (`package.Class$Nested`) and put the display name only on the test names.
+- No `public` modifier needed. No silent skips (`Assumptions`/`assumeXxx`) - fix setup or fail loudly.
+  `@Test(expected=...)` -> `assertThrows(...)`; `@Rule`/`ExternalResource` -> a JUnit 5 extension via `@ExtendWith`.
 - SWT dialog guard: integration tests extend `TestUtilitiesClassCopy` -> `DialogGuardBaseCopy`
   (`@ExtendWith(DialogGuardRuleCopy.class)`), inherited automatically. Tests that intentionally
-  open a dialog push `TestDialogInterceptorCopy.expect(...)` first. The `*Copy` classes live in
-  `...integrationpde.utils` and mirror servoy-eclipse's originals - keep them in sync.
+  open a dialog push `TestDialogInterceptorCopy.expect(...)` first.
 - Integration tests use `TestUtilitiesClassCopy` helpers (`pumpEventsUntil`,
-  `waitForWorkspaceBuildJobs`, `waitForTitaniumuildJobs`) — never raw `Thread.sleep`. Each
+  `waitForWorkspaceBuildJobs`, `waitForTitaniumuildJobs`) - never raw `Thread.sleep`. Each
   class cleans workspace projects in `@BeforeAll deleteProjectsBeforeClass()`.
 
 ### Test class rules (same package, mocks, minimal reflection)
 
+- **Unit or integration:** a unit test with mocks first. An integration test tests the integration,
+  never one class: write one only for a complete happy flow or the bindings between components, and
+  only after the mock version was written and failed.
 - Put test classes in the **same package as the class under test** so package-private members
-  are reachable without reflection (fragment test bundles share the host classloader).
+  are reachable without reflection (the `.tests` fragment shares the host classloader).
 - Make production code testable: package-private constructor/factory for constructor injection
   of mocks, a package-private/`protected` seam for statics, or package-private visibility on the
   member. This small behaviour-preserving production change is **allowed and preferred**; do not
   ask first. Narrowest visibility only, never `public` just for a test.
 - Reflection is the last resort and **never to set `final` fields**. Justify any remaining
-  reflective helper in a comment.
-- Prefer Mockito unit tests over `integrationpde`; many existing integration tests can be mocks.
-- Fragment test modules must run plain surefire against the host's `target/classes`, not its
-  signed jar (`classpathDependencyExcludes` + `additionalClasspathElements`), otherwise a test
-  class in a production package fails with `signer information does not match`.
-  See `tests/com.servoy.eclipse.opencode.tests/pom.xml`.
-
-### Test selection (no suites)
-
-There are no `@Suite`/`AllXxxTests` aggregator classes. Tests are selected by package: put a
-new test under `...plainjunit` (headless, no OSGi) or `...integrationpde` (needs the workbench /
-OSGi container) and it is picked up automatically by the pom includes and by running the
-package or project from the IDE. Nothing needs to be registered anywhere.
+  reflective helper in a comment. An integration test never uses reflection or package-private access.
+- **No structural tests** (that a class, method, field or modifier exists or has a signature) and
+  **no brittle tests** (counting tools, methods or parameters). The one exception is metadata a
+  framework reads at runtime: one invariant test over ALL `@Tool` methods of an MCP server.
+- A `.tests` fragment tests the host's compiled classes, not its signed jar (a test class in a
+  production package is unsigned and the JVM refuses to mix it with the signed classes: "signer
+  information does not match"). The root `pom.xml` does this for every `.tests` project.
 
 ### How Maven/Tycho runs tests
 
-- `mvn verify` = headless default surefire; `mvn verify -Pintegration` = UI harness +
-  Servoy app server.
-- `pom.xml` already sets `<providerHint>junit6</providerHint>` (required — the target
-  platform contributes JUnit 4, so auto-detection otherwise picks junit4 → "No tests found"
-  for Jupiter) and package-based `<includes>` (`**/plainjunit/**`, `**/integrationpde/**`) - no `@Suite`.
+The test configuration is written once in the root `pom.xml`; a test project repeats none of it.
+- A `.tests` project sets only `test.host` (its host bundle) and names `maven-surefire-plugin`:
+  execution `unit-tests`, every class of the project, the host's `target/classes` instead of its jar,
+  the JaCoCo agent. `mvn verify` runs it; no OSGi runtime.
+- A `.integration.tests` project's `integration` profile sets `servoy.pde.tests.skip=false`, which
+  switches on the `tycho-surefire-plugin` run configured in the root pom (UI harness, product,
+  argLine, the extraction of the Servoy application server), and adds only what is its own (its bundles).
+- `integration.test.projects` (root pom) lists the integration projects run by the Jenkinsfile stage
+  "Integration Tests"; `integration.test.projects.own.job` the ones a job of their own runs. A
+  `tests/*.integration.tests` project in neither list fails the stage. A NEW integration project is
+  added to the list (and to the `<modules>`).
+- The reports use the physical class name (`JUnit5Xml30StatelessReporter`), so Jenkins groups the
+  tests by package and class (nothing under `(root)`).
+- `providerHint` `junit6` is required (the target platform contributes JUnit 4, so auto-detection
+  otherwise picks junit4 -> "No tests found" for Jupiter); it is set in the root pom.
 - Headless unit run:
   `mvn -B clean verify -pl tests/com.servoy.eclipse.developer.mcp.tests -am "-Dtycho.localArtifacts=ignore" "-Dmaven.test.failure.ignore=true"`
-- Integration: add `-Pintegration "-Dservoy_install=<path-to-parent-of-application_server>"`.
+- Integration: `mvn -B verify -Pintegration -pl bundles/com.servoy.eclipse.developer.mcp,tests/com.servoy.eclipse.developer.mcp.integration.tests -am "-Dtycho.localArtifacts=ignore"`.
 - If the target artifact isn't in `~/.m2`: first
   `mvn -B -pl launch_target_aiplugin install "-Dtycho.localArtifacts=ignore"`.
+- Coverage: `-Pcoverage-report` (root pom) merges the unit and integration exec files of all test
+  projects into each production bundle's report (`AGENTS.md`, "JaCoCo code coverage").
 
 ### Running integration tests in the IDE
 
-- `eclipse-pde_runJUnitPluginTests` — target by `className` (single or comma-separated),
+- `eclipse-pde_runJUnitPluginTests` - target by `className` (single or comma-separated),
   `methodName`, `packageName`, or none. `launcherName` reuses a saved launch config's
   classpath/VM args/bundles while overriding the test target.
 - Discover launchers with `eclipse-runner_listLaunchConfigurations`
   (`typeFilter="junit-plugin"`). On Windows use configs WITHOUT a `_mac` suffix.
 - **Known limitation:** `launcherName` + comma-separated `className` runs only one class
   per launch. Run each class in a separate call when verifying multiple.
-- These tests start Servoy Developer (~60–120 s+). The initial call likely times out; poll
+- These tests start Servoy Developer (~60-120 s+). The initial call likely times out; poll
   `eclipse-pde_getOperationStatus` with increasing waits and use `includeResults`
   (`summary`/`results`) to watch progress.
 

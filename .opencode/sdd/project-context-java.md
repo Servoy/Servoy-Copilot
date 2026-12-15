@@ -7,9 +7,9 @@ handled by the separate `/sdd-angular` command.
 
 ## SDD variant
 
-The Java/Eclipse bundles use the **sdd-java-eclipse** shared skill (Eclipse-OSGi/Tycho).
-Invoke it with the `/sdd-java` command. (The Angular `webui` frontend uses `sdd-angular` via
-`/sdd-angular`.)
+The Java/Eclipse bundles use the **sdd-java-eclipse-next** shared skill (Eclipse-OSGi/Tycho,
+the current Java test rules). Invoke it with the `/sdd-java` command. (The Angular `webui`
+frontend uses `sdd-angular` via `/sdd-angular`.)
 
 ## Technology stack
 
@@ -55,13 +55,36 @@ You are writing **OSGi bundles**, not plain Java:
 
 ## Testing
 
-- Unit tests (pure logic): a `<bundle>.tests` fragment, `eclipse-plugin` packaging,
-  `eclipse-ide_runClassTests`, class suffix `*Test`. Test in the same package as the class
-  under test, use package-private constructor injection / seams + mocks, minimal reflection,
-  never set `final` fields by reflection (see `project-context.md` "Test class rules").
-- Plugin/integration tests (needs OSGi/workspace): `eclipse-test-plugin` packaging under
-  `tests/`, `eclipse-pde_runJUnitPluginTestClass`, class suffix `*IntegrationTest`.
-- See `AGENTS.md` `## Testing` for the catalogue of existing test classes.
+Tests are separated by **project**, not by package or by class-name suffix. In both kinds the test
+class is in the package of the class it tests (an integration test in `<that package>.integration`).
+The build hands every class of a test project to JUnit, which runs the classes that carry Jupiter
+test annotations: nothing selects tests by package or by name, and nothing is registered anywhere.
+
+- **Unit tests** (pure logic, mocks): in the plugin's fragment `<bundle>.tests`
+  (`com.servoy.eclipse.opencode.tests`, `com.servoy.eclipse.developer.mcp.tests`,
+  `com.servoy.eclipse.opencode.skilltest.tests`), in the package of the class under test. Run with
+  `eclipse-ide_runJUnitTests`. They run in every build, on a flat classpath without an OSGi runtime.
+  Use package-private constructor injection / seams + mocks, minimal reflection, never set `final`
+  fields by reflection (see `project-context.md` "Test class rules").
+- **Integration tests** (need the OSGi container / the workbench): in the plugin's
+  `<bundle>.integration.tests` project (`com.servoy.eclipse.opencode.integration.tests`,
+  `com.servoy.eclipse.developer.mcp.integration.tests`), package `<package of the class>.integration`,
+  public API only (no reflection, no package-private access). Run with `eclipse-pde_runJUnitPluginTests`
+  and `-Pintegration`. Only for a complete flow or the bindings between components; a unit test with
+  mocks comes first (see `project-context.md` "Test class rules").
+- **The real skill-test scenarios** (`com.servoy.eclipse.opencode.skilltest.integration.tests`) need
+  a running workbench and a real LLM: they run only in their own Jenkins job (`Jenkinsfile.skilltest`),
+  never in the main build.
+- **Shared infrastructure** of the integration tests: this repo has no support project;
+  `developer.mcp.integration.tests` keeps the `*Copy` classes in `...developer.mcp.integration.utils`
+  (mirrors of servoy-eclipse's, kept in sync, see `AGENTS.md`).
+- **A new integration project** is added to `integration.test.projects` in the root `pom.xml`
+  (`integration.test.projects.own.job` if a job of its own runs it); the Jenkinsfile stage "Integration
+  Tests" fails when a `tests/*.integration.tests` project is in neither list.
+- Class names end in `Test`; helper and base classes do not. The name says nothing about unit or
+  integration, the project does.
+- Details and the catalogue: `AGENTS.md` "1b. Test Projects & How to Run Tests" (the test sections).
+  How the build is wired: `project-context.md` "How Maven/Tycho runs tests".
 
 ## AGENTS.md
 

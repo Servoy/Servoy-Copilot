@@ -7,9 +7,11 @@ Run the full Spec-Driven Development pipeline for the **Java / Eclipse-OSGi bund
 repository (`bundles/com.servoy.eclipse.servoypilot*`, `com.servoy.eclipse.opencode` Java side,
 `com.servoy.eclipse.developer.mcp`, etc.).
 
-These are **Eclipse-OSGi/Tycho plugin** bundles, so load and follow the **sdd-java-eclipse**
-skill (call the `skill` tool with id `sdd-java-eclipse`). That skill is the orchestrator; it
-defines every phase and the human approval gates.
+These are **Eclipse-OSGi/Tycho plugin** bundles whose Java tests follow the current Java test
+rules (unit tests in the plugin's `.tests` fragment, integration tests in its
+`.integration.tests` project), so load and follow the **sdd-java-eclipse-next** skill (call the
+`skill` tool with id `sdd-java-eclipse-next`). That skill is the orchestrator; it defines every
+phase and the human approval gates.
 
 As the skill's `PROJECT_CONTEXT`, read the repository-local file
 `.opencode/sdd/project-context-java.md` (relative to the current working directory) with the

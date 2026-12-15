@@ -41,7 +41,7 @@ This Git repository contains the following core projects/plugins:
 - **State directory:** `{eclipse-state}/opencode/` — contains `package.json`, `node_modules/`, `package_copy.json` (version sentinel), `.fullygenerated` (install marker).
 - **Config directory:** `~/.servoy/opencode/` — contains `opencode.json` (MCP + provider config) and extracted skills zip content.
 - **Update strategy:** The `@opencode/cli` version is PINNED to an exact version in `opencode/package.json` (no `^`/`~`) on purpose — opencode ships breaking API changes in patch releases, so there is **no** auto-`npm update`. On startup, if the bundle's `package.json` changed (i.e. the pin moved) → full clean `npm install`; otherwise the existing install is left as-is. Both steps are non-fatal. Moving the pin forward is done only via the `update-opencode` skill, which diffs the opencode HTTP API between the old and new version and break-checks every endpoint the Angular chat UI calls before committing.
-- **Test bundle:** `com.servoy.eclipse.opencode.tests` — fragment of the opencode bundle, plain JUnit (no OSGi runtime required). Tests `McpConfigWriter` and `OpencodeFolderCreatorJob` helpers (the latter's `OpencodeFolderCreatorJobTest` also covers `isPlaceholderBinary` — placeholder echo marker / null / missing / below-size-gate / large real binary / large-file-with-marker), the SVY-21679 guard `OpencodePnpmApprovalTest` (asserts `opencode/pnpm-workspace.yaml`'s `allowBuilds` key is exactly `@opencode/cli@<pinned>: true` matching the version pinned in `opencode/package.json`, with no stale `@opencode/cli@*` entry — fails on drift so a version bump must update the approval config in lock-step), plus the `com.servoy.eclipse.opencode.tomcat` BFF: `OpencodeChatServletTest` (route classification, upstream-path mapping, directory injection incl. spoof-prevention, static-asset path-traversal defense, hashed-asset detection, `isFileRequest`/`isBlockedApiPath`/`stripDirectoryParam`/`isForwardableRequestHeader`, body `location` overwrite), `OpencodeChatServletGuardTest` (readiness-gate / no-active-solution / port<=0 guards, the `/file` route contract, Host/Origin/Sec-Fetch-Site checks and the blocked `rest_api/fs` paths via dynamic-proxy request/response fakes), `WorkspaceFileReaderTest` (the security matrix: traversal, UNC/device/ADS/reserved names, links/junctions, `.git`, `~/.servoy`, size/binary), `OpencodeChatServletProxyHardeningTest` (fake upstream proves directory/header/body overwrite and no request for blocked paths), and `ServicesProviderTest` (`getServletInstances("")` returns one `ServletInstance` mapped to `/servoy_ai/*`; non-root contexts register nothing).
+- **Tests:** `com.servoy.eclipse.opencode.tests` - fragment of the opencode bundle, the unit tests (plain JUnit, no OSGi runtime): `McpConfigWriter`, `OpencodeFolderCreatorJob` helpers (incl. `isPlaceholderBinary`), the SVY-21679 guard `OpencodePnpmApprovalTest` (asserts `opencode/pnpm-workspace.yaml`'s `allowBuilds` key is exactly `@opencode/cli@<pinned>: true` matching the version pinned in `opencode/package.json`, with no stale `@opencode/cli@*` entry - fails on drift, so a version bump must update the approval config in lock-step), plus the `com.servoy.eclipse.opencode.tomcat` BFF (`OpencodeChatServletTest`, `OpencodeChatServletGuardTest`, `WorkspaceFileReaderTest` - the security matrix: traversal, UNC/device/ADS/reserved names, links/junctions, `.git`, `~/.servoy`, size/binary -, `OpencodeChatServletProxyHardeningTest`, `ServicesProviderTest`). The tests that need the OSGi container or a real opencode are in `com.servoy.eclipse.opencode.integration.tests` (`SkillsZipExtractorIntegrationTest`, `OpencodeChatServletPromptTest`, `OpencodeChatServletRealOpencodeTest`). See "1b. Test Projects & How to Run Tests".
 
 #### Angular chat frontend — `com.servoy.eclipse.opencode/webui/`
 
@@ -165,23 +165,36 @@ is set, so it can safely stay in the production build.
 
 ## 1b. Test Projects & How to Run Tests
 
-Each test project (e.g `com.servoy.eclipse.opencode.tests`, `com.servoy.eclipse.developer.mcp.tests`) has it's tests split between plain JUnit tests and plugin PDE integration JUnit tests.
+The Java tests of a bundle live in two kinds of projects, separated by **project**, not by package and not by class-name suffix. In both, a test class is in the **package of the class it tests**:
 
-- if you want to run **all the tests** in a project, use the plugin PDE integration JUnit test way of running (as the plain tests should run fine with that as well) as specified below and give only the project as a target parameter to the MCP tool.
-- **suite classes are not used**: there are no `@Suite`/`AllXxxTests` aggregator classes in these projects anymore — so that they don't go out of date & running a package or the whole project directly executes each test class exactly once
-- all tests use **JUnit 5/6 (Jupiter) APIs**
-- **Package placement is based on what the code under test needs, not what the test method itself calls directly.** `SkillsZipExtractorTest` lives in `integrationpde` even though its own test methods don't touch OSGi APIs — `SkillsZipExtractor`/`OpenCodeUtil` transitively call `com.servoy.eclipse.opencode.Activator.getInstance()`, which returns `null` outside a running OSGi container, so the test only passes under the PDE/workbench runner. When deciding where a test belongs, check what the code it exercises needs, not just the test body.
-- **Maven wiring:** has the same `plainjunit`/`integrationpde` tycho-surefire split and `-Pintegration` profile as `com.servoy.eclipse.developer.mcp.tests` (see "Maven wiring" below), and is included in the Jenkinsfile's `-Pintegration -pl` list.
+| Test type | Project | Package | Runner | Needs |
+|-----------|---------|---------|--------|-------|
+| Unit test (the default) | `<bundle>.tests`, a fragment of the bundle (`Fragment-Host:`) | the package of the class under test | `eclipse-ide_runJUnitTests` | Nothing - no OSGi container, no live workspace; what the code reaches of those is mocked |
+| Integration test | `<bundle>.integration.tests` | `<package of the class under test>.integration` | `eclipse-pde_runJUnitPluginTests` + a saved launcher | Eclipse workbench + OSGi container: a test Servoy Developer is started (`ResourcesPlugin`, `Display`, `ServoyModelManager`, extension points) |
+
+The projects (`tests/`):
+- `com.servoy.eclipse.opencode.tests` and `com.servoy.eclipse.opencode.integration.tests`;
+- `com.servoy.eclipse.developer.mcp.tests` and `com.servoy.eclipse.developer.mcp.integration.tests`;
+- `com.servoy.eclipse.opencode.skilltest.tests` (the skill-test logic: no workbench, no LLM) and `com.servoy.eclipse.opencode.skilltest.integration.tests` (the real skill-test scenarios: a running workbench and a real LLM; run only by `Jenkinsfile.skilltest`, never by the main build);
+- `com.servoy.eclipse.servoypilot.assistenttests`: reference only (it needs the deleted servoypilot bundle); it still selects by package (`unit` / `integration`) and is not part of the build.
+
+- e.g. `com.servoy.eclipse.opencode.ShutdownDiagnostics` is tested by `com.servoy.eclipse.opencode.ShutdownDiagnosticsTest` in `com.servoy.eclipse.opencode.tests`; the integration tests of the opencode bundle are in `com.servoy.eclipse.opencode.integration.tests`, e.g. package `com.servoy.eclipse.opencode.integration`.
+- A unit test sits in the fragment of the bundle that **contains the class under test**, so it reaches package-private members without reflection (a fragment shares the classloader of its own host only).
+- **Unit test with mocks first.** When the code under test reaches OSGi, the workspace or the model (also transitively, e.g. `Activator.getInstance()`, which is `null` outside OSGi), mock that dependency. An integration test is for a complete flow or the bindings between components, never for the behaviour of one class, and uses the public API only. The detailed rules (reflection, structural tests, allowed production changes for testability) are in the SDD skill `sdd-java-eclipse-next` (`phases/test-gen.md`).
+- **Selection by annotation:** the build hands every class of a test project to JUnit (`**/*.java`), which runs the classes with Jupiter test annotations; a class name selects nothing. Name a test class after its class with the suffix `Test` (convention). Shared helpers and base classes carry no test annotation.
+- **suite classes are not used**: there are no `@Suite`/`AllXxxTests` aggregator classes - so that they don't go out of date & running a package or the whole project directly executes each test class exactly once.
+- all tests use **JUnit 6 (Jupiter) APIs**; no `plainjunit` / `integrationpde` packages any more (the old layout).
+- if you want to run **all the tests** of a bundle, run its two projects: the unit tests with the plain runner, the integration tests with the PDE runner.
 
 **Polling:** Tests could take a long time to run. If the tool times out saying the tests are still running, poll with `eclipse-pde_getOperationStatus` using increasing wait times (e.g. 5 s, 10 s, 20 s, you decide) to reduce token usage between checks. While an operation is still running, `getOperationStatus` also surfaces intermediate `summary` and `results` — you can request those to see if everything is ok using `includeResults` to see how many tests have passed/failed so far, without waiting for the whole run. You can also check console output and the progress of what was already tested.
 
-### Plain Junit tests located in a package with **`.plainjunit`** subfix and it's subpackages
+### Unit tests - the bundle's `<bundle>.tests` fragment
 
-These tests use no live Eclipse workspace or OSGi container — pure Java, reflection, and mocking.
+These tests use no live Eclipse workspace or OSGi container - pure Java and mocking.
 
-**Runner:** Plain JUnit tool (`eclipse-ide_runJUnitTests`). When you want to run only plain JUnit tests, it is much faster to use the plain JUnit runner.
+**Runner:** Plain JUnit tool (`eclipse-ide_runJUnitTests`). When you want to run only the unit tests, it is much faster to use the plain JUnit runner.
 **Coverage while writing tests:** add `withCoverage: "true"` to `runJUnitTests` (also accepted by `eclipse-pde_runJUnitPluginTests`). The result's `coverage.report` lists per source file the uncovered and partly covered lines (EclEmma, current workspace source) in seconds; use it to find untested branches and to check that a test reaches the path it claims. It covers only the classes you ran, so its "Overall" figure is not the bundle coverage: that comes from the Maven recipe in "JaCoCo code coverage" below.
-**Target to test** give it the `projectName` and the `packageName` or `className` or ... that you want to test, according to the available parameters. When running all tests in a package, make sure you pick the correct parent package to run (don't give it packages like `com.servoy.eclipse.developer.mcp.integrationpde.utils` if they have no tests, just utility methods). For example if you want to run all plain junit tests from project `com.servoy.eclipse.developer.mcp.tests` then give the project and package `com.servoy.eclipse.developer.mcp.plainjunit` as parameters.
+**Target to test** give it the `projectName` and the `packageName` or `className` or ... that you want to test, according to the available parameters. The package is the production package of the classes under test, e.g. project `com.servoy.eclipse.developer.mcp.tests` + package `com.servoy.eclipse.developer.mcp.servers`. Don't give it a package that only holds helpers: it has no tests.
 
 #### Troubleshooting: JUnit 6 `NoSuchMethodError` (e.g. `Namespace.getParts()`)
 
@@ -193,73 +206,75 @@ java.lang.NoSuchMethodError: 'java.util.List org.junit.jupiter.api.extension.Ext
 **Root cause:** The `org.eclipse.dltk.javascript.rhino` workspace project (or others) used to bundle an older `junit-jupiter-api-5.x.jar` in its `test-libs/` folder. When PDE builds the flat classpath for a plain JUnit launch, it includes all workspace project dependencies — including rhino's test-libs. The older 5.x API jar appears earlier on the classpath than the target platform's 6.x jar, causing version conflicts.
 **Fix:** Open `org.eclipse.dltk.javascript.rhino` → Java Build Path → Libraries tab → remove or uncheck the `test-libs/junit-jupiter-api-*.jar`, `test-libs/junit-4.*.jar`, and `test-libs/hamcrest-*.jar` entries. Alternatively, remove the `test-libs` folder from rhino's `.classpath` entirely. The test sources can also be removed from the Source tab if rhino tests are not being developed.
 
-### Plugin PDE integration JUnit tests are located in a package with **`.integrationpde`** subfix and it's subpackages
+### Integration tests - the bundle's `<bundle>.integration.tests` project
 
 These tests require a full Eclipse workbench (Servoy Developer, that also includes the Servoy App Server). They use `ResourcesPlugin`, `Display`, `ServoyModelManager`, etc.
 
 **Runner:** Plugin PDE JUnit tool (`eclipse-pde_runJUnitPluginTests`).
 
 **Parameters:**
-- **Use the existing launch configuration matching the Servoy branch your workspace is built against as `launcherName`: `/com.servoy.eclipse.developer.mcp.tests/PDEIntegrationTestsBaseCopy-release.launch` (Servoy `release` branch) or `/com.servoy.eclipse.developer.mcp.tests/PDEIntegrationTestsBaseCopy-lts_2026.launch` (Servoy `lts_2026` branch)** (or a copy of it from the same place that targets the correct OS you are running); that should start-up correctly a test Servoy Developer. Pick the launcher whose suffix matches the branch checked out in the other Servoy repos (servoy-eclipse, server, servoy-client, ...) in your workspace — a launcher for a different branch will select the wrong bundles/target platform. It takes a while to start, but then it should have all that is needed for plugin PDE intgration JUnit tests operational. You can use `eclipse-runner_listLaunchConfigurations` (with `typeFilter="junit-plugin"`) to discover the available saved launch configurations. On Windows, use the configuration **without** a `_mac` suffix.
-- **Target to test** give it just the `projectName` to run all tests in that project (both plainjunit and integrationpde), or the `projectName` and the `packageName` or `className` or ... that you want to test, according to the available parameters. When running all tests in a package, make sure you pick the correct parent package to run. For example if you want to run all integrationpde junit tests from project `com.servoy.eclipse.developer.mcp.tests` then give the project and package `com.servoy.eclipse.developer.mcp.integrationpde` as parameters. When you only need to verify a specific class after a code change, pass `launcherName` + `projectName` + `className`
+- **Use the existing launch configuration matching the Servoy branch your workspace is built against as `launcherName`: `/com.servoy.eclipse.developer.mcp.integration.tests/PDEIntegrationTestsBaseCopy-release.launch` (Servoy `release` branch) or `/com.servoy.eclipse.developer.mcp.integration.tests/PDEIntegrationTestsBaseCopy-lts_2026.launch` (Servoy `lts_2026` branch)** (or a copy of it from the same place that targets the correct OS you are running); that should start-up correctly a test Servoy Developer. Pick the launcher whose suffix matches the branch checked out in the other Servoy repos (servoy-eclipse, server, servoy-client, ...) in your workspace - a launcher for a different branch will select the wrong bundles/target platform. It takes a while to start, but then it should have all that is needed for plugin PDE intgration JUnit tests operational. You can use `eclipse-runner_listLaunchConfigurations` (with `typeFilter="junit-plugin"`) to discover the available saved launch configurations. On Windows, use the configuration **without** a `_mac` suffix.
+- **Target to test** give it the `projectName` to run all tests in that integration project, or the `projectName` and the `packageName` (a `<package>.integration` package) or `className`. When you only need to verify a specific class after a code change, pass `launcherName` + `projectName` + `className`.
 - There are other parameters that can be used to tweak the launcher if needed.
 
-**Polling:** these tests start the Servoy Developer (integrationpde ones) & typically take 60–120 s or more due to a long time starting it up - and the initial MCP call will likely time out before they finish. So use the polling mechanism described above.
+**Polling:** these tests start the Servoy Developer & typically take 60-120 s or more due to a long time starting it up - and the initial MCP call will likely time out before they finish. So use the polling mechanism described above.
 
 #### Cross-repo shared launchers: `PDEIntegrationTestsBaseCopy-<servoy-branch>`
 
 The old `AllDeveloperMcpIntegrationTests.launch` / `AllDeveloperMcpIntegrationTests_mac.launch` files have been **deleted** from this project, along with the `AllDeveloperMcpTests`, `AllDeveloperMcpIntegrationTests`, `AllWpmTests`, and `AllDeveloperMcpJupiterUnitTests` suite classes themselves — this project no longer has any `@Suite`/`AllXxxTests` aggregator classes.
 
-The canonical shared JUnit Plug-in Test launch config for full-workbench PDE integration-test runs lives in **servoy-eclipse**, at `com.servoy.eclipse.core.tests/PDEIntegrationTestsBase.launch` (one file per servoy-eclipse branch).
+The canonical shared JUnit Plug-in Test launch config for full-workbench PDE integration-test runs lives in **servoy-eclipse**: on its `master` branch at `com.servoy.eclipse.integration.support/PDEIntegrationTestsBase.launch`, on the older branches where that branch keeps it (`com.servoy.eclipse.core.tests/PDEIntegrationTestsBase.launch`) - one file per servoy-eclipse branch.
 
-Servoy-Copilot's `master` branch is built against several branches of the other Servoy repos (`release`, `lts_2026`, ...), and the bundle/target-platform selections (and e.g. the JRE) differ between them. So this project keeps **one copy of the launcher per supported Servoy branch**, in `com.servoy.eclipse.developer.mcp.tests/`, named `PDEIntegrationTestsBaseCopy-<servoy-branch>.launch`:
+Servoy-Copilot's `master` branch is built against several branches of the other Servoy repos (`release`, `lts_2026`, ...), and the bundle/target-platform selections (and e.g. the JRE) differ between them. So this project keeps **one copy of the launcher per supported Servoy branch**, in `com.servoy.eclipse.developer.mcp.integration.tests/`, named `PDEIntegrationTestsBaseCopy-<servoy-branch>.launch`:
 
 | Launcher here | Servoy branch it works with | Counterpart in servoy-eclipse (on that branch) |
 |---|---|---|
-| `PDEIntegrationTestsBaseCopy-release.launch` | `release` | `com.servoy.eclipse.core.tests/PDEIntegrationTestsBase.launch` on `release` |
-| `PDEIntegrationTestsBaseCopy-lts_2026.launch` | `lts_2026` | `com.servoy.eclipse.core.tests/PDEIntegrationTestsBase.launch` on `lts_2026` |
+| `PDEIntegrationTestsBaseCopy-release.launch` | `release` | `PDEIntegrationTestsBase.launch` on `release` |
+| `PDEIntegrationTestsBaseCopy-lts_2026.launch` | `lts_2026` | `PDEIntegrationTestsBase.launch` on `lts_2026` |
 
 Each copy has the same shape as its servoy-eclipse counterpart (full `selected_workspace_bundles`/`selected_target_bundles` sets, VM args), but its `-Dproperty-file` points at this repo's own `testresources/servoy.properties` instead of servoy-eclipse's. **Keep each launcher in sync with the servoy-eclipse `PDEIntegrationTestsBase.launch` of the matching branch** when you change bundle selections, VM args, or structure — the target project/package and the property-file path are the only parts expected to differ. The per-branch launchers here are *not* meant to be merged into one: when a change applies to every supported Servoy branch, apply it to every `PDEIntegrationTestsBaseCopy-*.launch`; when it is specific to one Servoy version (e.g. a bundle that only exists there), change only that branch's launcher. When support for a new Servoy branch is added, create a new `PDEIntegrationTestsBaseCopy-<servoy-branch>.launch` from the closest existing one, and when a branch is dropped, delete its launcher.
 
-### Maven/Tycho wiring for the `plainjunit`/`integrationpde` split
+### Maven/Tycho wiring
 
-`com.servoy.eclipse.developer.mcp.tests` and `com.servoy.eclipse.opencode.tests` both have:
-- A default-build `tycho-surefire-plugin` with `<includes><include>**/plainjunit/**/*Test.java</include></includes>` — what `mvn clean verify` runs. No OSGi/Tomcat/app-server needed.
-- An `integration` Maven profile (`-Pintegration`) with `<includes><include>**/integrationpde/**/*Test.java</include></includes>`, `useUIHarness=true`, a real `product`/`application` (full workbench), and (for `developer.mcp.tests`, which needs a live app server) a `maven-antrun-plugin` step that extracts a real Servoy install from `${servoy.install.tarball.for.appserver}` before the tests run.
-- The Jenkinsfile's "Integration Tests" stage runs `mvn verify -Pintegration -pl tests/com.servoy.eclipse.developer.mcp.tests,tests/com.servoy.eclipse.opencode.tests -am`.
+The test configuration is written **once, in the root `pom.xml`**; a test project repeats none of it.
+- **Unit tests:** `maven-surefire-plugin` in the root's `pluginManagement` - execution `unit-tests`, `**/*.java` (JUnit finds the tests by their annotations), `-ea`, the JaCoCo agent, and the host bundle's `target/classes` on the classpath instead of its signed jar (a test class in a production package is unsigned; mixing it with the signed classes of that package fails with `signer information does not match`). A `.tests` `pom.xml` only sets `<test.host>` to its host bundle and names `maven-surefire-plugin`: copy `tests/com.servoy.eclipse.opencode.tests/pom.xml`. They run in every build (`mvn clean verify`; Jenkins' "Build with Tycho" stage).
+- **Integration tests:** the workbench run (`tycho-surefire-plugin`, `useUIHarness`, product/application, argLine), the extraction of a real Servoy install from `${servoy.install.tarball.for.appserver}` into `testresources/servoy_lts_extracted` (only when that tarball exists on disk - a no-op locally), the JaCoCo agent and the platform node.js bundle (`arch.extension.plugin`) are configured in the root and skipped by default (`servoy.pde.tests.skip`). A `.integration.tests` `pom.xml` only has an `integration` profile that sets it to `false` and adds what is its own (its bundles, a different argLine): copy `tests/com.servoy.eclipse.opencode.integration.tests/pom.xml` (no application server) or `tests/com.servoy.eclipse.developer.mcp.integration.tests/pom.xml` (with the application server).
+- **Which integration projects run:** the root `pom.xml` lists them in the property `integration.test.projects`; the ones a job of their own runs (the skill-test scenarios, `Jenkinsfile.skilltest`) are in `integration.test.projects.own.job`. The Jenkinsfile stage "Integration Tests" reads the list and runs `mvn verify -Pintegration -pl <the bundles>,<the list> -am`; it fails when a `tests/*.integration.tests` project of the repository is in neither list. A **new integration project** goes in the `<modules>` **and** in `integration.test.projects`.
+- **Reports:** both surefire runs use `JUnit5Xml30StatelessReporter` with the physical class name (`package.Class$Nested`), and keep the `@DisplayName` on the test names. Jenkins then groups the tests by package and class; with the display name as class name, the `@Nested` tests landed under `(root)`.
 
-Run plain tests: `mvn clean verify -pl tests/<project>`.
-Run integration tests: `mvn verify -Pintegration -pl tests/<project> -am`.
+Run unit tests: `mvn clean verify -pl tests/<project> -am`.
+Run integration tests: `mvn verify -Pintegration -pl bundles/<the bundle>,tests/<the integration project> -am` (needs the Servoy update site with the node.js bundles, which Jenkins passes with `-Dservoy.url`; run them from Eclipse with the launcher above when developing).
 But when developing, use the eclipse MCP tools for running tests as described above instead.
 
 ### No cross-repo test-project dependency; "Copy"-suffixed duplicated utility classes
 
-This project's `com.servoy.eclipse.developer.mcp.tests` was meant to depend on servoy-eclipse's `com.servoy.eclipse.core.tests`/`com.servoy.eclipse.ngclient.ui.tests` via OSGi `Require-Bundle`, to reuse the shared PDE test-infra base classes (`TestUtilitiesClass`, `ServoyRunnerTestBase`, `DialogGuardRule`, `AbstractTitaniumIntegrationTest`, etc.) instead of duplicating them. **That cross-repo dependency idea has been abandoned for now.** It only ever resolved in a live combined Eclipse workspace (both repos open together); this repo's actual Jenkins/Tycho build has no path to those bundles, since servoy-eclipse's `.tests` projects are correctly excluded from `com.servoy.eclipse.feature`'s p2 update site, and standing up a proper publish/consume pipeline for test-only bundles was judged not worth the extra Jenkins infrastructure.
+This project's integration tests were meant to depend on servoy-eclipse's shared PDE test-infra base classes (`TestUtilitiesClass`, `ServoyRunnerTestBase`, `DialogGuardRule`, `AbstractTitaniumIntegrationTest`, etc.) via OSGi `Require-Bundle`, instead of duplicating them. **That cross-repo dependency idea has been abandoned for now.** It only ever resolved in a live combined Eclipse workspace (both repos open together); this repo's actual Jenkins/Tycho build has no path to those bundles, since servoy-eclipse's test projects are correctly excluded from `com.servoy.eclipse.feature`'s p2 update site, and standing up a proper publish/consume pipeline for test-only bundles was judged not worth the extra Jenkins infrastructure.
 
-Instead, this project keeps its own duplicate of each shared base class, under `com.servoy.eclipse.developer.mcp.integrationpde.utils`, with a **`Copy` suffix** on every class name:
+Instead, this project keeps its own duplicate of each shared base class, in `com.servoy.eclipse.developer.mcp.integration.tests`, package `com.servoy.eclipse.developer.mcp.integration.utils`, with a **`Copy` suffix** on every class name:
 
 | Copy (here) | Original (servoy-eclipse) |
 |---|---|
-| `TestUtilitiesClassCopy` | `com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass` |
-| `ServoyRunnerTestBaseCopy` | `com.servoy.eclipse.core.tests.integration.utils.ServoyRunnerTestBase` |
-| `DialogGuardRuleCopy` | `com.servoy.eclipse.core.tests.integration.utils.DialogGuardRule` |
-| `DialogGuardBaseCopy` | `com.servoy.eclipse.core.tests.integration.utils.DialogGuardBase` |
-| `DialogExpectationCopy` | `com.servoy.eclipse.core.tests.integration.utils.DialogExpectation` |
-| `TestDialogInterceptorCopy` | `com.servoy.eclipse.core.tests.integration.utils.TestDialogInterceptor` |
-| `AbstractTitaniumIntegrationTestCopy` | `com.servoy.eclipse.ngclient.ui.tests.integrationpde.utils.AbstractTitaniumIntegrationTest` |
+| `TestUtilitiesClassCopy` | `com.servoy.eclipse.integration.support.TestUtilitiesClass` |
+| `ServoyRunnerTestBaseCopy` | `com.servoy.eclipse.integration.support.ServoyRunnerTestBase` |
+| `DialogGuardRuleCopy` | `com.servoy.eclipse.integration.support.DialogGuardRule` |
+| `DialogGuardBaseCopy` | `com.servoy.eclipse.integration.support.DialogGuardBase` |
+| `DialogExpectationCopy` | `com.servoy.eclipse.integration.support.DialogExpectation` |
+| `TestDialogInterceptorCopy` | `com.servoy.eclipse.integration.support.TestDialogInterceptor` |
+| `AbstractTitaniumIntegrationTestCopy` | `com.servoy.eclipse.ngclient.ui.integration.AbstractTitaniumIntegrationTest` |
 
-The `Copy` suffix is intentional and permanent — it's not a TODO to remove, it's how both repos' agents recognize "this class must be kept behaviorally identical to its non-`Copy` counterpart in the other repo." **Whenever you change one of these classes, make the matching edit to its counterpart in servoy-eclipse** (same method bodies, same lifecycle behavior) — each class's Javadoc cross-references its counterpart and says so explicitly.
+The `Copy` suffix is intentional and permanent - it's not a TODO to remove, it's how both repos' agents recognize "this class must be kept behaviorally identical to its non-`Copy` counterpart in the other repo." **Whenever you change one of these classes, make the matching edit to its counterpart in servoy-eclipse** (same method bodies, same lifecycle behavior) - each class's Javadoc cross-references its counterpart and says so explicitly (some Javadocs still name the counterpart's old package; the class name is the reliable key).
 
 ### Convention: where shared PDE integration-test infrastructure lives
 
-Within servoy-eclipse, shared helpers (event-pump utilities, app-server wait, dialog guard, solution-activation base classes, etc.) live in the `.tests` plugin of whichever core plugin they are conceptually closest to (e.g. solution-activation/dialog-guard helpers → `com.servoy.eclipse.core.tests`; titanium-build-specific helpers → `com.servoy.eclipse.ngclient.ui.tests`), and `.tests` projects **within that repo** depend on them via `Require-Bundle`. That convention does not cross the repo boundary — see "No cross-repo test-project dependency" above for why this repo keeps `Copy`-suffixed duplicates instead. See servoy-eclipse's `AGENTS.md` ("Integration test infrastructure" section) for the full fragment-vs-plain-plugin rationale before adding new shared infra there.
+Within servoy-eclipse, the shared helpers (event-pump utilities, app-server wait, dialog guard, solution-activation base classes, etc.) live in the plain plugin `com.servoy.eclipse.integration.support` (no tests of its own), and the `.integration.tests` projects **within that repo** depend on it via `Require-Bundle`. That convention does not cross the repo boundary - see "No cross-repo test-project dependency" above for why this repo keeps `Copy`-suffixed duplicates instead, and has no support project of its own. See servoy-eclipse's `AGENTS.md` ("Integration test infrastructure" section) for the rationale before adding new shared infra there.
 
 ### Conventions for new Jupiter tests
 
-- `@DisplayName` ONLY on `@Test`/`@ParameterizedTest`/`@Nested` **methods**, never on the top-level test class (class-level display names break Jenkins/Tycho-surefire grouping — tests land in `(root)`).
+- `@DisplayName` is allowed on test classes, `@Nested` classes and test methods: it only changes how a test is shown (the reports use the physical class name, see "Maven/Tycho wiring").
 - No `public` modifier needed on classes/methods.
-- No silent skips (`Assumptions`/`assumeXxx`) — fix setup or fail loudly.
-- `@Test(expected=…)` → `assertThrows(...)`; `@Rule`/`ExternalResource` → a JUnit 5 extension registered with `@ExtendWith`.
+- No silent skips (`Assumptions`/`assumeXxx`) - fix setup or fail loudly.
+- `@Test(expected=...)` -> `assertThrows(...)`; `@Rule`/`ExternalResource` -> a JUnit 5 extension registered with `@ExtendWith`.
+- No structural tests (that a class, method, field or modifier exists or has a signature) and no brittle tests (counting tools, methods or parameters): see `sdd-java-eclipse-next` `phases/test-gen.md`. For an MCP server, one invariant test over ALL `@Tool` methods (every tool registered, unique names, a description and `@ToolParam` descriptions) instead of counting them.
 
 ### SWT dialog guard (JUnit 5 extension)
 
@@ -269,62 +284,18 @@ Within servoy-eclipse, shared helpers (event-pump utilities, app-server wait, di
 
 > **Two-file result + format coverage (SVY-21577 follow-up):** `getFormLayout` never inlines the two heavy parts of a render. The rendered `html` is **always** written to an `htmlFile` (pretty-printed by jsoup, one element per indented line) and the computed-appearance map to an `appearanceFile` (pretty JSON, one node per line); the tool result is only a small envelope of metadata (`form`/`selector`/`viewport`/`window`/`elementCount`), the two absolute file paths and a `guidance` string. This keeps every call cheap in the model's context regardless of form size and lets the agent grep/ranged-read only the element it needs. jsoup (`org.jsoup`, already on the target platform) is imported in `com.servoy.eclipse.developer.mcp`'s `MANIFEST.MF` for the HTML pretty-printer (`FormLayoutInspectionService.prettyPrintHtml`, which falls back to the raw HTML on a parse failure). `FormLayoutToolIntegrationTest`'s `envelopeOf` helper reads both files back, folds them under the `html`/`appearance` keys the assertions use, and asserts: neither part is inlined; both files exist and are pretty-printed (`assertHtmlIsPrettyPrinted` / `assertJsonIsPrettyPrinted` — multiple physical lines + newline-anchored indentation); and the inline `guidance` names both files and carries the required points — absolute paths, pass unchanged (no `../`), pretty-printed/greppable (`assertGuidance`). `FormLayoutStyledRenderIntegrationTest`'s own `envelopeOf` folds just `appearanceFile` back under `appearance`. These fire on every successful render, so they catch a revert of the two-file split or the pretty-printer without being green-for-green. The classes are PDE/Servoy integration and run with `eclipse-pde_runJUnitPluginTests` (or `mvn verify -Pintegration`); still gated by the `/formtemplate` render prerequisite described in their Javadoc.
 
-### JaCoCo code coverage (plain-JUnit tests)
+### JaCoCo code coverage
 
-JaCoCo coverage is wired for the phase-1 **plain-JUnit** tests (the `**/plainjunit/**` forks run by plain `maven-surefire`), not yet for the forked-workbench `integrationpde` PDE tests. The recipe is deliberately split into a **capture** step (in each `.tests` module) and a **report** step (in the production bundle), run as two Maven invocations.
+JaCoCo covers the unit tests (the `.tests` fragments, plain surefire) and the integration tests (the `.integration.tests` projects, the forked workbench). The recipe is a **capture** step (in each test project, configured once in the root `pom.xml`) and a **report** step (in the production bundle), run as two Maven invocations.
 
-**1. Capture — in each `.tests` module's `pom.xml`.** Add `jacoco-maven-plugin`'s `prepare-agent` writing the agent string into a *named* property, and make the plain-surefire `<argLine>` reference it:
+**1. Capture - the root `pom.xml`.**
+- `jacoco-prepare-agent` writes the `-javaagent:...` string into the property `jacocoArgLine` and sets `destFile` to `target/jacoco.exec`. The plain-surefire `<argLine>` of `pluginManagement` references it as `@{jacocoArgLine}`. This late-evaluation reference is the whole trick: `prepare-agent` only *computes* the string, and surefire adds the agent to the fork only if its own `<argLine>` references that property (a `${...}` reference would be resolved when the pom is loaded, before `prepare-agent` runs, and stay empty). The root declares an empty default (`<jacocoArgLine></jacocoArgLine>`) so a run that does not go through `prepare-agent` still has a valid token.
+- `jacoco-prepare-agent-it` (skipped unless `servoy.pde.tests.skip` is `false`) is the agent of the integration tests: for an `eclipse-test-plugin` `prepare-agent` sets **`tycho.testArgLine`** by default, and only the `destFile` is redirected to `target/jacoco-it.exec`. The tycho/jacoco **double indirection** is required: the root defines `<additionalTestArgLine>${tycho.testArgLine}</additionalTestArgLine>` and the `tycho-surefire` `<argLine>` references `${additionalTestArgLine}`. `additionalTestArgLine` holds the *literal* string `${tycho.testArgLine}`, expanded only when the argLine is dereferenced at mojo-execution time, by which point the agent string exists. A direct reference to `${tycho.testArgLine}` is resolved too early and freezes an empty value (the agent never reaches the fork, no exec file is written).
+- **Flush caveat.** The agent is in the default `output=file`/`dumponexit=true` mode, so the exec is written when the workbench JVM shuts down **cleanly**. A fork that is hard-killed (e.g. `forkedProcessTimeoutInSeconds` fires) leaves `jacoco-it.exec` at 0 bytes; `merge` skips it harmlessly. If CI ever shows an empty `jacoco-it.exec`, escalate the agent to `output=tcpserver` plus a `jacoco:dump` goal bound to `post-integration-test` rather than relying on the shutdown hook. (The real skill-test scenarios carry no agent: `jacoco.skip` is set in their project.)
 
-```xml
-<plugin>
-  <groupId>org.jacoco</groupId>
-  <artifactId>jacoco-maven-plugin</artifactId>
-  <version>0.8.13</version>
-  <executions>
-    <execution>
-      <id>jacoco-prepare-agent</id>
-      <goals><goal>prepare-agent</goal></goals>
-      <configuration>
-        <propertyName>jacocoArgLine</propertyName>
-        <destFile>${project.build.directory}/jacoco.exec</destFile>
-      </configuration>
-    </execution>
-  </executions>
-</plugin>
-```
-```xml
-<!-- surefire plainjunit-tests execution -->
-<argLine>@{jacocoArgLine} -Xms128m -Xmx512m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED</argLine>
-```
+**2. Report - the `coverage-report` profile of the root `pom.xml`.** The `report` goal has **no** `classDirectories`/`sourceDirectories` parameters: it only analyzes *the current module's own* `target/classes` + source roots. So the report runs in the module that **owns the production classes** (`-pl bundles/...`). One plugin-level `<configuration>` serves two direct goals: `merge` reads `<fileSets>` (every `tests/*.tests/target/jacoco.exec` and `tests/*.integration.tests/target/jacoco-it.exec`; a missing file is skipped) and writes `target/jacoco-merged.exec`; `report` reads `<dataFile>` (the merged exec) and writes `target/site/jacoco/jacoco.xml` (+ html/csv). A test of one project often exercises classes of another bundle; the exec data for classes that are not in the bundle's `target/classes` is simply ignored by its report. It is a separate step because the production bundle builds *before* the test projects in the reactor order, so the exec files do not exist yet during its own lifecycle.
 
-> **This `@{jacocoArgLine}` reference is the whole trick, and the step the first servoy-eclipse attempt was missing.** `prepare-agent` only *computes* the `-javaagent:…` string and stores it in a Maven property — it does **not** inject it into the forked test JVM. Surefire adds the agent to the fork only if its own `<argLine>` **references that property**. The servoy-eclipse attempt set the property (the log even printed "jacocoArgLine set to -javaagent:…"), but its literal `<argLine>` never referenced it, so the agent was never on the fork's command line, no `jacoco.exec` was written, and every report said "Skipping JaCoCo execution due to missing execution data file." The tests running is unrelated — the agent *attach* is the missing link. Use the late-evaluation `@{...}` form (not `${...}`) so the resolved agent path reaches the fork. These modules set their own literal `<argLine>`, hence a distinct `propertyName` (`jacocoArgLine`) prepended explicitly rather than relying on the default `argLine` property.
-
-**2. Report — in the production bundle's `pom.xml`, as a `coverage-report` profile.** The `report` goal has **no** `classDirectories`/`sourceDirectories` parameters — it only ever analyzes *the current module's own* `target/classes` + source roots. So the report must run in the module that **owns the production classes**, pointed at the test module's exec file:
-
-```xml
-<profiles>
-  <profile>
-    <id>coverage-report</id>
-    <build>
-      <plugins>
-        <plugin>
-          <groupId>org.jacoco</groupId>
-          <artifactId>jacoco-maven-plugin</artifactId>
-          <version>0.8.13</version>
-          <configuration>
-            <dataFile>${project.basedir}/../../tests/<the .tests module>/target/jacoco.exec</dataFile>
-            <outputDirectory>${project.build.directory}/site/jacoco</outputDirectory>
-          </configuration>
-        </plugin>
-      </plugins>
-    </build>
-  </profile>
-</profiles>
-```
-
-It is a **separate step / profile** because the production bundle builds *before* the test module in reactor order — a report bound into the production bundle's own lifecycle would run before the exec file exists.
-
-**3. Run it (two invocations, from the repo root).** Use `-Dmaven.test.failure.ignore=true` so a pre-existing local-only test failure still lets the build reach the exec-write, and always `-Dtycho.localArtifacts=ignore`:
+**3. Run it (from the repo root).** Use `-Dmaven.test.failure.ignore=true` so a pre-existing local-only test failure still lets the build reach the exec-write, and always `-Dtycho.localArtifacts=ignore`:
 
 ```
 mvn clean verify -Dtycho.localArtifacts=ignore -Dmaven.test.failure.ignore=true \
@@ -332,32 +303,19 @@ mvn clean verify -Dtycho.localArtifacts=ignore -Dmaven.test.failure.ignore=true 
 mvn -Pcoverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report -pl bundles/com.servoy.eclipse.opencode     -Dtycho.localArtifacts=ignore -o
 mvn -Pcoverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report -pl bundles/com.servoy.eclipse.developer.mcp -Dtycho.localArtifacts=ignore -o
 ```
-Output per bundle: `target/site/jacoco/jacoco.xml` (+ html/csv) with real covered/missed numbers. The report step now runs **two** goals — `merge` (combine the exec files) then `report` — see Phase 2 below for why.
+For the integration data add a `mvn verify -Pintegration -pl bundles/<the bundle>,tests/<its integration project> -am` run between the first and the second command. Output per bundle: `target/site/jacoco/jacoco.xml` with real covered/missed numbers.
 
-**Where the production classes live depends on the test-bundle shape (see the fragment-vs-bundle note below), and that decides which module runs the report:**
-- `com.servoy.eclipse.opencode.tests` is a **fragment** → the code under test is in its **host** bundle `com.servoy.eclipse.opencode` → report runs there.
-- `com.servoy.eclipse.developer.mcp.tests` is a **plain bundle** that `Require-Bundle`s its production bundle → report runs in `com.servoy.eclipse.developer.mcp`. If one test bundle exercises several production bundles, run (or `report-aggregate`) a report per production bundle from the one `jacoco.exec`.
+**The report always runs in the production bundle, which is always the `Fragment-Host`** of its `.tests` project (all the unit test projects are fragments): `com.servoy.eclipse.opencode`, `com.servoy.eclipse.developer.mcp` and (no report yet) `com.servoy.eclipse.opencode.skilltest`.
 
-**Phase 2 (done) — coverage for the `integrationpde` PDE tests.** The forked-workbench integration tests now contribute coverage too, and the report **merges** them with the plainjunit data so the published number reflects unit + integration. The pieces:
-
-- **A second `prepare-agent` in each `.tests` module's `integration` profile** (`jacoco-prepare-agent-it`), writing to a **separate** `target/jacoco-it.exec` (so it never collides with the plainjunit `target/jacoco.exec`). For an `eclipse-test-plugin`, jacoco's `prepare-agent` sets the **`tycho.testArgLine`** property by default (not `argLine`) — this execution keeps that default and only redirects `destFile`.
-- **The tycho/jacoco double-indirection (the critical trick).** Each `integration` profile defines a property `<additionalTestArgLine>${tycho.testArgLine}</additionalTestArgLine>`, and the `tycho-surefire` `<argLine>` references `${additionalTestArgLine}` (prepended to the existing JVM args). The indirection is **required**: tycho resolves a property that `argLine` references *directly* (e.g. `${tycho.testArgLine}`) **before** `prepare-agent` runs, so a direct reference — or giving the property an empty default — freezes an empty value and the agent never reaches the fork (that is exactly why the naive first attempt wrote no exec). `additionalTestArgLine` holds the *literal* string `${tycho.testArgLine}` and is only expanded when the argLine is dereferenced at mojo-execution time, by which point the agent string exists. This is the documented Lorenzo Bettini pattern. Verified: the forked-workbench `Command line:` printed by tycho-surefire now carries `-javaagent:…=destfile=…/jacoco-it.exec`, and a clean run writes a ~400 KB `jacoco-it.exec`.
-- **Merge + report in each production bundle.** The `coverage-report` profile's single plugin-level `<configuration>` now serves two direct goals: `merge` reads `<fileSets>` (`jacoco.exec` + `jacoco-it.exec` from the sibling `.tests/target`, a missing file simply skipped) and writes `<destFile>` `target/jacoco-merged.exec`; `report` reads `<dataFile>` (= the merged exec) and ignores the fileSets. They don't conflict, so the invocation is just `jacoco:merge jacoco:report`. A plainjunit-only run still works (merge takes only `jacoco.exec`).
-- **Measured effect (local, opencode bundle):** plainjunit-only was INSTRUCTION 39.6% / LINE 35.8% / METHOD 42.2%; after merging the `integrationpde` exec it rose to INSTRUCTION 42.0% / LINE 38.4% / METHOD 45.5%. The `developer.mcp` bundle's integration suite exercises far more, so its increase on CI is larger.
-- **Flush caveat (the one real risk).** The agent is in the default `output=file`/`dumponexit=true` mode, so the exec is written when the workbench JVM shuts down **cleanly**. If the fork is hard-killed (e.g. `tycho-surefire`'s `forkedProcessTimeoutInSeconds` / a `-Dsurefire.timeout` fires) the `jacoco-it.exec` is left **0 bytes**. The poms set no fork timeout, so CI waits for a clean shutdown and the exec is written; `merge` skips a 0-byte file harmlessly. If CI ever shows an empty `jacoco-it.exec`, escalate the agent to `output=tcpserver` plus a `jacoco:dump` goal bound to `post-integration-test` (dumps over the socket before the kill) rather than relying on the shutdown hook.
-
-**Not done yet / future:** single-command packaging (a dedicated aggregate report module). The `opencode.skilltest.tests` module has no `plainjunit`/`integrationpde` tests of its own, so it has no coverage target.
-
-**On CI (Jenkinsfile).** The capture needs no CI change — the main `clean install` build runs the plainjunit tests with the agent attached, so `target/jacoco.exec` is written per `.tests` module. A dedicated **`Coverage Report`** stage (right after `Build with Tycho 5`, before `Deploy Plugin Site`) then runs the `report` goal in both production bundles and publishes the result:
+**On CI (Jenkinsfile).** The unit tests run in the main `clean verify` build with the agent attached, so `target/jacoco.exec` is written per `.tests` project. The stage **`Integration Tests`** then runs the integration projects (`-Pintegration`), which write `target/jacoco-it.exec`. The stage **`Coverage Report`** runs *after* it, on purpose, and runs `merge` + `report` in both production bundles (`-Pcoverage-report`), so the published number is **unit + integration** coverage; it publishes the result with `recordCoverage`:
 
 ```groovy
-sh 'mvn -B -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" -Pcoverage-report org.jacoco:jacoco-maven-plugin:report -pl bundles/com.servoy.eclipse.opencode,bundles/com.servoy.eclipse.developer.mcp $Dproperties'
-// post { always { recordCoverage(tools: [[parser: 'JACOCO', pattern: '**/target/site/jacoco/jacoco.xml']]) } }
+sh 'mvn -B -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" -Pcoverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report -pl bundles/com.servoy.eclipse.opencode,bundles/com.servoy.eclipse.developer.mcp $Dproperties'
+// post { always { recordCoverage(tools: [[parser: 'JACOCO', pattern: '**/target/site/jacoco/jacoco.xml']], ...) } }
 ```
 
 - `recordCoverage` needs the Jenkins **Coverage plugin** on the controller (a "No such DSL method 'recordCoverage'" error means it is missing). It gives the coverage column, trend graph and per-build diff.
-- The stage sits inside the same `when { SKILLTEST_ONLY != 'true' }` guard as the rest and is wrapped in `catchError(buildResult: 'UNSTABLE')`, so a coverage hiccup never fails the whole build.
-- It runs **before** the `Integration Tests` stage, which does not `clean`, so the plainjunit exec/report is reported before anything else touches `target`. The published number is therefore **plainjunit coverage only** (same caveat as above).
+- Each stage sits inside the same `when { SKILLTEST_ONLY != 'true' }` guard as the rest and is wrapped in `catchError(buildResult: 'UNSTABLE')`, so a coverage hiccup never fails the whole build.
 
 ### Angular webui coverage (Vitest / V8)
 
@@ -370,31 +328,15 @@ The chat UI (`bundles/com.servoy.eclipse.opencode/webui/`) has its own coverage,
 
 Run it locally from `webui/`: `pnpm run test:coverage` (writes `../target/coverage/`), or through Maven: `mvn test -pl bundles/com.servoy.eclipse.opencode -am -Dtycho.localArtifacts=ignore`. Current coverage is ~72% statements / ~72% lines over the 12 spec files.
 
-### Test-project shape: fragment vs plain bundle (and a known ergonomics wart)
+### Test-project shape
 
-The two phase-1 test modules use **different OSGi shapes**, which is worth understanding before adding a new test bundle or touching their manifests:
+Every unit test project is a **fragment** of the bundle it tests (`Fragment-Host:`), so it shares the host's classloader, inherits its dependencies and reaches package-private members; the report always runs in the host (see the JaCoCo section). An integration project is a normal bundle (`Require-Bundle:` the bundle under test) that uses the public API only. A fragment cannot be `Require-Bundle`d by another bundle: a helper that two projects share is exported by the fragment that owns it (`Export-Package`) and imported by the other (`Import-Package`), and the importing project's pom puts the owner's `target/classes` on the classpath instead of its signed jar (see the root `pom.xml`, `classpathDependencyExcludes`).
 
-| | `com.servoy.eclipse.opencode.tests` | `com.servoy.eclipse.developer.mcp.tests` |
-|---|---|---|
-| Shape | **Fragment** (`Fragment-Host: com.servoy.eclipse.opencode`) | **Plain bundle** (`Require-Bundle: com.servoy.eclipse.developer.mcp, …`) |
-| Classloader | Merges into the host — one classloader | Its own classloader |
-| Sees host internals | Yes, incl. package-private | Only the host's `Export-Package`ed API |
-| Dependencies | Inherits the host's whole set for free | Must **restate** the host's runtime deps (jackson, mcp sdk, tomcat, dltk, …) |
-| Can be `Require-Bundle`d by another bundle | **No** | Yes |
-
-**History — it was a fragment and was deliberately converted.** `com.servoy.eclipse.developer.mcp.tests` started as a fragment (commit `7ca1997`) and stayed one through the Cypress-extraction and the Jupiter migration. It was turned into a plain bundle in **commit `1f3dd4f` (SVY-21284)** for one specific reason: the sibling test project `com.servoy.eclipse.servoypilot.assistenttests` needed to reuse the shared `…integrationpde.utils` `Copy` base classes, and to do that it has to `Require-Bundle` the module that holds them — **a fragment cannot be required by another bundle**. The same commit added `Export-Package: com.servoy.eclipse.developer.mcp.integrationpde.utils` to the test bundle and widened the production bundle's own `Export-Package` so the (now separately-classloaded) tests could still reach the code under test through public API. So the long `Require-Bundle`/`Import-Package` list in `developer.mcp.tests` today is **not** "the test project tests more than the main project" — it is mostly the host's own transitive deps, re-stated because the fragment's free inheritance was lost, plus the one exported test-utils package.
-
-**The wart:** that conversion made this test bundle more annoying to maintain — its manifest now mirrors the production bundle's dependency list, and it can no longer reach package-private internals. `opencode.tests`, still a fragment, does not have this problem.
-
-**Recommended future refactor (documented, not yet done — would want its own Jira case, mirrored into servoy-eclipse):** extract the shared `Copy` base classes into their own **test-support bundle** (e.g. `com.servoy.eclipse.developer.mcp.testsupport`, `packaging=eclipse-plugin`, **test-only — must NOT be added to `com.servoy.eclipse.servoypilot.feature` / the p2 site**, same exclusion reasoning as the `.tests` projects). Then:
-- turn `developer.mcp.tests` **back into a fragment** of `com.servoy.eclipse.developer.mcp`, additionally `Require-Bundle`-ing the test-support bundle (a fragment is allowed to require other bundles — it historically required `com.servoy.eclipse.cypress`);
-- point `assistenttests` at the **test-support bundle** instead of at `developer.mcp.tests`.
-
-This removes the original forcing reason entirely: the test fragments get back the single-classloader convenience (lean manifest, package-private access), the shared infra lives in one requirable bundle, and the big dependency list is stated **once** in the test-support bundle instead of copied into every test bundle. It also makes the JaCoCo story uniform — production classes are then always in the host bundle, so the report always runs there. The `Copy`-suffix convention and the cross-repo mirroring rule (below) still apply to the classes in their new home.
+History: `com.servoy.eclipse.developer.mcp.tests` was once a plain bundle (commit `1f3dd4f`, SVY-21284), so that `assistenttests` could `Require-Bundle` the shared `Copy` classes. Those classes now live in `developer.mcp.integration.tests` and `developer.mcp.tests` is a fragment again, with a lean manifest and package-private access.
 
 ### Test strategy — prefer plain JUnit + Mockito, keep integration tests for real core collaboration
 
-**Default: test OUR code as a plain-JUnit unit test, mocking the Servoy/Eclipse core at the boundary. Use a full-workbench `integrationpde` test only when the test genuinely needs the real core.** The forked workbench is slow (minutes to boot) and every `integrationpde` test pays that cost, so each one must earn it. Crucially: **the behaviour of Servoy/Eclipse core (the persistence model, DLTK, the renderer, JSUnit, the workspace) is tested in servoy-eclipse, not here.** A test in this repo that drives the real core only to re-assert core behaviour is testing the wrong thing in the wrong place — and slowly.
+**Default: test OUR code as a plain-JUnit unit test, mocking the Servoy/Eclipse core at the boundary. Use a full-workbench integration test (the `.integration.tests` project) only when the test genuinely needs the real core.** The forked workbench is slow (minutes to boot) and every integration test pays that cost, so each one must earn it. Crucially: **the behaviour of Servoy/Eclipse core (the persistence model, DLTK, the renderer, JSUnit, the workspace) is tested in servoy-eclipse, not here.** A test in this repo that drives the real core only to re-assert core behaviour is testing the wrong thing in the wrong place — and slowly.
 
 **What "our code" is (unit-test it):** the MCP service/server layer's own logic — parameter validation, active-solution / null guards, name resolution, dispatch/routing, result formatting (the markdown/JSON a tool returns), error and "not found" messages, and pure helpers (offsets, path logic, parsing). This is reachable with a mocked model and no workbench.
 
@@ -410,22 +352,22 @@ The test subclasses the service, overrides `getServoyModel()` to return a Mockit
 
 Rules for every new or changed test (all Java test bundles):
 
-1. **Put the test class in the SAME package as the class under test** (the `.tests` fragment shares the host's classloader), so it can use package-private members directly. NEW tests go in the production package itself (e.g. `ShutdownDiagnosticsTest` in `com.servoy.eclipse.opencode`), NOT in a `plainjunit` subpackage and NOT behind a `...Access` bridge class. Existing tests under `plainjunit`/`integrationpde` may stay where they are. Which run a test belongs to: a test in the production package is a plain JUnit test (surefire includes `com/servoy/eclipse/opencode/**/*Test.java`, excluding `**/integrationpde/**`); a test that needs the full workbench goes in an `integrationpde` package and is run by the `-Pintegration` profile. Keep the surefire `includes` of a `.tests` module in step with this when adding a new production package.
+1. **Put the test class in the SAME package as the class under test** (the `.tests` fragment shares the host's classloader), so it can use package-private members directly: `ShutdownDiagnosticsTest` is in `com.servoy.eclipse.opencode`. NOT in a `plainjunit` subpackage and NOT behind a `...Access` bridge class. An integration test goes in `<that package>.integration` of the bundle's `.integration.tests` project. The project decides which run a test belongs to; the build runs every class of the project that carries Jupiter test annotations, so nothing needs to be registered and no `includes` need to be kept in step.
 2. **Make production code testable instead of reflecting into it.** Prefer, in this order: a package-private constructor / factory that takes the collaborators (constructor injection of mocks), a `protected`/package-private seam method that wraps a static call, then package-private visibility on a method/field/nested type. These are small behaviour-preserving production changes and are explicitly allowed; do NOT ask first. Use the narrowest visibility that works (package-private, not `public`), and never widen anything to `public` just for a test.
 3. **Reflection only as a last resort, and never to set `final` fields** (it breaks on newer Java). If you think you need it, first try 2. A remaining reflective helper carries a comment saying why constructor injection / seam / package access did not work.
-4. **Mock aggressively.** Many tests currently marked `integrationpde` can be unit tests with mocks (Mockito); see the test strategy above. Only keep an integration test for a real render, runtime, DLTK, database or workspace path.
-5. **Test against compiled classes, not jars.** The parent pom signs every module jar (`maven-jarsigner-plugin`). A test class in a production package is unsigned, and the JVM refuses to load an unsigned class into a package whose other classes come from a signed jar (`SecurityException: signer information does not match signer information of other classes in the same package`). Therefore the plain-surefire config of a fragment test module must load the host bundle's `target/classes` and exclude its jar: `classpathDependencyExcludes` + `additionalClasspathElements` (see `tests/com.servoy.eclipse.opencode.tests/pom.xml`). Give every new fragment test module the same setup. `developer.mcp.tests` is a plain bundle, cannot see package-private members, and is unaffected.
+4. **Mock aggressively.** Many integration tests can be unit tests with mocks (Mockito); see the test strategy above. Only keep an integration test for a real render, runtime, DLTK, database or workspace path.
+5. **Test against compiled classes, not jars.** The parent pom signs every module jar (`maven-jarsigner-plugin`). A test class in a production package is unsigned, and the JVM refuses to load an unsigned class into a package whose other classes come from a signed jar (`SecurityException: signer information does not match signer information of other classes in the same package`). The root `pom.xml` therefore makes every `.tests` project load the host bundle's `target/classes` and exclude its jar (`classpathDependencyExcludes` + `additionalClasspathElements`); a `.tests` pom only sets `test.host`.
 
-**When a test MUST stay `integrationpde`** — it needs at least one of these *real* things, which cannot be honestly mocked without rebuilding the core:
+**When a test MUST stay an integration test** — it needs at least one of these *real* things, which cannot be honestly mocked without rebuilding the core:
 - a real `FlattenedSolution` / persistence model walked or mutated (form inheritance, relations, valuelists, rename/duplicate that lands on disk/model and is then asserted);
 - a real render / embedded browser (`/formtemplate`, FormLayout, FormPreview, show-form-in-browser);
 - a real JSUnit / SmartClient / debug runtime launch;
 - real DLTK resolution against real `.js` sources (script context, call-hierarchy offsets, script resolver);
 - a real database / app-server, real workspace resources, Eclipse markers/quick-fixes, local history.
 
-**When to split a test:** if an `integrationpde` test today asserts BOTH a guard/validation/formatting detail AND the real end-to-end result, move the former to a unit test (mock seam) and keep a thin integration happy-path for the latter. Net effect: far fewer workbench starts, much faster CI, same real coverage (unit + integration are merged into one JaCoCo report — see the JaCoCo section).
+**When to split a test:** if an integration test today asserts BOTH a guard/validation/formatting detail AND the real end-to-end result, move the former to a unit test (mock seam) and keep a thin integration happy-path for the latter. Net effect: far fewer workbench starts, much faster CI, same real coverage (unit + integration are merged into one JaCoCo report — see the JaCoCo section).
 
-**Heuristic inventory of the current `developer.mcp` `integrationpde` tests** (confirm per class when you actually tackle it — the final call is made by reading the test body, not the name):
+**Heuristic inventory of the `developer.mcp` integration tests** (confirm per class when you actually tackle it — the final call is made by reading the test body, not the name):
 - *Stay integration (real render / runtime / model-mutation / DLTK / db):* `FormLayout*`, `FormPreviewServiceTest`, `ShowFormInBrowserIntegrationTest`, `FormInteractiveElementsIntegrationTest`, `FormSpecBehaviourIntegrationTest`, `JSUnitRunner*` / `RunTestMethodIntegrationTest` / `AddTestMethodIntegrationTest` / `CreateTestFileIntegrationTest`, `CypressFormTestingIntegrationTest`, `CreateArtifactsIntegrationTest` / `CreateSolutionIntegrationTest` / `CreateFormEventsWiringIntegrationTest`, `RenamePersistIntegrationTest`, `PersistDuplicateIntegrationTest`, `DatabaseToolsIntegrationTest`, `SecurityToolsIntegrationTest`, `MenuToolsIntegrationTest`, `ScriptContextServiceIntegrationTest` / `CodeContextServiceIntegrationTest` / `ServoyScriptResolverIntegrationTest`, `CodeAnalysisIntegrationTest`, `FormNavigationGraphServiceIntegrationTest` / `GetNavigationPathIntegrationTest`, `ServoyMediaServer*IntegrationTest`, `ServoyWpmServerIntegrationTest`, `ServoyI18nServerIntegrationTest`, `ServoyGitServerIntegrationTest`, `ContextServerHistoryIntegrationTest`, `RunningClientExecutionIntegrationTest`, `E2EToolsIntegrationTest`, `ServoyIdeServer*IntegrationTest`.
 - *Split — move guards/validation/dispatch/formatting to unit, keep a thin real happy-path:* the `*Server*` wrappers (`ServoyDevServer*`, `ServoyCoderServerIntegrationTest`, `ServoySolutionServiceIntegrationTest`, `ValidationToolsIntegrationTest`, `DocumentationToolsIntegrationTest`), and the own-logic portions of the services above (as done for `CodeAnalysisService`).
 - *Already has the pure parts as plain JUnit* (leave the integration test for the real path): `GitService*` (temp-repo), `CodeEditingService*`, `FormNavigationGraph`/`NavigationGraph` algorithm, `FormSpecModelBuilder*`, `HandlerEffectRecognizer`, `ResolvedElementsProcessor`, the `*ValidatorService` classes, `FormLocatorService`.
@@ -436,7 +378,7 @@ Roll this out per service/server as its own reviewed change (production seam + u
 
 This repository's tests exist to test **Copilot's own code** — the MCP service/server layer: parameter parsing, dispatch/routing, validation and guards, result/JSON/markdown formatting, error and "not found" messages, and pure helpers. **Servoy core is a mocked dependency, not a thing we test here.** The persistence model, DLTK, the renderer, JSUnit, the workspace, the spec providers — their real behaviour is tested in **servoy-eclipse**. A call this repo makes against Servoy core inside an integration test is, conceptually, a test that *should live in servoy-eclipse*, not here: if you find yourself asserting what the core did (the column really got the right type, the relation really resolved), that assertion belongs in core's own suite.
 
-So the balance is deliberate and lopsided: **the large majority of tests are plain-JUnit unit tests with Servoy core mocked at the boundary, and only a small, hand-picked set of happy-flow `integrationpde` tests exercise the genuinely-unmockable end-to-end paths** (one real render, one real solution activation, one real table create, one real git working tree, one JSUnit launch — enough to prove the wiring, not to re-test core). When you add coverage, the default question is "can I reach this branch by mocking core?", and the answer is usually yes.
+So the balance is deliberate and lopsided: **the large majority of tests are plain-JUnit unit tests with Servoy core mocked at the boundary, and only a small, hand-picked set of happy-flow integration tests exercise the genuinely-unmockable end-to-end paths** (one real render, one real solution activation, one real table create, one real git working tree, one JSUnit launch — enough to prove the wiring, not to re-test core). When you add coverage, the default question is "can I reach this branch by mocking core?", and the answer is usually yes.
 
 #### The mock boundary is WIDE — do not stamp a class "integration" too early
 
@@ -452,7 +394,7 @@ The only things that genuinely stay integration are where the *behaviour itself 
 
 #### New tests default to unit; integration shrinks to a thin drift canary
 
-For any NEW work: write the plain-JUnit-with-mocks test FIRST and make it cover as much own logic as the seams allow — that is where coverage comes from. Then ask whether a *single, simple* `integrationpde` test is still warranted, and keep it deliberately minimal: its job is no longer coverage, it is a **canary** that one real end-to-end path still works, so we notice if Eclipse/DLTK/Servoy core drifts from what the unit tests mock (a changed `getEvaluationEngine()` signature, a different `IScriptEvaluationResult` shape, a renderer or marker-API change). One happy path per concern is enough; the exhaustive branch/option/error matrix belongs in the unit tests. This means the integration suite should get **smaller and simpler over time**, not larger — as own logic moves to units, delete or thin the integration tests that only re-assert core behaviour, leaving one canary each. When a class is blocked from mocking because a core type is `final`/unmockable, that is a servoy-core Jira case to make it mockable (see below), not a reason to write more integration.
+For any NEW work: write the plain-JUnit-with-mocks test FIRST and make it cover as much own logic as the seams allow — that is where coverage comes from. Then ask whether a *single, simple* integration test is still warranted, and keep it deliberately minimal: its job is no longer coverage, it is a **canary** that one real end-to-end path still works, so we notice if Eclipse/DLTK/Servoy core drifts from what the unit tests mock (a changed `getEvaluationEngine()` signature, a different `IScriptEvaluationResult` shape, a renderer or marker-API change). One happy path per concern is enough; the exhaustive branch/option/error matrix belongs in the unit tests. This means the integration suite should get **smaller and simpler over time**, not larger — as own logic moves to units, delete or thin the integration tests that only re-assert core behaviour, leaving one canary each. When a class is blocked from mocking because a core type is `final`/unmockable, that is a servoy-core Jira case to make it mockable (see below), not a reason to write more integration.
 
 #### The seam is the default, not a special case
 
@@ -470,17 +412,17 @@ protected IDeveloperServoyModel getServoyModel() {
 
 Sometimes core can't be mocked cleanly: a `final` class (e.g. `FormSpecModel`), `final` getters (e.g. `DefaultProblem`), or an awkwardly-typed accessor (`PropertyDescription.getType()`). When that blocks a unit test, the right move is **not** to hack around it here (no bytecode tricks, no contorted real-instance construction just to satisfy a mock) — it is to **raise a Jira case against Servoy core** to make the type mockable (an interface, a non-final method, a factory seam). Until then, cover what you can with the mockable part and leave the rest to the thin integration happy-path, and note the limitation in the test. The goal is that core becomes progressively easier to mock, so this repo's tests stay fast and core-free.
 
-#### Running the `integrationpde` tests locally
+#### Running the integration tests locally
 
 The full-workbench integration tests need a real Servoy **application server** (Tomcat + drivers + solution activation); on CI the Jenkinsfile extracts one from a tarball, but locally you must supply one. Point the integration profile's expected location at a real install with a junction, then run Maven (or the Eclipse PDE runner):
 
 ```
 # one-time: junction the extract dir the integration profile expects at a real install
-mklink /J tests\com.servoy.eclipse.developer.mcp.tests\testresources\servoy_lts_extracted  D:\installs\<version>
+mklink /J tests\com.servoy.eclipse.developer.mcp.integration.tests\testresources\servoy_lts_extracted  D:\installs\<version>
 
 # mvn — MUST list the production bundle in -pl (not just -am) so the tests compile against the
 # reactor bundle, not the older published one; scope with -Dtest to one class while iterating
-mvn clean verify -Pintegration -pl bundles/com.servoy.eclipse.developer.mcp,tests/com.servoy.eclipse.developer.mcp.tests -am \
+mvn clean verify -Pintegration -pl bundles/com.servoy.eclipse.developer.mcp,tests/com.servoy.eclipse.developer.mcp.integration.tests -am \
     -Dtycho.localArtifacts=ignore -Dmaven.test.failure.ignore=true -Dtest=<SomeIntegrationTest>
 ```
 
