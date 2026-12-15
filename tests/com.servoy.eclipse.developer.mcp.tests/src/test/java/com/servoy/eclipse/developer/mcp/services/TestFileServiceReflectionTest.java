@@ -43,8 +43,8 @@ public class TestFileServiceReflectionTest
 	@BeforeEach
 	public void setUp() throws Exception
 	{
-		// the constructor is package-private (singleton guard), the test is in the same package
-		service = new TestFileService();
+		// TestFileService is a stateless singleton: the constructor is private
+		service = TestFileService.getInstance();
 
 
 
