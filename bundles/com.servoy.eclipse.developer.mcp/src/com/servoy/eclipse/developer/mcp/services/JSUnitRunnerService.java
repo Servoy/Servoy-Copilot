@@ -24,6 +24,10 @@ import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.debug.core.ILaunch;
 import org.eclipse.debug.core.ILaunchConfiguration;
 import org.eclipse.debug.core.ILaunchManager;
@@ -39,6 +43,7 @@ import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.jsunit.actions.RunJSUnitHandler;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.test.TestTarget;
+import com.servoy.eclipse.model.util.SerialRule;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
@@ -294,6 +299,11 @@ public class JSUnitRunnerService
 	}
 
 	/**
+	 * Launches the tests of {@code target}, waits for the results and then waits (at most
+	 * {@link #TEST_CLIENT_CLOSE_TIMEOUT_MS}) until the core "Running unit tests" job has finished its test client
+	 * cleanup, so a solution switch right after the run does not hit a half-closed client (SVY-21858).
+	 * Must not run on the SWT UI thread (it polls with {@code Thread.sleep}, uses {@code Display.syncExec} and joins a job).
+	 *
 	 * @return the test run session if it was found; and the boolean is true if the session finished running; false if it was stopped after the timeout
 	 */
 	private RunResult runForTarget(TestTarget target, int timeoutSeconds) throws CoreException, InterruptedException
@@ -305,13 +315,14 @@ public class JSUnitRunnerService
 		// and the tool call waits until someone clicks it (SVY-21659). The error markers are
 		// reported in the tool result instead (errorMarkerNote).
 		LaunchPromptSuppressor prompts = getLaunchPromptSuppressor();
+		RunResult result;
 		prompts.acquire();
 		try
 		{
 			ILaunch launch = config.launch(ILaunchManager.RUN_MODE, null);
 			try
 			{
-				return waitForSessionByLaunch(launch, timeoutSeconds * 1000L);
+				result = waitForSessionByLaunch(launch, timeoutSeconds * 1000L);
 			}
 			finally
 			{
@@ -330,8 +341,58 @@ public class JSUnitRunnerService
 		}
 		finally
 		{
+			// the prompts only need suppressing around our own launch, not while waiting below
 			prompts.release();
 		}
+		// the core job still runs its cleanup (close solution, logout) after the last result, also after a timeout
+		if (!waitForTestClientClosed(TEST_CLIENT_CLOSE_TIMEOUT_MS))
+		{
+			ServoyLog.logWarning("JSUnit runner: the test client was still closing " + TEST_CLIENT_CLOSE_TIMEOUT_MS +
+				" ms after the test run; returning the result anyway (SVY-21858)", null);
+		}
+		return result;
+	}
+
+	/**
+	 * How long {@link #runForTarget} waits, after the last result arrived, for the core "Running unit tests" job to
+	 * finish its test client cleanup (close solution, logout, stopTesting; SVY-21858). The cleanup takes ~1 s plus
+	 * the solution close/logout; 30 s covers a slow machine but never hangs the tool call.
+	 */
+	private static final long TEST_CLIENT_CLOSE_TIMEOUT_MS = 30_000L;
+
+	/**
+	 * Waits until {@link SerialRule#INSTANCE} is free, i.e. until the core "Running unit tests" job (which runs with
+	 * that rule, including its cleanup) has finished, by scheduling a no-op job with the same rule and joining it.
+	 * Must not be called while holding a scheduling rule or on the UI thread.
+	 * <p>
+	 * Limit: the core "Running unit tests" job is only scheduled from inside the "Starting unit test client" job. When a
+	 * run times out before the client even started, this no-op job can run between the two and return too early;
+	 * that result is already an error, so this is accepted.
+	 *
+	 * @param timeoutMs the maximum time to wait
+	 * @return true if the core job had finished within the timeout, false otherwise
+	 * @throws InterruptedException if the waiting thread is interrupted
+	 */
+	private static boolean waitForTestClientClosed(long timeoutMs) throws InterruptedException
+	{
+		Job job = new Job("Waiting for the JSUnit test client to close")
+		{
+			@Override
+			protected IStatus run(IProgressMonitor monitor)
+			{
+				return Status.OK_STATUS;
+			}
+		};
+		job.setSystem(true);
+		job.setRule(SerialRule.INSTANCE);
+		job.schedule();
+		boolean done = job.join(timeoutMs, null);
+		if (!done)
+		{
+			// a waiting job that is cancelled is removed from the queue, so it never runs later
+			job.cancel();
+		}
+		return done;
 	}
 
 	/** Seam: the prompt suppressor used around each launch, shared by all runs. */

@@ -14,15 +14,27 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.awt.EventQueue;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.jobs.IJobChangeEvent;
+import org.eclipse.core.runtime.jobs.Job;
+import org.eclipse.core.runtime.jobs.JobChangeAdapter;
 import org.eclipse.swt.widgets.Display;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.servoy.eclipse.developer.mcp.integration.utils.ServoyRunnerTestBaseCopy;
 import com.servoy.eclipse.developer.mcp.integration.utils.TestUtilitiesClassCopy;
 import com.servoy.eclipse.developer.mcp.services.JSUnitRunnerService;
+import com.servoy.eclipse.model.util.SerialRule;
 
 /**
  * Layer 3 integration tests for {@link JSUnitRunnerService}.
@@ -159,6 +171,101 @@ public class JSUnitRunnerIntegrationTest extends ServoyRunnerTestBaseCopy {
 		// null scope = ALL: single-session output, same as testActiveSolution_runAll.
 		assertTrue(result.contains("All 1 test(s) passed!"),
 				"Output must contain the all-passed footer");
+	}
+
+	// -----------------------------------------------------------------------
+	// SVY-21858: switching the active solution right after a run must not hit
+	// a half-closed test client ("Running unit tests" error).
+	// -----------------------------------------------------------------------
+
+	private static final String RUNNING_UNIT_TESTS_JOB = "Running unit tests";
+
+	@Test
+	@DisplayName("runTests returns only after the test client closed, so an immediate solution switch gives no 'Running unit tests' error")
+	public void runTests_thenSwitchSolutionImmediately_noRunningUnitTestsError() throws Exception {
+		List<IJobChangeEvent> errors = new CopyOnWriteArrayList<>();
+		List<IJobChangeEvent> finished = new CopyOnWriteArrayList<>();
+		JobChangeAdapter listener = new JobChangeAdapter() {
+			@Override
+			public void done(IJobChangeEvent event) {
+				if (!RUNNING_UNIT_TESTS_JOB.equals(event.getJob().getName()))
+					return;
+				finished.add(event);
+				if (event.getResult() != null && event.getResult().getSeverity() == IStatus.ERROR)
+					errors.add(event);
+			}
+		};
+		Job.getJobManager().addJobChangeListener(listener);
+		try {
+			List<String> stillScheduled = new CopyOnWriteArrayList<>();
+			String result = runOnBackgroundThread(() -> {
+				String r = runner.runTests("ALL", TIMEOUT_SECONDS);
+				// snapshot right when runTests returned: the core job must already be done (the fix)
+				for (Job job : Job.getJobManager().find(null))
+					if (RUNNING_UNIT_TESTS_JOB.equals(job.getName()))
+						stillScheduled.add(job.getName() + " state=" + job.getState());
+				return r;
+			});
+			assertPassedSingleRun(result);
+			// guards the name-based checks: if core renamed the job, they would pass without testing anything
+			assertFalse(finished.isEmpty(), "No job named '" + RUNNING_UNIT_TESTS_JOB + "' finished during the run");
+			assertTrue(stillScheduled.isEmpty(), "'" + RUNNING_UNIT_TESTS_JOB
+					+ "' job still scheduled/running when runTests returned: " + stillScheduled);
+
+			// switch the active solution immediately: none, then back. Activator's IActiveProjectListener
+			// calls DebugClientHandler.setSolution(...) (on AWT), which shuts down the JSUnit custom client.
+			ensureSolutionReadyAndOptionallyActive(null, true);
+			flushAwtQueue();
+			ensureActiveProject();
+			flushAwtQueue();
+
+			// wait (bounded) until no job holding SerialRule.INSTANCE is left, the same way production does
+			assertEquals("free", runOnBackgroundThread(() -> waitForSerialRule() ? "free" : "busy"),
+					"SerialRule.INSTANCE still held after the solution switch");
+			assertTrue(errors.isEmpty(), "'" + RUNNING_UNIT_TESTS_JOB + "' ended with ERROR: "
+					+ errors.stream().map(e -> String.valueOf(e.getResult())).toList());
+
+			// the next run must work as well
+			assertPassedSingleRun(runOnBackgroundThread(() -> runner.runTests("ALL", TIMEOUT_SECONDS)));
+		} finally {
+			Job.getJobManager().removeJobChangeListener(listener);
+		}
+	}
+
+	private void assertPassedSingleRun(String result) {
+		assertNotNull(result, "runTests(\"ALL\") must never return null");
+		assertFalse(result.startsWith("Error"), "runTests(\"ALL\") must not start with 'Error': " + result);
+		assertEquals(1, extractPassedCount(result), "Expected passed=1: " + result);
+		assertEquals(0, extractFailedCount(result), "Expected failed=0: " + result);
+		assertEquals(0, extractErrorCount(result), "Expected errors=0: " + result);
+		assertTrue(result.contains("All 1 test(s) passed!"), "Output must contain the all-passed footer: " + result);
+	}
+
+	/** Lets the AWT runnable that calls DebugClientHandler.setSolution run, without blocking the SWT thread. */
+	private void flushAwtQueue() throws Exception {
+		runOnBackgroundThread(() -> {
+			EventQueue.invokeAndWait(() -> {
+				// no-op: only waits for the earlier queued AWT runnables
+			});
+			return "done";
+		});
+	}
+
+	/** Joins a no-op job with SerialRule.INSTANCE; true if it ran within 60 s. Must not run on the UI thread. */
+	private static boolean waitForSerialRule() throws InterruptedException {
+		Job job = new Job("SVY-21858 test: wait for SerialRule") {
+			@Override
+			protected IStatus run(IProgressMonitor monitor) {
+				return Status.OK_STATUS;
+			}
+		};
+		job.setSystem(true);
+		job.setRule(SerialRule.INSTANCE);
+		job.schedule();
+		boolean done = job.join(60_000L, null);
+		if (!done)
+			job.cancel();
+		return done;
 	}
 
 }
