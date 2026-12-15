@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
-import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.test.TestTarget;
@@ -56,8 +55,18 @@ class JSUnitRunnerServiceSingleMethodTest {
 
 	/** Records the target instead of launching a client. */
 	private static final class CapturingRunner extends JSUnitRunnerService {
+		private final ServoyProject activeProject;
 		TestTarget target;
 		final List<String> targets = new ArrayList<>();
+
+		CapturingRunner(ServoyProject activeProject) {
+			this.activeProject = activeProject;
+		}
+
+		@Override
+		protected ServoyProject getActiveProject() {
+			return activeProject;
+		}
 
 		@Override
 		RunResult runForTarget(TestTarget t, int timeoutSeconds) {
@@ -89,12 +98,8 @@ class JSUnitRunnerServiceSingleMethodTest {
 	private String launched(String testMethodName, String scopeOrAll) {
 		IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 		when(model.getActiveProject()).thenReturn(project);
-		ServoyModelManager manager = mock(ServoyModelManager.class);
-		when(manager.getServoyModel()).thenReturn(model);
-		CapturingRunner runner = new CapturingRunner();
-		try (MockedStatic<ServoyModelManager> managers = mockStatic(ServoyModelManager.class);
-				MockedStatic<ServoyModelFinder> finder = mockStatic(ServoyModelFinder.class)) {
-			managers.when(ServoyModelManager::getServoyModelManager).thenReturn(manager);
+		CapturingRunner runner = new CapturingRunner(project);
+		try (MockedStatic<ServoyModelFinder> finder = mockStatic(ServoyModelFinder.class)) {
 			finder.when(ServoyModelFinder::getServoyModel).thenReturn(model);
 			runner.runTestMethod(testMethodName, scopeOrAll, 30);
 		}
@@ -108,12 +113,8 @@ class JSUnitRunnerServiceSingleMethodTest {
 	private List<String> sequence(Consumer<JSUnitRunnerService> calls) {
 		IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 		when(model.getActiveProject()).thenReturn(project);
-		ServoyModelManager manager = mock(ServoyModelManager.class);
-		when(manager.getServoyModel()).thenReturn(model);
-		CapturingRunner runner = new CapturingRunner();
-		try (MockedStatic<ServoyModelManager> managers = mockStatic(ServoyModelManager.class);
-				MockedStatic<ServoyModelFinder> finder = mockStatic(ServoyModelFinder.class)) {
-			managers.when(ServoyModelManager::getServoyModelManager).thenReturn(manager);
+		CapturingRunner runner = new CapturingRunner(project);
+		try (MockedStatic<ServoyModelFinder> finder = mockStatic(ServoyModelFinder.class)) {
 			finder.when(ServoyModelFinder::getServoyModel).thenReturn(model);
 			calls.accept(runner);
 		}

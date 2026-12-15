@@ -74,7 +74,7 @@ public class JSUnitRunnerService
 
 	private String runTestsInternal(String scopeOrAll, int timeoutSeconds)
 	{
-		ServoyProject activeProject = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
+		ServoyProject activeProject = getActiveProject();
 		if (activeProject == null)
 			return "Error: No active Servoy project found. Please open a Servoy solution.";
 
@@ -194,7 +194,7 @@ public class JSUnitRunnerService
 		if (testMethodName == null || testMethodName.isBlank())
 			return "Error: testMethodName must not be empty.";
 
-		ServoyProject activeProject = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
+		ServoyProject activeProject = getActiveProject();
 		if (activeProject == null)
 			return "Error: No active Servoy project found. Please open a Servoy solution.";
 
@@ -411,6 +411,12 @@ public class JSUnitRunnerService
 	private static final class SharedLaunchPrompts
 	{
 		static final LaunchPromptSuppressor INSTANCE = LaunchPromptSuppressor.forInstanceScope();
+	}
+
+	/** Seam: the active project (a plain unit test cannot load {@link ServoyModelManager}). */
+	protected ServoyProject getActiveProject()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
 	}
 
 	/** Seam: the active solution and its modules, whose error markers the launch would have prompted about. */
