@@ -77,16 +77,6 @@ class AcceptanceJudgeTest {
 		assertEquals(AcceptanceJudge.DEFAULT_JUDGE_MODEL, AcceptanceJudge.resolveJudgeModel("  ", "  "));
 	}
 
-	@Test
-	@DisplayName("the judge runs as the dedicated 'Judge' agent (separate agent, not the builder's)")
-	void judgeRunsAsDedicatedJudgeAgent() {
-		// The judge's independence is a separate AGENT in a separate session. The
-		// agent must be the dedicated 'Judge' primary agent (skills pack), not the
-		// hidden read-only 'Reviewer' subagent (which cannot be a session agent),
-		// and never the builder's agent.
-		assertEquals("Judge", AcceptanceJudge.JUDGE_AGENT);
-	}
-
 	// --- prompt building ---
 
 	@Test

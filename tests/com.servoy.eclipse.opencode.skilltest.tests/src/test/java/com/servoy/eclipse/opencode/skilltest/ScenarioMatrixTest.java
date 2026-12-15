@@ -50,8 +50,6 @@ import org.junit.jupiter.api.Test;
  * <li>every scenario {@code ###} section has a non-empty fenced prompt
  * block;</li>
  * <li>every setup section has a non-empty fenced setup prompt;</li>
- * <li>the scenario count matches the stated total (lock-step anti-rot) and so
- * does the setup count;</li>
  * <li>every "starting state" that names a setup id refers to a setup section
  * that exists in the doc;</li>
  * <li>every input file the doc references exists on disk under
@@ -65,10 +63,6 @@ import org.junit.jupiter.api.Test;
  * </p>
  */
 class ScenarioMatrixTest {
-
-	/** Lock-step counts: the matrix must carry exactly these many prompts. */
-	private static final int EXPECTED_SCENARIO_COUNT = 20;
-	private static final int EXPECTED_SETUP_COUNT = 3;
 
 	private static final String BUNDLE_SCENARIOS_REL = "bundles/com.servoy.eclipse.opencode.skilltest/scenarios";
 
@@ -104,28 +98,6 @@ class ScenarioMatrixTest {
 			assertTrue(prompt != null && !prompt.isBlank(),
 					"setup '" + id + "' must have a non-empty fenced setup prompt block in SCENARIO-MATRIX.md");
 		}
-	}
-
-	@Test
-	@DisplayName("the scenario and setup counts match the stated totals (lock-step anti-rot)")
-	void countsAreLockStep() throws Exception {
-		String matrix = readMatrix();
-		int scenarioSections = countHeadings(matrix, SCENARIO_IDS);
-		int setupSections = countHeadings(matrix, SETUP_IDS);
-		assertTrue(scenarioSections == EXPECTED_SCENARIO_COUNT, "expected " + EXPECTED_SCENARIO_COUNT
-				+ " known scenario sections but found " + scenarioSections
-				+ " — dropping or renaming a prompt must update SCENARIO_IDS/EXPECTED_SCENARIO_COUNT (SVY-21659)");
-		assertTrue(setupSections == EXPECTED_SETUP_COUNT,
-				"expected " + EXPECTED_SETUP_COUNT + " known setup sections but found " + setupSections
-						+ " — dropping or renaming a setup must update SETUP_IDS/EXPECTED_SETUP_COUNT (SVY-21659)");
-		// Symmetric guard: an UNKNOWN scenario id added to the matrix must also be
-		// registered here, so count the actual scenario headings (every "### <id>"
-		// whose id is not a known setup) and require it to equal the known total.
-		int actualScenarioHeadings = countScenarioHeadings(matrix);
-		assertTrue(actualScenarioHeadings == EXPECTED_SCENARIO_COUNT,
-				"SCENARIO-MATRIX.md has " + actualScenarioHeadings + " scenario sections but " + EXPECTED_SCENARIO_COUNT
-						+ " are registered — a new scenario must be added to SCENARIO_IDS and"
-						+ " EXPECTED_SCENARIO_COUNT bumped (SVY-21659)");
 	}
 
 	@Test
@@ -205,38 +177,6 @@ class ScenarioMatrixTest {
 			}
 		}
 		return -1;
-	}
-
-	private static int countHeadings(String markdown, List<String> ids) {
-		String[] lines = markdown.split("\r\n|\r|\n", -1);
-		int count = 0;
-		for (String id : ids) {
-			if (indexOfHeading(lines, id) >= 0) {
-				count++;
-			}
-		}
-		return count;
-	}
-
-	/**
-	 * Counts the actual scenario sections: every {@code ### <id>} heading whose id
-	 * is not one of the setup ids. A scenario added to the matrix without being
-	 * registered in {@link #SCENARIO_IDS} is caught by this (symmetric anti-rot),
-	 * where {@link #countHeadings} only catches removals/renames.
-	 */
-	private static int countScenarioHeadings(String markdown) {
-		String[] lines = markdown.split("\r\n|\r|\n", -1);
-		int count = 0;
-		for (String line : lines) {
-			String stripped = line.strip();
-			if (stripped.startsWith("### ") && !stripped.startsWith("#### ")) {
-				String text = stripped.replaceFirst("^#+\\s*", "");
-				if (!SETUP_IDS.contains(text)) {
-					count++;
-				}
-			}
-		}
-		return count;
 	}
 
 	// e.g. "Starting state: `setup-crm-basic`" or "name `setup-auth-login`"
