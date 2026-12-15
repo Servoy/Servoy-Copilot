@@ -3,7 +3,7 @@
 // Runs the real skill-test SCENARIOS from the servoy-ai-skilltest-baselines repo
 // against the real LLM. The scenarios need a running Servoy workbench (they create
 // solutions over MCP, check the live model, and run JSUnit in a SmartClient), so
-// they are launched via a tycho-surefire PDE run of the skilltest.tests project's
+// they are launched via a tycho-surefire PDE run of the skilltest.integration.tests project's
 // 'integration' profile: Tycho boots a FULLY RESOLVED workbench from the target
 // platform + reactor (so the IDE bundles resolve - unlike extracting the shipped
 // tarball product), and only application_server is taken from the tarball. The
@@ -254,7 +254,7 @@ bundles/com.servoy.eclipse.opencode.skilltest/.*''',
                                 mvn -B -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" \
                                 clean verify \
                                 -Pintegration \
-                                -pl bundles/com.servoy.eclipse.opencode,bundles/com.servoy.eclipse.developer.mcp,bundles/com.servoy.eclipse.opencode.skilltest,tests/com.servoy.eclipse.opencode.skilltest.tests \
+                                -pl bundles/com.servoy.eclipse.opencode,bundles/com.servoy.eclipse.developer.mcp,bundles/com.servoy.eclipse.opencode.skilltest,tests/com.servoy.eclipse.opencode.skilltest.integration.tests \
                                 -Dtycho.localArtifacts=ignore \
                                 -Dservoy.url=file:///data/www/latest/servoy_lts_2026/update_site/ \
                                 -Dservoy.install.tarball.for.appserver=/data/www/latest/servoy_lts_2026/servoy_linux.tar.gz \

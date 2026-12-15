@@ -124,7 +124,7 @@ pipeline {
                     }
                     boolean hasChanges = !changed.isEmpty()
                     boolean onlySkilltest = hasChanges && changed.every { p ->
-                        p.startsWith('tests/com.servoy.eclipse.opencode.skilltest.tests/') ||
+                        p.startsWith('tests/com.servoy.eclipse.opencode.skilltest.integration.tests/') ||
                         p == 'Jenkinsfile.skilltest'
                     }
                     env.SKILLTEST_ONLY = onlySkilltest.toString()

@@ -169,6 +169,7 @@
         <module>tests/com.servoy.eclipse.developer.mcp.tests</module>
         <module>tests/com.servoy.eclipse.developer.mcp.integration.tests</module>
         <module>tests/com.servoy.eclipse.opencode.skilltest.tests</module>
+        <module>tests/com.servoy.eclipse.opencode.skilltest.integration.tests</module>
     </modules>
 
 </project>

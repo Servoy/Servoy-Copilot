@@ -1,0 +1,10 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: Integration tests for com.servoy.eclipse.opencode.skilltest
+Bundle-SymbolicName: com.servoy.eclipse.opencode.skilltest.integration.tests
+Bundle-Version: 2026.3.2.qualifier
+Bundle-Vendor: Servoy
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Require-Bundle: com.servoy.eclipse.opencode.skilltest
+Import-Package: org.junit.jupiter.api
+Automatic-Module-Name: com.servoy.eclipse.opencode.skilltest.integration.tests
