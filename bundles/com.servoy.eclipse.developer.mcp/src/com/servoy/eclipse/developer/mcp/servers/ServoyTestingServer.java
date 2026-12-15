@@ -184,11 +184,13 @@ public class ServoyTestingServer
 	}
 
 	@Tool(name = "runTestMethod", description = "Runs a single named JSUnit test method in the active Servoy solution and returns its result. " +
-		"Executes the full test scope containing the method (narrowed by scopeOrAll if provided) " + "and filters results to the specified method name. " +
+		"When scopeOrAll is a form name or a global scope (file) name, ONLY that one test runs (with the setUp/tearDown of its form or scope), " +
+		"in about the time of one test plus the fixed client start-up. Always pass scopeOrAll for a single-test run: with 'ALL', no scopeOrAll or a module name, " +
+		"the whole solution/module runs and the result is filtered to the named test. " +
 		"Use runJsUnitTests to run all tests in a scope.", type = "object")
 	public String runTestMethod(
-		@ToolParam(name = "testMethodName", description = "Name of the test function to run, e.g. 'testCalculateTax'. Case-insensitive.") String testMethodName,
-		@ToolParam(name = "scopeOrAll", description = "Scope to search: a form name, module name, 'ALL', or null to run the whole solution.", required = false) String scopeOrAll,
+		@ToolParam(name = "testMethodName", description = "Name of the test function to run, e.g. 'testCalculateTax'. Matched exactly (testFoo does not also return testFooBar). Use the exact case: a different case runs the whole scope and filters.") String testMethodName,
+		@ToolParam(name = "scopeOrAll", description = "Where the test lives: a form name or a global scope name (e.g. '_baseAPI_test' or '_baseAPI_test.js'). Needed to run only that one test. A module name, 'ALL' or null runs everything in it and filters to the named test.", required = false) String scopeOrAll,
 		@ToolParam(name = "timeoutSeconds", description = "Timeout in seconds to wait for the test run to complete.", type = "integer") int timeoutSeconds)
 	{
 		try

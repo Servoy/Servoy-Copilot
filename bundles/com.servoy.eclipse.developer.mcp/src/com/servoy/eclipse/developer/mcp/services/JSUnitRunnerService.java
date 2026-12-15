@@ -47,6 +47,7 @@ import com.servoy.eclipse.model.util.SerialRule;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.ScriptMethod;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.util.Pair;
 
@@ -203,7 +204,7 @@ public class JSUnitRunnerService
 
 		try
 		{
-			TestTarget target = buildTestTarget(scopeOrAll, activeProject);
+			TestTarget target = narrowToMethod(buildTestTarget(scopeOrAll, activeProject), testMethodName, activeProject);
 			RunResult runResult = runForTarget(target, timeoutSeconds);
 
 			if (runResult.session() == null)
@@ -219,10 +220,7 @@ public class JSUnitRunnerService
 			List<ITestCaseElement> allCases = new ArrayList<>();
 			Display.getDefault().syncExec(() -> collectTestCases(runResult.session().getChildren(), allCases));
 
-			String lowerMethod = testMethodName.toLowerCase();
-			List<ITestCaseElement> matches = allCases.stream()
-				.filter(t -> t.getTestName() != null && t.getTestName().toLowerCase().contains(lowerMethod))
-				.collect(java.util.stream.Collectors.toList());
+			List<ITestCaseElement> matches = matchByName(allCases, testMethodName);
 
 			if (matches.isEmpty())
 			{
@@ -247,6 +245,14 @@ public class JSUnitRunnerService
 			Thread.currentThread().interrupt();
 			return "Error: Test run was interrupted.";
 		}
+	}
+
+	/** The test cases whose name equals {@code testMethodName} (trimmed, case-insensitive), not merely contains it. */
+	static List<ITestCaseElement> matchByName(List<ITestCaseElement> allCases, String testMethodName)
+	{
+		return allCases.stream()
+			.filter(t -> t.getTestName() != null && t.getTestName().equalsIgnoreCase(testMethodName.trim()))
+			.collect(java.util.stream.Collectors.toList());
 	}
 
 	private String formatSingleMethodResult(String methodName, List<ITestCaseElement> matches)
@@ -306,7 +312,7 @@ public class JSUnitRunnerService
 	 *
 	 * @return the test run session if it was found; and the boolean is true if the session finished running; false if it was stopped after the timeout
 	 */
-	private RunResult runForTarget(TestTarget target, int timeoutSeconds) throws CoreException, InterruptedException
+	RunResult runForTarget(TestTarget target, int timeoutSeconds) throws CoreException, InterruptedException
 	{
 		ILaunchConfiguration config = new RunJSUnitHandler().findSmartClientTestLaunchConfiguration(target);
 
@@ -486,6 +492,32 @@ public class JSUnitRunnerService
 		if (note == null || note.isBlank()) return result;
 		if (result == null || result.isBlank()) return note;
 		return result + (result.endsWith("\n") ? "\n" : "\n\n") + note;
+	}
+
+	/**
+	 * Narrows a form or global scope target to the single named test method, so that only that test (with the
+	 * setUp/tearDown of its form or scope) is launched, like running one test from the Script Unit Test view.
+	 * ALL/null and module targets, and names that are not a method of that form/scope, keep the wide target;
+	 * the result is then filtered by name.
+	 */
+	private TestTarget narrowToMethod(TestTarget target, String testMethodName, ServoyProject activeProject)
+	{
+		String methodName = testMethodName.trim();
+		Form form = target.getFormToTest();
+		if (form != null)
+		{
+			ScriptMethod method = form.getScriptMethod(methodName);
+			return method != null ? new TestTarget(form, method) : target;
+		}
+
+		Pair<Solution, String> scope = target.getGlobalScopeToTest();
+		FlattenedSolution flattenedSolution = activeProject.getEditingFlattenedSolution();
+		if (scope != null && flattenedSolution != null)
+		{
+			ScriptMethod method = flattenedSolution.getScriptMethod(scope.getRight(), methodName);
+			return method != null ? new TestTarget(scope.getRight(), method) : target;
+		}
+		return target;
 	}
 
 	private TestTarget buildTestTarget(String scopeOrAll, ServoyProject activeProject)

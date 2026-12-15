@@ -620,6 +620,14 @@ public class ServoyTestingServerTest {
 	}
 
 	@Test
+	@DisplayName("runTestMethod description no longer claims the full scope is executed (SVY-21857)")
+	public void testRunTestMethod_descriptionDoesNotClaimFullScopeRun() {
+		String desc = findToolMethod("runTestMethod").getAnnotation(Tool.class).description();
+		assertFalse(desc.contains("Executes the full test scope"), desc);
+		assertTrue(desc.contains("ONLY that one test"), desc);
+	}
+
+	@Test
 	public void testRunTestMethod_nullMethodName_returnsError() {
 		ServoyTestingServer server = new ServoyTestingServer();
 		String result = server.runTestMethod(null, "ALL", 30);

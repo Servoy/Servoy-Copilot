@@ -167,6 +167,42 @@ public class RunTestMethodIntegrationTest extends ServoyRunnerTestBaseCopy
 			+ result.substring(0, Math.min(result.length(), 200)));
 	}
 
+	/**
+	 * SVY-21857 canary: a scope-scoped single test is launched as a method-level target and only that test is
+	 * reported, not the similarly named sibling. The result is filtered by name, so the launched count itself is
+	 * not observable here.
+	 */
+	@Test
+	public void testRunTestMethod_scopeScoped_runsOnlyThatTest() throws Exception
+	{
+		String result = runOnBackgroundThread(
+			() -> runner.runTestMethod(KNOWN_PASSING_METHOD, "globals", TIMEOUT_SECONDS));
+
+		assertNotNull(result);
+		assertFalse(result.startsWith("Error:"), "got: " + result);
+		assertTrue(result.contains("Result: PASS"), "got: " + result);
+		assertFalse(result.contains(KNOWN_PASSING_METHOD + "Too"), "sibling must not be returned; got: " + result);
+	}
+
+	/**
+	 * SVY-21857 canary: a single-test run must not break running the whole scope afterwards. The fixture scope
+	 * {@code globals} has two tests, so the whole-scope run must report both, with no failure left over from the
+	 * single run.
+	 */
+	@Test
+	public void testRunTestMethod_thenRunTestsSameScope_runsAllTests() throws Exception
+	{
+		String single = runOnBackgroundThread(
+			() -> runner.runTestMethod(KNOWN_PASSING_METHOD, "globals", TIMEOUT_SECONDS));
+		assertFalse(single.startsWith("Error:"), "single run failed; got: " + single);
+		assertTrue(single.contains("Result: PASS"), "got: " + single);
+		assertFalse(single.contains(KNOWN_PASSING_METHOD + "Too"), "sibling must not be in the single result; got: " + single);
+
+		String whole = runOnBackgroundThread(() -> runner.runTests("globals", TIMEOUT_SECONDS));
+		assertFalse(whole.startsWith("Error"), "whole-scope run failed; got: " + whole);
+		assertTrue(whole.contains("All 2 test(s) passed!"), "both tests of the scope must run and pass; got: " + whole);
+	}
+
 	@Test
 	public void testRunTestMethod_unknownMethodName_returnsNotFoundError() throws Exception
 	{
@@ -214,7 +250,9 @@ public class RunTestMethodIntegrationTest extends ServoyRunnerTestBaseCopy
 			try {
 				writeProjectFile(solPrj, "globals.js",
 						"/**\n * @properties={typeid:24,uuid:\"f1e2d3c4-b5a6-7890-fedc-ba9876543210\"}\n */\n"
-							+ "function test_pilot_passesAlways() {\n\t// no-op: always passes\n}\n",
+							+ "function test_pilot_passesAlways() {\n\t// no-op: always passes\n}\n\n"
+							+ "/**\n * @properties={typeid:24,uuid:\"a1b2c3d4-e5f6-7890-abcd-ef0123456789\"}\n */\n"
+							+ "function test_pilot_passesAlwaysToo() {\n\t// similarly named sibling\n}\n",
 						monitor);
 			} catch (CoreException e) {
 				fail("Can't create the globals.js file: " + e.getMessage());
