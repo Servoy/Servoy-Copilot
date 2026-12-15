@@ -43,18 +43,23 @@ public class ServoyWpmServer
 		this.componentSpecService = componentSpecService;
 	}
 
-	@Tool(name = "searchPackages", description = "Search Servoy Package Manager (SPM) for available components, services, or layouts by keyword. Returns matching packages with name, type, description, version, and install status.")
-	public String searchPackages(
+	@Tool(name = "searchPackages", description = "Search Servoy Package Manager (SPM) for available components, services, or layouts by keyword. Returns matching packages with name, type, description, version, and install status. Returns: text, also as structuredContent {packages:[{name,displayName,packageType,description,installedVersion,latestVersion,installedIn}]}.")
+	public Object searchPackages(
 		@ToolParam(name = "query", description = "Search keywords - package name, description, or functionality (e.g. 'calendar', 'data grid', 'excel export')") String query,
 		@ToolParam(name = "packageType", description = "Filter by package type: Web-Component, Web-Service, Web-Layout, Solution, Solution-Main. Leave empty for all types.", required = false) String packageType)
 	{
 		try
 		{
 			List<ScoredPackage> results = wpmService.searchPackages(query, packageType);
+			List<java.util.Map<String, Object>> packages = new java.util.ArrayList<>();
+			for (ScoredPackage sp : results)
+			{
+				packages.add(packageData(sp.pkg));
+			}
 			if (results.isEmpty())
 			{
-				return "No packages found matching '" + query + "'" +
-					(packageType != null && !packageType.isEmpty() ? " with type '" + packageType + "'" : "") + ".";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No packages found matching '" + query + "'" +
+					(packageType != null && !packageType.isEmpty() ? " with type '" + packageType + "'" : "") + ".", com.servoy.eclipse.developer.mcp.McpToolResult.fields("packages", packages));
 			}
 
 			StringBuilder sb = new StringBuilder();
@@ -93,7 +98,7 @@ public class ServoyWpmServer
 				sb.append("\n");
 			}
 
-			return sb.toString().trim();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString().trim(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("packages", packages));
 		}
 		catch (Exception e)
 		{
@@ -133,8 +138,8 @@ public class ServoyWpmServer
 		}
 	}
 
-	@Tool(name = "getAvailableWebPackages", description = "List packages from the Servoy Package Manager (SPM) repositories that can be installed into the active solution - i.e. not yet installed, or installed but with a newer version available. Use 'onlyUpdates' to restrict to packages that have a pending update. Returns name, displayName, packageType, description and latest available version.")
-	public String getAvailableWebPackages(
+	@Tool(name = "getAvailableWebPackages", description = "List packages from the Servoy Package Manager (SPM) repositories that can be installed into the active solution - i.e. not yet installed, or installed but with a newer version available. Use 'onlyUpdates' to restrict to packages that have a pending update. Returns name, displayName, packageType, description and latest available version. Returns: text, also as structuredContent {packages:[{name,displayName,packageType,description,installedVersion,latestVersion,installedIn}]}.")
+	public Object getAvailableWebPackages(
 		@ToolParam(name = "packageType", description = "Filter by package type: Web-Component, Web-Service, Web-Layout, Solution, Solution-Main. Leave empty for all types.", required = false) String packageType,
 		@ToolParam(name = "onlyUpdates", description = "When true, returns only installed packages that have a newer version available. Default false.", required = false, type = "boolean") Boolean onlyUpdates)
 	{
@@ -143,8 +148,8 @@ public class ServoyWpmServer
 			List<JSONObject> results = wpmService.getAvailableWebPackages(packageType, onlyUpdates != null && onlyUpdates.booleanValue());
 			if (results.isEmpty())
 			{
-				return "No available packages found" +
-					(packageType != null && !packageType.isEmpty() ? " with type '" + packageType + "'" : "") + ".";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No available packages found" +
+					(packageType != null && !packageType.isEmpty() ? " with type '" + packageType + "'" : "") + ".", com.servoy.eclipse.developer.mcp.McpToolResult.fields("packages", List.of()));
 			}
 
 			StringBuilder sb = new StringBuilder();
@@ -153,7 +158,12 @@ public class ServoyWpmServer
 			{
 				appendPackageSummary(sb, pkg, true);
 			}
-			return sb.toString().trim();
+			List<java.util.Map<String, Object>> packages = new java.util.ArrayList<>();
+			for (JSONObject pkg : results)
+			{
+				packages.add(packageData(pkg));
+			}
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString().trim(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("packages", packages));
 		}
 		catch (Exception e)
 		{
@@ -161,8 +171,8 @@ public class ServoyWpmServer
 		}
 	}
 
-	@Tool(name = "getInstalledPackages", description = "List all packages (components, services, layouts, modules) currently installed in the active solution and its modules. Each entry shows the installed version and which solution/module it lives in (the 'installedIn' field) - effectively the dependency tree of installed packages.")
-	public String getInstalledPackages(
+	@Tool(name = "getInstalledPackages", description = "List all packages (components, services, layouts, modules) currently installed in the active solution and its modules. Each entry shows the installed version and which solution/module it lives in (the 'installedIn' field) - effectively the dependency tree of installed packages. Returns: text, also as structuredContent {packages:[{name,displayName,packageType,description,installedVersion,latestVersion,installedIn}]}.")
+	public Object getInstalledPackages(
 		@ToolParam(name = "packageType", description = "Filter by package type: Web-Component, Web-Service, Web-Layout, Solution, Solution-Main. Leave empty for all types.", required = false) String packageType)
 	{
 		try
@@ -170,8 +180,8 @@ public class ServoyWpmServer
 			List<JSONObject> results = wpmService.getInstalledPackages(packageType);
 			if (results.isEmpty())
 			{
-				return "No installed packages found" +
-					(packageType != null && !packageType.isEmpty() ? " with type '" + packageType + "'" : "") + ".";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No installed packages found" +
+					(packageType != null && !packageType.isEmpty() ? " with type '" + packageType + "'" : "") + ".", com.servoy.eclipse.developer.mcp.McpToolResult.fields("packages", List.of()));
 			}
 
 			StringBuilder sb = new StringBuilder();
@@ -186,7 +196,12 @@ public class ServoyWpmServer
 				}
 				sb.append("\n");
 			}
-			return sb.toString().trim();
+			List<java.util.Map<String, Object>> packages = new java.util.ArrayList<>();
+			for (JSONObject pkg : results)
+			{
+				packages.add(packageData(pkg));
+			}
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString().trim(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("packages", packages));
 		}
 		catch (Exception e)
 		{
@@ -194,8 +209,8 @@ public class ServoyWpmServer
 		}
 	}
 
-	@Tool(name = "getComponents", description = "List the web components (or web services) defined inside the installed packages, with the model property/handler/api counts for each. This is the live equivalent of reading the .spec files. Use getComponentSpec for the full property/handler detail of a single one.")
-	public String getComponents(
+	@Tool(name = "getComponents", description = "List the web components (or web services) defined inside the installed packages, with the model property/handler/api counts for each. This is the live equivalent of reading the .spec files. Use getComponentSpec for the full property/handler detail of a single one. Returns: the JSON array as text, also as structuredContent {components:[{name,displayName,packageName,categoryName,propertyCount,handlerCount,apiCount,...}]}.")
+	public Object getComponents(
 		@ToolParam(name = "packageName", description = "Restrict to a single package (e.g. 'bootstrapcomponents'). Leave empty for all packages.", required = false) String packageName,
 		@ToolParam(name = "services", description = "When true, lists web services instead of web components. Default false.", required = false, type = "boolean") Boolean services)
 	{
@@ -205,11 +220,11 @@ public class ServoyWpmServer
 			JSONArray objects = componentSpecService.listObjects(packageName, svc);
 			if (objects.length() == 0)
 			{
-				return "No " + (svc ? "services" : "components") + " found" +
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No " + (svc ? "services" : "components") + " found" +
 					(packageName != null && !packageName.isEmpty() ? " in package '" + packageName + "'" : "") +
-					". (Are the specs loaded? A solution must be active.)";
+					". (Are the specs loaded? A solution must be active.)", com.servoy.eclipse.developer.mcp.McpToolResult.fields("components", List.of()));
 			}
-			return objects.toString(2);
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(objects.toString(2), com.servoy.eclipse.developer.mcp.McpToolResult.fields("components", jsonArrayToList(objects)));
 		}
 		catch (Exception e)
 		{
@@ -217,7 +232,7 @@ public class ServoyWpmServer
 		}
 	}
 
-	@Tool(name = "getComponentSpec", description = "Return the full specification of a single web component or service: model properties (type, default, scope, allowed values, doc), handlers (events) and api functions. This is the structured .spec content needed to author a component instance in a .frm file.")
+	@Tool(name = "getComponentSpec", description = "Return the full specification of a single web component or service: model properties (type, default, scope, allowed values, doc), handlers (events) and api functions. This is the structured .spec content needed to author a component instance in a .frm file. Returns: JSON text, also as structuredContent (the same object).")
 	public String getComponentSpec(
 		@ToolParam(name = "objectName", description = "The spec name, e.g. 'bootstrapcomponents-button' (or service name when 'services' is true).") String objectName,
 		@ToolParam(name = "services", description = "When true, looks up a web service instead of a component. Default false.", required = false, type = "boolean") Boolean services)
@@ -238,7 +253,7 @@ public class ServoyWpmServer
 		}
 	}
 
-	@Tool(name = "getComponentDocs", description = "Return the documentation for a web component or service: the dedicated documentation file (_doc.js) referenced by the spec when present, plus the structured inline doc text for each property, handler and api function.")
+	@Tool(name = "getComponentDocs", description = "Return the documentation for a web component or service: the dedicated documentation file (_doc.js) referenced by the spec when present, plus the structured inline doc text for each property, handler and api function. Returns: JSON text, also as structuredContent (the same object).")
 	public String getComponentDocs(
 		@ToolParam(name = "objectName", description = "The spec name, e.g. 'bootstrapcomponents-button' (or service name when 'services' is true).") String objectName,
 		@ToolParam(name = "services", description = "When true, looks up a web service instead of a component. Default false.", required = false, type = "boolean") Boolean services)
@@ -257,6 +272,47 @@ public class ServoyWpmServer
 		{
 			throw new RuntimeException("Failed to get component docs for '" + objectName + "': " + e.getMessage(), e);
 		}
+	}
+
+	/** An org.json array as plain Java lists/maps (this org.json has no toList()), for structuredContent. */
+	private static List<Object> jsonArrayToList(JSONArray array)
+	{
+		List<Object> list = new java.util.ArrayList<>();
+		for (int i = 0; i < array.length(); i++)
+		{
+			list.add(jsonToJava(array.opt(i)));
+		}
+		return list;
+	}
+
+	private static Object jsonToJava(Object value)
+	{
+		if (value instanceof JSONArray a) return jsonArrayToList(a);
+		if (value instanceof JSONObject o)
+		{
+			java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+			for (String key : o.keySet())
+			{
+				map.put(key, jsonToJava(o.opt(key)));
+			}
+			return map;
+		}
+		return value == JSONObject.NULL ? null : value;
+	}
+
+	/** One package as data: name, displayName, type, description, installed version, latest release and where installed. */
+	private static java.util.Map<String, Object> packageData(JSONObject pkg)
+	{
+		JSONArray releases = pkg.optJSONArray("releases");
+		String latest = releases != null && releases.length() > 0 ? releases.getJSONObject(0).optString("version", null) : null;
+		return com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", pkg.optString("name", ""), "displayName", emptyToNull(pkg.optString("displayName", "")), "packageType",
+			pkg.optString("packageType", "unknown"), "description", emptyToNull(pkg.optString("description", "")), "installedVersion",
+			emptyToNull(pkg.optString("installed", "")), "latestVersion", latest, "installedIn", emptyToNull(pkg.optString("activeSolution", "")));
+	}
+
+	private static String emptyToNull(String value)
+	{
+		return value == null || value.isEmpty() ? null : value;
 	}
 
 	private static void appendPackageSummary(StringBuilder sb, JSONObject pkg, boolean showLatest)

@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,7 +57,7 @@ public class ValidationToolsIntegrationTest extends DialogGuardBaseCopy
 	@Test
 	public void testGetTarget_returnsSolutionInfo()
 	{
-		String result = devServer.getTarget();
+		String result = McpToolResult.textOf(devServer.getTarget());
 
 		assertNotNull(result);
 		// Either reports the active solution or "No active solution"
@@ -67,7 +68,7 @@ public class ValidationToolsIntegrationTest extends DialogGuardBaseCopy
 	@Test
 	public void testGetTarget_listsAvailableSolutions()
 	{
-		String result = devServer.getTarget();
+		String result = McpToolResult.textOf(devServer.getTarget());
 
 		assertNotNull(result);
 		// When solutions exist, they are listed; otherwise just the active-solution line.

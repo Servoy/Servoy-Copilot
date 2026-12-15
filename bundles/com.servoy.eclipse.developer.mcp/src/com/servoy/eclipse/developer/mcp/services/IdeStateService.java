@@ -189,6 +189,15 @@ public class IdeStateService
 
 	public String getCompilationErrors(String projectName, String severity, int maxResults, String filePattern, boolean waitForBuild)
 	{
+		return getCompilationErrorsResult(projectName, severity, maxResults, filePattern, waitForBuild).text();
+	}
+
+	/**
+	 * {@link #getCompilationErrors} with structuredContent {project, problems:[{severity, path, line, message, source, markerId}],
+	 * count, limitReached}; line is null when the marker has none. The text is unchanged.
+	 */
+	public com.servoy.eclipse.developer.mcp.McpToolResult getCompilationErrorsResult(String projectName, String severity, int maxResults, String filePattern, boolean waitForBuild)
+	{
 		if (waitForBuild)
 		{
 			long waitStart = System.currentTimeMillis();
@@ -205,6 +214,7 @@ public class IdeStateService
 		else if ("INFO".equalsIgnoreCase(severity)) severityFilter = IMarker.SEVERITY_INFO;
 
 		StringBuilder result = new StringBuilder();
+		java.util.List<java.util.Map<String, Object>> problems = new java.util.ArrayList<>();
 		result.append("# Compilation Problems\n\n");
 
 		try
@@ -214,7 +224,7 @@ public class IdeStateService
 			{
 				IProject project = getProject(projectName);
 				if (!project.exists())
-					return "Error: Project '" + projectName + "' not found.";
+					return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error: Project '" + projectName + "' not found.");
 				scope = project;
 				result.append("Project: ").append(projectName).append("\n\n");
 			}
@@ -268,6 +278,8 @@ public class IdeStateService
 				if (lineNumber > 0) result.append(":").append(lineNumber);
 				result.append("\n  ").append(message).append("\n");
 				result.append("  *(source: ").append(sourceId).append(", Marker ID: ").append(marker.getId()).append(")*\n\n");
+				problems.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("severity", severityLabel, "path", filePath, "line", lineNumber > 0 ? Integer.valueOf(lineNumber) : null,
+					"message", message, "source", sourceId, "markerId", Long.valueOf(marker.getId())));
 
 				count++;
 			}
@@ -279,10 +291,11 @@ public class IdeStateService
 		}
 		catch (CoreException e)
 		{
-			return "Error retrieving compilation errors: " + e.getMessage();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error retrieving compilation errors: " + e.getMessage());
 		}
 
-		return result.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("project", projectName == null || projectName.isBlank() ? null : projectName,
+			"problems", problems, "count", Integer.valueOf(problems.size()), "limitReached", Boolean.valueOf(problems.size() >= maxResults)));
 	}
 
 	// --- Seams (overridable for unit testing; default impls reach the real Eclipse statics) ---

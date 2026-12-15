@@ -406,7 +406,7 @@ public class ServoyDevServer {
 	// syncDbiWithDatabase tool
 	// -------------------------------------------------------------------------
 
-	@Tool(name = "syncDbiWithDatabase", description = "Synchronizes the database schema with .dbi file definitions for a given server. Creates tables that exist in .dbi files but not in the DB, reports tables that exist in the DB but have no .dbi file, and for existing tables syncs columns (add/remove/update) to match the .dbi definitions. Call after git pulls or .dbi file changes to keep the database in sync.", type = "object")
+	@Tool(name = "syncDbiWithDatabase", description = "Synchronizes the database schema with .dbi file definitions for a given server. Creates tables that exist in .dbi files but not in the DB, reports tables that exist in the DB but have no .dbi file, and for existing tables syncs columns (add/remove/update) to match the .dbi definitions. Call after git pulls or .dbi file changes to keep the database in sync. Returns: JSON text, also as structuredContent (the same object).", type = "object")
 	public String syncDbiWithDatabase(
 			@ToolParam(name = "serverName", description = "Name of the database server to synchronize.", required = true) String serverName,
 			@ToolParam(name = "tableName", description = "Table name to sync only a specific table. If not specified, syncs all tables.", required = false) String tableName) {
@@ -721,8 +721,8 @@ public class ServoyDevServer {
 	// -------------------------------------------------------------------------
 
 	@Tool(name = "getTarget", description = "Returns the currently active Servoy solution (target) in the Developer IDE. "
-			+ "Also lists all available solutions in the workspace.", type = "object")
-	public String getTarget() {
+			+ "Also lists all available solutions in the workspace. Returns: text, also as structuredContent {activeSolution,availableSolutions:[name]} (activeSolution null when none).", type = "object")
+	public Object getTarget() {
 		IDeveloperServoyModel model = getServoyModel();
 		ServoyProject activeProject = model.getActiveProject();
 
@@ -734,13 +734,17 @@ public class ServoyDevServer {
 		}
 
 		ServoyProject[] allProjects = model.getServoyProjects();
+		java.util.List<String> available = new java.util.ArrayList<>();
 		if (allProjects != null && allProjects.length > 0) {
 			sb.append("\nAvailable solutions:\n");
-			for (ServoyProject p : allProjects)
+			for (ServoyProject p : allProjects) {
 				sb.append("- ").append(p.getProject().getName()).append("\n");
+				available.add(p.getProject().getName());
+			}
 		}
 
-		return sb.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("activeSolution",
+				activeProject != null ? activeProject.getProject().getName() : null, "availableSolutions", available));
 	}
 
 	@Tool(name = "setTarget", description = "Sets the active Servoy solution (target) in the Developer IDE. "
@@ -2005,8 +2009,8 @@ public class ServoyDevServer {
 
 	@Tool(name = "generateUUID", description = "Generates one or more random UUIDv4 values in uppercase format XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX. "
 			+ "Use count > 1 when creating artifacts that require multiple UUIDs in a single operation (e.g. components in a .frm). "
-			+ "Each UUID is returned on a separate line.", type = "object")
-	public String generateUUID(
+			+ "Each UUID is returned on a separate line. Returns: the UUIDs one per line, also as structuredContent {uuids:[uuid]}.", type = "object")
+	public Object generateUUID(
 			@ToolParam(name = "count", description = "Number of UUIDs to generate. Default: 1.", required = false) String count) {
 		int n = 1;
 		if (count != null && !count.isBlank()) {
@@ -2019,23 +2023,18 @@ public class ServoyDevServer {
 		if (n < 1 || n > 100) {
 			return "Error: count must be between 1 and 100.";
 		}
-		if (n == 1) {
-			return UUID.randomUUID().toString().toUpperCase();
-		}
-		StringBuilder sb = new StringBuilder();
-		for (int i = 0; i < n; i++) {
-			if (i > 0) sb.append("\n");
-			sb.append(UUID.randomUUID().toString().toUpperCase());
-		}
-		return sb.toString();
+		java.util.List<String> uuids = new java.util.ArrayList<>(n);
+		for (int i = 0; i < n; i++)
+			uuids.add(UUID.randomUUID().toString().toUpperCase());
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(String.join("\n", uuids), com.servoy.eclipse.developer.mcp.McpToolResult.fields("uuids", uuids));
 	}
 
 	// -------------------------------------------------------------------------
 	// Database schema tools
 	// -------------------------------------------------------------------------
 
-	@Tool(name = "listTables", description = "Lists all tables in a database server. Returns table names for the specified server.", type = "object")
-	public String listTables(
+	@Tool(name = "listTables", description = "Lists all tables in a database server. Returns table names for the specified server. Returns: text, also as structuredContent {server,tables:[name]}.", type = "object")
+	public Object listTables(
 			@ToolParam(name = "serverName", description = "Database server name", required = true) String serverName) {
 		if (serverName == null || serverName.isBlank())
 			return "Error: serverName parameter is required";
@@ -2054,15 +2053,15 @@ public class ServoyDevServer {
 				result.append("(No tables found)\n");
 			for (String tableName : tables)
 				result.append("  - ").append(tableName).append("\n");
-			return result.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("server", serverName, "tables", tables));
 		} catch (Exception e) {
 			ServoyLog.logError("Error listing tables for server: " + serverName, e);
 			return "Error: " + e.getMessage();
 		}
 	}
 
-	@Tool(name = "getTableInfo", description = "Retrieves comprehensive information about a database table including columns, primary keys, types, and metadata.", type = "object")
-	public String getTableInfo(
+	@Tool(name = "getTableInfo", description = "Retrieves comprehensive information about a database table including columns, primary keys, types, and metadata. Returns: text, also as structuredContent {table,dataSource,columns:[{name,type,primaryKey,nullable}]}.", type = "object")
+	public Object getTableInfo(
 			@ToolParam(name = "serverName", description = "Database server name", required = true) String serverName,
 			@ToolParam(name = "tableName", description = "Table name", required = true) String tableName) {
 		if (serverName == null || serverName.isBlank())
@@ -2086,9 +2085,11 @@ public class ServoyDevServer {
 			result.append("Columns:\n\n");
 
 			java.util.Collection<Column> columns = table.getColumns();
+			java.util.List<java.util.Map<String, Object>> columnList = new java.util.ArrayList<>();
 			if (columns == null || columns.isEmpty()) {
 				result.append("(No columns found)\n");
-				return result.toString();
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("table", table.getSQLName(), "dataSource",
+						table.getDataSource(), "columns", columnList));
 			}
 
 			java.util.Set<String> pkNames = new java.util.HashSet<>();
@@ -2103,8 +2104,11 @@ public class ServoyDevServer {
 				result.append("   Type: ").append(col.getColumnType()).append("\n");
 				result.append("   PK: ").append(pkNames.contains(col.getName())).append("\n");
 				result.append("   Nullable: ").append(col.getAllowNull()).append("\n\n");
+				columnList.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", col.getName(), "type", String.valueOf(col.getColumnType()), "primaryKey",
+						Boolean.valueOf(pkNames.contains(col.getName())), "nullable", Boolean.valueOf(col.getAllowNull())));
 			}
-			return result.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("table", table.getSQLName(), "dataSource", table.getDataSource(),
+					"columns", columnList));
 		} catch (Exception e) {
 			ServoyLog.logError("Error getting table info: " + serverName + "." + tableName, e);
 			return "Error: " + e.getMessage();
@@ -2114,8 +2118,8 @@ public class ServoyDevServer {
 	@Tool(name = "executeSQL", description = "Executes raw SQL statements against a database server. "
 			+ "Supports DDL (CREATE, ALTER, DROP) and DML (INSERT, UPDATE, DELETE) statements. "
 			+ "For SELECT queries, returns the result set as formatted text. "
-			+ "After execution, reloads all table metadata so Servoy sees the changes.", type = "object")
-	public String executeSQL(
+			+ "After execution, reloads all table metadata so Servoy sees the changes. Returns: text, also as structuredContent: a query gives {columns:[label],rows:[[value]],rowCount,limited} (max 500 rows; values are numbers, booleans, strings or null), an update gives {rowsAffected}.", type = "object")
+	public Object executeSQL(
 			@ToolParam(name = "serverName", description = "Database server name to execute SQL against.", required = true) String serverName,
 			@ToolParam(name = "sql", description = "The SQL statement to execute.", required = true) String sql) {
 		if (serverName == null || serverName.isBlank())
@@ -2140,9 +2144,12 @@ public class ServoyDevServer {
 				int colCount = meta.getColumnCount();
 
 				StringBuilder result = new StringBuilder();
+				java.util.List<String> columnLabels = new java.util.ArrayList<>();
+				java.util.List<java.util.List<Object>> rows = new java.util.ArrayList<>();
 				for (int i = 1; i <= colCount; i++) {
 					if (i > 1) result.append(" | ");
 					result.append(meta.getColumnLabel(i));
+					columnLabels.add(meta.getColumnLabel(i));
 				}
 				result.append("\n");
 				for (int i = 1; i <= colCount; i++) {
@@ -2153,11 +2160,14 @@ public class ServoyDevServer {
 
 				int rowCount = 0;
 				while (rs.next() && rowCount < 500) {
+					java.util.List<Object> row = new java.util.ArrayList<>(colCount);
 					for (int i = 1; i <= colCount; i++) {
 						if (i > 1) result.append(" | ");
 						Object val = rs.getObject(i);
 						result.append(val == null ? "NULL" : val.toString());
+						row.add(val == null ? null : (val instanceof Number || val instanceof Boolean) ? val : val.toString());
 					}
+					rows.add(row);
 					result.append("\n");
 					rowCount++;
 				}
@@ -2166,7 +2176,8 @@ public class ServoyDevServer {
 
 				result.append("\n(").append(rowCount).append(" row(s))");
 				if (rowCount == 500) result.append(" [limited to 500 rows]");
-				return result.toString();
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("columns", columnLabels, "rows", rows, "rowCount",
+						Integer.valueOf(rowCount), "limited", Boolean.valueOf(rowCount == 500)));
 			} else {
 				java.sql.PreparedStatement ps = connection.prepareStatement(sql);
 				int affected = ps.executeUpdate();
@@ -2174,7 +2185,8 @@ public class ServoyDevServer {
 
 				server.reloadTables();
 
-				return "SQL executed successfully. Rows affected: " + affected + ". Tables reloaded.";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("SQL executed successfully. Rows affected: " + affected + ". Tables reloaded.",
+						com.servoy.eclipse.developer.mcp.McpToolResult.fields("rowsAffected", Integer.valueOf(affected)));
 			}
 		} catch (Exception e) {
 			ServoyLog.logError("executeSQL failed", e);
@@ -2536,14 +2548,16 @@ public class ServoyDevServer {
 	// Permission / Security tools
 	// -------------------------------------------------------------------------
 
-	@Tool(name = "listUsers", description = "Lists all users defined in the workspace security configuration. Returns user names and their UIDs.", type = "object")
-	public String listUsers() {
+	@Tool(name = "listUsers", description = "Lists all users defined in the workspace security configuration. Returns user names and their UIDs. Returns: text, also as structuredContent {users:[{name,uid}]}.", type = "object")
+	public Object listUsers() {
 		try {
 			com.servoy.eclipse.model.repository.WorkspaceUserManager userManager = getUserManager();
 			if (userManager == null) return "Error: User manager not available";
 
 			com.servoy.j2db.dataprocessing.IDataSet users = userManager.getUsers(getSecurityClientId());
-			if (users == null || users.getRowCount() == 0) return "No users defined.";
+			java.util.List<java.util.Map<String, Object>> userList = new java.util.ArrayList<>();
+			if (users == null || users.getRowCount() == 0)
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No users defined.", com.servoy.eclipse.developer.mcp.McpToolResult.fields("users", userList));
 
 			StringBuilder result = new StringBuilder();
 			result.append("Users (").append(users.getRowCount()).append("):\n\n");
@@ -2552,8 +2566,9 @@ public class ServoyDevServer {
 			for (int i = 0; i < users.getRowCount(); i++) {
 				Object[] row = users.getRow(i);
 				result.append("| ").append(i + 1).append(" | ").append(row[1]).append(" | ").append(row[0]).append(" |\n");
+				userList.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", String.valueOf(row[1]), "uid", String.valueOf(row[0])));
 			}
-			return result.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("users", userList));
 		} catch (Exception e) {
 			return "Error: " + e.getMessage();
 		}
@@ -2652,8 +2667,8 @@ public class ServoyDevServer {
 		}
 	}
 
-	@Tool(name = "getFormSecurity", description = "Returns current form element access rights for a given permission. Shows VIEWABLE and ACCESSIBLE flags for each element.", type = "object")
-	public String getFormSecurity(
+	@Tool(name = "getFormSecurity", description = "Returns current form element access rights for a given permission. Shows VIEWABLE and ACCESSIBLE flags for each element. Returns: text, also as structuredContent {form,permission,defaultAccess,elements:[{element,viewable,accessible,access}]}.", type = "object")
+	public Object getFormSecurity(
 			@ToolParam(name = "permissionName", description = "Permission name") String permissionName,
 			@ToolParam(name = "formName", description = "Form name") String formName,
 			@ToolParam(name = "solutionName", description = "Solution name (defaults to active solution)", required = false) String solutionName) {
@@ -2672,9 +2687,11 @@ public class ServoyDevServer {
 			StringBuilder result = new StringBuilder();
 			result.append("Form security for '").append(formName).append("' with permission '").append(permissionName).append("':\n\n");
 
+			java.util.List<java.util.Map<String, Object>> elements = new java.util.ArrayList<>();
 			if (infos == null || infos.isEmpty()) {
 				result.append("No explicit access rights set. Default access applies (VIEWABLE + ACCESSIBLE).");
-				return result.toString();
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("form", formName, "permission", permissionName,
+						"defaultAccess", Boolean.TRUE, "elements", elements));
 			}
 
 			result.append("| Element | Viewable | Accessible | Access |\n");
@@ -2685,8 +2702,11 @@ public class ServoyDevServer {
 				boolean viewable = (info.access & IRepository.VIEWABLE) != 0;
 				boolean accessible = (info.access & IRepository.ACCESSIBLE) != 0;
 				result.append("| ").append(elementName).append(" | ").append(viewable).append(" | ").append(accessible).append(" | ").append(info.access).append(" |\n");
+				elements.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("element", elementName, "viewable", Boolean.valueOf(viewable), "accessible",
+						Boolean.valueOf(accessible), "access", Integer.valueOf(info.access)));
 			}
-			return result.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("form", formName, "permission", permissionName,
+					"defaultAccess", Boolean.FALSE, "elements", elements));
 		} catch (Exception e) {
 			return "Error: " + e.getMessage();
 		}
@@ -2885,18 +2905,18 @@ public class ServoyDevServer {
 	// -------------------------------------------------------------------------
 
 	@Tool(name = "listMenus", description = "Lists all Servoy menus in the active solution and optionally its modules. "
-		+ "Returns menu names, style classes, and item counts.", type = "object")
-	public String listMenus(
+		+ "Returns menu names, style classes, and item counts. Returns: text, also as structuredContent {solution,menus:[{name,solution,styleClass,itemCount}]}.", type = "object")
+	public Object listMenus(
 		@ToolParam(name = "scope", description = "Scope: 'current' for active solution only, 'all' (default) for solution + modules", required = false) String scope)
 	{
-		return menuService.listMenus(scope);
+		return menuService.listMenusResult(scope);
 	}
 
-	@Tool(name = "getMenuStructure", description = "Returns the full hierarchical structure of a Servoy menu including all nested menu items and their properties.", type = "object")
-	public String getMenuStructure(
+	@Tool(name = "getMenuStructure", description = "Returns the full hierarchical structure of a Servoy menu including all nested menu items and their properties. Returns: text, also as structuredContent {name,styleClass,encapsulation,items:[{name,text,iconStyleClass,enabled,styleClass,toolTipText,items}]} (items nested).", type = "object")
+	public Object getMenuStructure(
 		@ToolParam(name = "menuName", description = "The name of the menu to inspect") String menuName)
 	{
-		return menuService.getMenuStructure(menuName);
+		return menuService.getMenuStructureResult(menuName);
 	}
 
 	@Tool(name = "createMenu", description = "Creates a new Servoy menu in the active solution. "

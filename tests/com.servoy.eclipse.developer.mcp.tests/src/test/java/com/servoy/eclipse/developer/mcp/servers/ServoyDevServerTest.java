@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -1009,7 +1010,7 @@ class ServoyDevServerTest
 			ServoyDevServer server = new ServoyDevServer();
 			for (String count : new String[] { null, "  ", "1" })
 			{
-				String result = server.generateUUID(count);
+				String result = McpToolResult.textOf(server.generateUUID(count));
 				assertFalse(result.contains("\n"), "single UUID must be one line; got: " + result);
 				assertTrue(UUID_LINE.matcher(result).matches(), "got: " + result);
 			}
@@ -1019,9 +1020,12 @@ class ServoyDevServerTest
 		@DisplayName("generateUUID returns one uppercase UUID per line for a count > 1")
 		void multipleUuids()
 		{
-			String result = new ServoyDevServer().generateUUID("3");
+			Object returned = new ServoyDevServer().generateUUID("3");
+			String result = McpToolResult.textOf(returned);
 			String[] lines = result.split("\n");
 			assertEquals(3, lines.length, "got: " + result);
+			assertEquals(java.util.Map.of("uuids", java.util.List.of(lines)), ((McpToolResult)returned).structured(),
+				"structuredContent lists the same UUIDs as the text");
 			for (String line : lines)
 				assertTrue(UUID_LINE.matcher(line).matches(), "got: " + line);
 		}
@@ -1038,8 +1042,8 @@ class ServoyDevServerTest
 		void outOfRangeCount()
 		{
 			ServoyDevServer server = new ServoyDevServer();
-			assertEquals("Error: count must be between 1 and 100.", server.generateUUID("0"));
-			assertEquals("Error: count must be between 1 and 100.", server.generateUUID("101"));
+			assertEquals("Error: count must be between 1 and 100.", McpToolResult.textOf(server.generateUUID("0")));
+			assertEquals("Error: count must be between 1 and 100.", McpToolResult.textOf(server.generateUUID("101")));
 		}
 	}
 
@@ -1056,24 +1060,24 @@ class ServoyDevServerTest
 		@DisplayName("listTables requires a non-blank serverName")
 		void listTablesGuard()
 		{
-			assertEquals("Error: serverName parameter is required", server.listTables(null));
-			assertEquals("Error: serverName parameter is required", server.listTables("  "));
+			assertEquals("Error: serverName parameter is required", McpToolResult.textOf(server.listTables(null)));
+			assertEquals("Error: serverName parameter is required", McpToolResult.textOf(server.listTables("  ")));
 		}
 
 		@Test
 		@DisplayName("getTableInfo requires serverName then tableName")
 		void getTableInfoGuard()
 		{
-			assertEquals("Error: serverName parameter is required", server.getTableInfo(null, "t"));
-			assertEquals("Error: tableName parameter is required", server.getTableInfo("srv", "  "));
+			assertEquals("Error: serverName parameter is required", McpToolResult.textOf(server.getTableInfo(null, "t")));
+			assertEquals("Error: tableName parameter is required", McpToolResult.textOf(server.getTableInfo("srv", "  ")));
 		}
 
 		@Test
 		@DisplayName("executeSQL requires serverName then sql")
 		void executeSqlGuard()
 		{
-			assertEquals("Error: serverName is required", server.executeSQL(null, "select 1"));
-			assertEquals("Error: sql is required", server.executeSQL("srv", "  "));
+			assertEquals("Error: serverName is required", McpToolResult.textOf(server.executeSQL(null, "select 1")));
+			assertEquals("Error: sql is required", McpToolResult.textOf(server.executeSQL("srv", "  ")));
 		}
 
 		@Test
@@ -1229,8 +1233,8 @@ class ServoyDevServerTest
 		@DisplayName("getFormSecurity requires permissionName then formName")
 		void getFormSecurityGuards()
 		{
-			assertEquals("Error: permissionName is required", server.getFormSecurity(null, "frm", null));
-			assertEquals("Error: formName is required", server.getFormSecurity("perm", "  ", null));
+			assertEquals("Error: permissionName is required", McpToolResult.textOf(server.getFormSecurity(null, "frm", null)));
+			assertEquals("Error: formName is required", McpToolResult.textOf(server.getFormSecurity("perm", "  ", null)));
 		}
 
 		@Test
@@ -1304,8 +1308,8 @@ class ServoyDevServerTest
 		void menuToolsDelegate()
 		{
 			MenuService menu = mock(MenuService.class);
-			lenient().when(menu.listMenus("all")).thenReturn("menus");
-			lenient().when(menu.getMenuStructure("main")).thenReturn("structure");
+			lenient().when(menu.listMenusResult("all")).thenReturn(McpToolResult.text("menus"));
+			lenient().when(menu.getMenuStructureResult("main")).thenReturn(McpToolResult.text("structure"));
 			lenient().when(menu.createMenu("main", "cls", "public")).thenReturn("created");
 			lenient().when(menu.createMenuItem("main", "it", "parent", "txt", "tip", "cls", "icon", "true"))
 				.thenReturn("item created");
@@ -1318,8 +1322,8 @@ class ServoyDevServerTest
 				.menuService(menu)
 				.build();
 
-			assertEquals("menus", server.listMenus("all"));
-			assertEquals("structure", server.getMenuStructure("main"));
+			assertEquals("menus", McpToolResult.textOf(server.listMenus("all")));
+			assertEquals("structure", McpToolResult.textOf(server.getMenuStructure("main")));
 			assertEquals("created", server.createMenu("main", "cls", "public"));
 			assertEquals("item created", server.createMenuItem("main", "it", "parent", "txt", "tip", "cls", "icon", "true"));
 			assertEquals("updated", server.updateMenu("main", "cls2", "module_private"));
@@ -1327,7 +1331,7 @@ class ServoyDevServerTest
 			assertEquals("deleted", server.deleteMenu("main"));
 			assertEquals("item deleted", server.deleteMenuItem("main", "it"));
 
-			verify(menu).listMenus("all");
+			verify(menu).listMenusResult("all");
 			verify(menu).createMenuItem("main", "it", "parent", "txt", "tip", "cls", "icon", "true");
 			verify(menu).deleteMenuItem("main", "it");
 		}

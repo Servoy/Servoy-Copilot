@@ -181,7 +181,8 @@ public class McpServerFactory
 					if (validationError != null)
 					{
 						var content = new McpSchema.TextContent("Error: " + validationError);
-						return McpSchema.CallToolResult.builder().addContent(content).isError(true).build();
+						return McpSchema.CallToolResult.builder().addContent(content).structuredContent(errorEnvelope("Error: " + validationError))
+							.isError(true).build();
 					}
 					return executeCallTool(executor, tool, args);
 				})
@@ -362,6 +363,12 @@ public class McpServerFactory
 			{
 				builder.addContent(content);
 			}
+			Object structured = structuredOf(result);
+			if (structured != null)
+			{
+				builder.structuredContent(structured);
+				if (isFailureEnvelope(structured)) builder.isError(true);
+			}
 			return builder.build();
 		}
 		catch (Exception e)
@@ -375,9 +382,116 @@ public class McpServerFactory
 				// carry a token, and the log is read by people and attached to bug reports.
 				Platform.getLog(McpServerFactory.class).error(redactUrls(e.getMessage()), redactedCopy(e));
 			}
-			var content = new McpSchema.TextContent(errorText(e));
-			return McpSchema.CallToolResult.builder().addContent(content).isError(true).build();
+			String text = errorText(e);
+			var content = new McpSchema.TextContent(text);
+			return McpSchema.CallToolResult.builder().addContent(content).structuredContent(errorEnvelope(text)).isError(true).build();
 		}
+	}
+
+	private static final String ERROR_PREFIX = "Error:";
+
+	/**
+	 * The {@code structuredContent} of a successful tool return: the structured part of an
+	 * {@link McpToolResult}, or - for any tool - an error envelope when the returned text is an
+	 * {@code "Error: ..."} message (such errors are returned as successful results today and cannot otherwise
+	 * be detected by a client). {@code null} when the result carries no structured part. The text content part
+	 * is never changed by this.
+	 *
+	 * @param result the value returned by the tool method
+	 */
+	public static Object structuredOf(Object result)
+	{
+		if (result instanceof McpToolResult toolResult)
+		{
+			if (toolResult.structured() != null) return toolResult.structured();
+			return structuredOfText(toolResult.text());
+		}
+		return result != null ? structuredOfText(result.toString()) : null;
+	}
+
+	/** Error envelope for an {@code "Error: ..."} text, the parsed object for a JSON-object text, else {@code null}. */
+	private static Object structuredOfText(String text)
+	{
+		if (isErrorText(text)) return errorEnvelope(text);
+		if (text != null && text.stripLeading().startsWith("{"))
+		{
+			try
+			{
+				return JSON.readValue(text, LinkedHashMap.class);
+			}
+			catch (com.fasterxml.jackson.core.JsonProcessingException e)
+			{
+				return null; // not valid JSON: plain text only
+			}
+		}
+		return null;
+	}
+
+	private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+	/** {@code "Error: ..."} and the older {@code "Error renaming media: ..."} wording both mark a returned failure. */
+	private static boolean isErrorText(String text)
+	{
+		return text != null && (text.startsWith(ERROR_PREFIX) || text.startsWith("Error "));
+	}
+
+	/** Whether {@code structured} is an error envelope whose code is a real failure (see {@link #isFailure}). */
+	@SuppressWarnings("unchecked")
+	public static boolean isFailureEnvelope(Object structured)
+	{
+		if (!(structured instanceof Map< ? , ? > envelope) || !"error".equals(envelope.get("status"))) return false;
+		if (!(envelope.get("diagnostic") instanceof Map< ? , ? > diagnostic)) return false;
+		Object code = ((Map<String, Object>)diagnostic).get("code");
+		return code != null && isFailure(DiagnosticCode.valueOf(code.toString()));
+	}
+
+	/** {@code {status:"error", diagnostic:{code, message, retryable}}} for an error text. */
+	public static Map<String, Object> errorEnvelope(String errorText)
+	{
+		String message = errorText.startsWith(ERROR_PREFIX) ? errorText.substring(ERROR_PREFIX.length()).strip() : errorText;
+		DiagnosticCode code = classify(message);
+		Map<String, Object> diagnostic = new LinkedHashMap<>();
+		diagnostic.put("code", code.name());
+		diagnostic.put("message", message);
+		diagnostic.put("retryable", Boolean.valueOf(isRetryable(message)));
+		Map<String, Object> envelope = new LinkedHashMap<>();
+		envelope.put("status", "error");
+		envelope.put("diagnostic", diagnostic);
+		return envelope;
+	}
+
+	/** Derives the diagnostic code from the message wording, in this one place (no tool body knows about codes). */
+	public static DiagnosticCode classify(String message)
+	{
+		String m = message == null ? "" : message.toLowerCase();
+		if (m.contains("no active") && (m.contains("solution") || m.contains("project"))) return DiagnosticCode.NO_ACTIVE_SOLUTION;
+		if (m.contains("already exists")) return DiagnosticCode.RESOURCE_ALREADY_EXISTS;
+		if (m.contains("not found") || m.contains("does not exist") || m.contains("no such") || m.startsWith("no test named") ||
+			m.startsWith("no artifact or file named") || m.startsWith("no media found")) return DiagnosticCode.RESOURCE_NOT_FOUND;
+		if (m.contains("required") || m.contains("unknown parameter") || m.contains("must ") || m.contains("invalid") ||
+			m.contains("unsupported") || m.contains("unknown type") || m.contains("are the same") || m.contains("outside the active solution") ||
+			m.contains("was given without") || m.contains("expected '")) return DiagnosticCode.INVALID_ARGUMENT;
+		if (m.contains("nothing to") || m.contains("not mapped") || m.contains("cannot") || m.contains("can't") || m.contains("already") ||
+			m.contains("not available") || m.contains("not running")) return DiagnosticCode.PRECONDITION_FAILED;
+		return DiagnosticCode.INTERNAL_ERROR;
+	}
+
+	/** A failure that may succeed when the same call is repeated (a timeout or an interrupted run). */
+	public static boolean isRetryable(String message)
+	{
+		String m = message == null ? "" : message.toLowerCase();
+		return m.contains("timed out") || m.contains("interrupted");
+	}
+
+	/**
+	 * Whether a returned error is reported to the client as a failed call ({@code isError=true}). Only real
+	 * failures are: an internal error or an invalid argument. A missing resource, an existing target, an unmet
+	 * precondition or no active solution is an expected answer the caller acts on, so it stays a normal result
+	 * that carries the diagnostic in {@code structuredContent}.
+	 */
+	public static boolean isFailure(DiagnosticCode code)
+	{
+		return code == DiagnosticCode.INTERNAL_ERROR || code == DiagnosticCode.INVALID_ARGUMENT;
 	}
 
 	/**

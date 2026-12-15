@@ -133,18 +133,30 @@ public class DebugInspectionService
 	 */
 	public String status()
 	{
+		return statusResult().text();
+	}
+
+	/**
+	 * {@link #status} with structuredContent {state, frame, line, onBreakpoint}: {@code state} is NO_SESSION, RUNNING or SUSPENDED;
+	 * frame/line/onBreakpoint only when suspended. The text is unchanged.
+	 */
+	public com.servoy.eclipse.developer.mcp.McpToolResult statusResult()
+	{
 		IThread suspended = findFirstSuspendedThread();
 		if (suspended == null)
 		{
 			if (!hasAnyDebugTarget())
 			{
-				return "No debug session is active (the client is not in debug mode). Launch the solution in Debug mode and set a breakpoint, then trigger the code (e.g. via executeInRunningClient) so it suspends.";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No debug session is active (the client is not in debug mode). Launch the solution in Debug mode and set a breakpoint, then trigger the code (e.g. via executeInRunningClient) so it suspends.",
+					com.servoy.eclipse.developer.mcp.McpToolResult.fields("state", "NO_SESSION"));
 			}
-			return "A debug session is ACTIVE (the client is in debug mode) but nothing is currently suspended. Set a breakpoint and trigger the code so it stops. Note: clearing breakpoints does not end the debug session - stop it from the IDE's Debug view when you are done.";
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("A debug session is ACTIVE (the client is in debug mode) but nothing is currently suspended. Set a breakpoint and trigger the code so it stops. Note: clearing breakpoints does not end the debug session - stop it from the IDE's Debug view when you are done.",
+				com.servoy.eclipse.developer.mcp.McpToolResult.fields("state", "RUNNING"));
 		}
 		try
 		{
 			IStackFrame top = suspended.getTopStackFrame();
+			Integer topLine = null;
 			StringBuilder sb = new StringBuilder("Suspended");
 			if (top != null)
 			{
@@ -153,20 +165,23 @@ public class DebugInspectionService
 				if (line >= 0)
 				{
 					sb.append(" (line ").append(line).append(')');
+					topLine = Integer.valueOf(line);
 				}
 			}
 			IBreakpoint[] bps = suspended.getBreakpoints();
-			if (bps != null && bps.length > 0)
+			boolean onBreakpoint = bps != null && bps.length > 0;
+			if (onBreakpoint)
 			{
 				sb.append(" on breakpoint");
 			}
 			sb.append(". Use debugGetVariables to inspect the frame, or step/resume.");
-			return sb.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("state", "SUSPENDED", "frame", top != null ? top.getName() : null, "line",
+				topLine, "onBreakpoint", Boolean.valueOf(onBreakpoint)));
 		}
 		catch (CoreException e)
 		{
 			ServoyLog.logError("debugStatus: failed to read suspended thread", e);
-			return "A thread is suspended but its state could not be read: " + e.getMessage();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("A thread is suspended but its state could not be read: " + e.getMessage());
 		}
 	}
 
@@ -179,10 +194,21 @@ public class DebugInspectionService
 	 */
 	public String getVariables(int frameIndex, int maxDepth)
 	{
+		return getVariablesResult(frameIndex, maxDepth).text();
+	}
+
+	/**
+	 * {@link #getVariables} with structuredContent {frames:[{index, name, line}], frameIndex, variables:[{name, type, value,
+	 * children, more, expandable}]}: children nested to {@code maxDepth}, {@code more} = children not shown past the per-node cap,
+	 * {@code expandable} = children exist beyond the depth cap. When nothing is suspended it is {@link #statusResult()}. The text is
+	 * unchanged.
+	 */
+	public com.servoy.eclipse.developer.mcp.McpToolResult getVariablesResult(int frameIndex, int maxDepth)
+	{
 		IThread suspended = findFirstSuspendedThread();
 		if (suspended == null)
 		{
-			return status();
+			return statusResult();
 		}
 		int depth = maxDepth > 0 ? maxDepth : DEFAULT_MAX_DEPTH;
 		try
@@ -190,9 +216,11 @@ public class DebugInspectionService
 			IStackFrame[] frames = suspended.getStackFrames();
 			if (frames == null || frames.length == 0)
 			{
-				return "The suspended thread has no stack frames.";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.text("The suspended thread has no stack frames.");
 			}
 			StringBuilder sb = new StringBuilder();
+			java.util.List<java.util.Map<String, Object>> frameList = new java.util.ArrayList<>();
+			java.util.List<java.util.Map<String, Object>> variableList = new java.util.ArrayList<>();
 			sb.append("Suspended thread stack (").append(frames.length).append(" frame(s)):\n");
 			for (int i = 0; i < frames.length; i++)
 			{
@@ -204,6 +232,7 @@ public class DebugInspectionService
 					sb.append("  (line ").append(line).append(')');
 				}
 				sb.append('\n');
+				frameList.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("index", Integer.valueOf(i), "name", f.getName(), "line", line >= 0 ? Integer.valueOf(line) : null));
 			}
 
 			int idx = frameIndex >= 0 && frameIndex < frames.length ? frameIndex : 0;
@@ -219,14 +248,16 @@ public class DebugInspectionService
 				for (IVariable v : vars)
 				{
 					renderVariable(sb, v, 1, depth);
+					variableList.add(variableData(v, 1, depth));
 				}
 			}
-			return sb.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("frames", frameList, "frameIndex", Integer.valueOf(idx),
+				"variables", variableList));
 		}
 		catch (CoreException e)
 		{
 			ServoyLog.logError("debugGetVariables: failed to read frame variables", e);
-			return "Could not read the suspended frame's variables: " + e.getMessage();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Could not read the suspended frame's variables: " + e.getMessage());
 		}
 	}
 
@@ -1035,6 +1066,38 @@ public class DebugInspectionService
 		catch (CoreException e)
 		{
 			return null;
+		}
+	}
+
+	/** One variable as data, expanded exactly like {@link #renderVariable}. */
+	private java.util.Map<String, Object> variableData(IVariable variable, int level, int maxDepth)
+	{
+		try
+		{
+			IValue value = variable.getValue();
+			java.util.Map<String, Object> data = com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", variable.getName(), "type",
+				value != null ? value.getReferenceTypeName() : null, "value", value != null ? value.getValueString() : "null");
+			if (value != null && level < maxDepth && value.hasVariables())
+			{
+				IVariable[] children = value.getVariables();
+				int shown = Math.min(children.length, MAX_CHILDREN_PER_NODE);
+				java.util.List<java.util.Map<String, Object>> childList = new java.util.ArrayList<>();
+				for (int i = 0; i < shown; i++)
+				{
+					childList.add(variableData(children[i], level + 1, maxDepth));
+				}
+				data.put("children", childList);
+				if (children.length > shown) data.put("more", Integer.valueOf(children.length - shown));
+			}
+			else if (value != null && value.hasVariables())
+			{
+				data.put("expandable", Boolean.TRUE);
+			}
+			return data;
+		}
+		catch (CoreException e)
+		{
+			return com.servoy.eclipse.developer.mcp.McpToolResult.fields("error", e.getMessage());
 		}
 	}
 

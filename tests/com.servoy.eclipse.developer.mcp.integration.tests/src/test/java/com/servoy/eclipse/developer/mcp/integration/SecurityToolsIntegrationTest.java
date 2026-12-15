@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -72,7 +73,7 @@ public class SecurityToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testListUsers_returnsResult() {
-		String result = devServer.listUsers();
+		String result = McpToolResult.textOf(devServer.listUsers());
 		assertNotNull(result);
 		assertFalse(result.startsWith("Error"), "listUsers should not return an error");
 	}
@@ -162,20 +163,20 @@ public class SecurityToolsIntegrationTest extends TestUtilitiesClassCopy {
 		String uniquePermission = "secPerm_" + System.currentTimeMillis();
 		devServer.createPermission(uniquePermission);
 
-		String result = devServer.getFormSecurity(uniquePermission, TEST_FORM, TEST_SOLUTION);
+		String result = McpToolResult.textOf(devServer.getFormSecurity(uniquePermission, TEST_FORM, TEST_SOLUTION));
 		assertFalse(result.startsWith("Error"), "getFormSecurity should not return an error: " + result);
 		assertTrue(result.contains(TEST_FORM), "Result should reference the form");
 	}
 
 	@Test
 	public void testGetFormSecurity_nullPermission_returnsError() {
-		String result = devServer.getFormSecurity(null, TEST_FORM, TEST_SOLUTION);
+		String result = McpToolResult.textOf(devServer.getFormSecurity(null, TEST_FORM, TEST_SOLUTION));
 		assertTrue(result.startsWith("Error"), "Should return error for null permission");
 	}
 
 	@Test
 	public void testGetFormSecurity_nullForm_returnsError() {
-		String result = devServer.getFormSecurity("SomePermission", null, TEST_SOLUTION);
+		String result = McpToolResult.textOf(devServer.getFormSecurity("SomePermission", null, TEST_SOLUTION));
 		assertTrue(result.startsWith("Error"), "Should return error for null form");
 	}
 

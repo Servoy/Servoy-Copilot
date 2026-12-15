@@ -60,6 +60,13 @@ public class ProjectService
 
 	public String listProjects()
 	{
+		return listProjectsResult().text();
+	}
+
+	/** {@link #listProjects} with structuredContent {projects:[{name, open, types, natures}]}; the text is unchanged. */
+	public com.servoy.eclipse.developer.mcp.McpToolResult listProjectsResult()
+	{
+		List<java.util.Map<String, Object>> projectList = new ArrayList<>();
 		StringBuilder result = new StringBuilder();
 		result.append("# Available Projects in Workspace\n\n");
 
@@ -67,18 +74,23 @@ public class ProjectService
 		{
 			IProject[] projects = getWorkspaceRoot().getProjects();
 			if (projects.length == 0)
-				return "No projects found in the workspace.";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No projects found in the workspace.", com.servoy.eclipse.developer.mcp.McpToolResult.fields("projects", projectList));
 
 			for (IProject project : projects)
 			{
 				result.append("- **").append(project.getName()).append("**");
 				result.append(" (").append(project.isOpen() ? "Open" : "Closed").append(")");
+				List<String> projectTypes = new ArrayList<>();
+				List<String> projectNatures = new ArrayList<>();
+				projectList.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", project.getName(), "open", Boolean.valueOf(project.isOpen()), "types", projectTypes,
+					"natures", projectNatures));
 
 				if (project.isOpen())
 				{
 					try
 					{
 						String[] natures = project.getDescription().getNatureIds();
+						projectNatures.addAll(Arrays.asList(natures));
 						if (natures.length > 0)
 						{
 							// Detect common natures for display
@@ -91,6 +103,7 @@ public class ProjectService
 								else if (nature.contains("ServoyProject")) detected.add("Servoy");
 								else if (nature.contains("wst.common.project.facet")) detected.add("Web");
 							}
+							projectTypes.addAll(detected);
 							if (!detected.isEmpty())
 								result.append(" - Project Type: ").append(String.join(", ", detected));
 							else
@@ -111,10 +124,10 @@ public class ProjectService
 		}
 		catch (Exception e)
 		{
-			return "Error retrieving projects: " + e.getMessage();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error retrieving projects: " + e.getMessage());
 		}
 
-		return result.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("projects", projectList));
 	}
 
 	public String openProject(String directoryPath)
@@ -170,11 +183,21 @@ public class ProjectService
 
 	public String getProjectLayout(String projectName, String scopePath, int maxDepth)
 	{
+		return getProjectLayoutResult(projectName, scopePath, maxDepth).text();
+	}
+
+	/**
+	 * {@link #getProjectLayout} with structuredContent {project, scopePath, entries:[{name, folder, children}]} (children only on a
+	 * folder, nested to the same depth as the text); the text is unchanged.
+	 */
+	public com.servoy.eclipse.developer.mcp.McpToolResult getProjectLayoutResult(String projectName, String scopePath, int maxDepth)
+	{
 		IProject project = getWorkspaceRoot().getProject(projectName);
 		if (project == null || !project.exists())
-			return "Project '" + projectName + "' not found.";
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Project '" + projectName + "' not found.");
 
 		StringBuilder result = new StringBuilder();
+		List<java.util.Map<String, Object>> entries = new ArrayList<>();
 		try
 		{
 			IResource startResource = project;
@@ -182,7 +205,7 @@ public class ProjectService
 			{
 				IResource scoped = project.findMember(scopePath);
 				if (scoped == null || !scoped.exists())
-					return "Error: Path '" + scopePath + "' not found in project '" + projectName + "'.";
+					return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error: Path '" + scopePath + "' not found in project '" + projectName + "'.");
 				startResource = scoped;
 				result.append("# Project Structure: ").append(projectName).append("/").append(scopePath).append("\n\n");
 			}
@@ -192,25 +215,32 @@ public class ProjectService
 			}
 
 			int effectiveMaxDepth = maxDepth > 0 ? maxDepth : Integer.MAX_VALUE;
-			collectResources(startResource, 0, effectiveMaxDepth, result);
+			collectResources(startResource, 0, effectiveMaxDepth, result, entries);
 		}
 		catch (CoreException e)
 		{
-			return "Error retrieving project layout: " + e.getMessage();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error retrieving project layout: " + e.getMessage());
 		}
 
-		return result.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("project", projectName, "scopePath",
+			scopePath == null || scopePath.isBlank() ? null : scopePath, "entries", entries));
 	}
 
 	public String getProjectProperties(String projectName)
+	{
+		return getProjectPropertiesResult(projectName).text();
+	}
+
+	/** {@link #getProjectProperties} with structuredContent {project, natures, builders, referencedProjects}; the text is unchanged. */
+	public com.servoy.eclipse.developer.mcp.McpToolResult getProjectPropertiesResult(String projectName)
 	{
 		try
 		{
 			IProject project = getWorkspaceRoot().getProject(projectName);
 			if (project == null || !project.exists())
-				return "Error: Project '" + projectName + "' not found.";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error: Project '" + projectName + "' not found.");
 			if (!project.isOpen())
-				return "Error: Project '" + projectName + "' is closed.";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error: Project '" + projectName + "' is closed.");
 
 			StringBuilder result = new StringBuilder();
 			result.append("# Project Properties: ").append(projectName).append("\n\n");
@@ -233,26 +263,40 @@ public class ProjectService
 			else
 				Arrays.stream(refs).forEach(ref -> result.append("- ").append(ref.getName()).append("\n"));
 
-			return result.toString();
+			List<String> builders = new ArrayList<>();
+			Arrays.stream(project.getDescription().getBuildSpec()).forEach(cmd -> builders.add(cmd.getBuilderName()));
+			List<String> referenced = new ArrayList<>();
+			Arrays.stream(refs).forEach(ref -> referenced.add(ref.getName()));
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("project", projectName, "natures", Arrays.asList(natures), "builders",
+				builders, "referencedProjects", referenced));
 		}
 		catch (CoreException e)
 		{
-			return "Error retrieving project properties: " + e.getMessage();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error retrieving project properties: " + e.getMessage());
 		}
 	}
 
 	// --- Private helpers ---
 
-	static void collectResources(IResource resource, int depth, int maxDepth, StringBuilder result)
-		throws CoreException
+	/**
+	 * Appends {@code resource} to the text and, as a node, to {@code siblings} (the list its parent's children go in). The start
+	 * resource (depth 0) gets no node of its own: its members become the top-level entries.
+	 */
+	static void collectResources(IResource resource, int depth, int maxDepth, StringBuilder result,
+		List<java.util.Map<String, Object>> siblings) throws CoreException
 	{
 		if (depth > maxDepth) return;
 
 		String indent = "  ".repeat(depth);
 		if (resource instanceof IContainer container)
 		{
+			List<java.util.Map<String, Object>> children = siblings;
 			if (depth > 0)
+			{
 				result.append(indent).append(resource.getName()).append("/\n");
+				children = new ArrayList<>();
+				siblings.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", resource.getName(), "folder", Boolean.TRUE, "children", children));
+			}
 
 			IResource[] members = container.members();
 			Arrays.sort(members, (a, b) -> {
@@ -267,12 +311,13 @@ public class ProjectService
 			{
 				// Skip hidden resources
 				if (member.getName().startsWith(".")) continue;
-				collectResources(member, depth + 1, maxDepth, result);
+				collectResources(member, depth + 1, maxDepth, result, children);
 			}
 		}
 		else
 		{
 			result.append(indent).append(resource.getName()).append("\n");
+			siblings.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", resource.getName(), "folder", Boolean.FALSE));
 		}
 	}
 }

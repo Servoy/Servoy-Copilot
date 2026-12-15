@@ -371,8 +371,8 @@ public class ServoyTestingServer
 	@Tool(name = "listFormTests", description = "Lists the Cypress FORM TESTS (single-form specs: .spec.cy.js / .spec.cy.ts) of the ACTIVE SOLUTION and its modules, found in jenkins-custom/e2e-test-scripts/cypress/cy-form/. Specs of other solutions in that folder are not listed. " +
 		"These are single-form tests, NOT the multi-form E2E tests listed by listE2ETests in cypress/e2e/. " +
 		"Read-only: it only enumerates the specs; run one with testForm / showAndTest, or all of them with runAllFormTests. " +
-		"Returns the form name and the spec file name for each discovered form test.", type = "object")
-	public String listFormTests()
+		"Returns the form name and the spec file name for each discovered form test. Returns: text, also as structuredContent {directory,tests:[{form,specFile}]}; when there are none the text explains why, without structured data.", type = "object")
+	public Object listFormTests()
 	{
 		try
 		{
@@ -385,6 +385,7 @@ public class ServoyTestingServer
 			String solutionName = resolveActiveSolutionName();
 			java.nio.file.Path dir = specGenerator.getFormSpecDir();
 			StringBuilder sb = new StringBuilder();
+			java.util.List<java.util.Map<String, Object>> tests = new java.util.ArrayList<>();
 			sb.append("**Form Tests** (").append(entries.size()).append(" file").append(entries.size() == 1 ? "" : "s")
 				.append(")\n\n");
 			if (dir != null)
@@ -395,9 +396,10 @@ public class ServoyTestingServer
 			{
 				String specFileName = resolveSpecFileName(entry, solutionName);
 				sb.append("- **").append(entry).append("** → `").append(specFileName).append("`\n");
+				tests.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("form", entry, "specFile", specFileName));
 			}
 			sb.append("\nRun one with testForm / showAndTest, or all with runAllFormTests.");
-			return sb.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("directory", dir == null ? null : dir.toString(), "tests", tests));
 		}
 		catch (Exception e)
 		{
@@ -586,8 +588,8 @@ public class ServoyTestingServer
 		"These are multi-form navigation/E2E tests, NOT single-form tests (form tests are in cypress/cy-form/). " +
 		"Use this to discover which E2E tests exist before calling testE2E or showAndTestE2E. " +
 		"Returns file names, the form name each file targets, and the full path. " +
-		"For single-form FORM TESTS in cypress/cy-form/ use listFormTests instead (this tool reads only cypress/e2e/).", type = "object")
-	public String listE2ETests()
+		"For single-form FORM TESTS in cypress/cy-form/ use listFormTests instead (this tool reads only cypress/e2e/). Returns: text, also as structuredContent {directory,tests:[{form,specFile}]} (specFile relative to directory); when there are none the text explains why, without structured data.", type = "object")
+	public Object listE2ETests()
 	{
 		try
 		{
@@ -615,6 +617,7 @@ public class ServoyTestingServer
 			}
 
 			StringBuilder sb = new StringBuilder();
+			java.util.List<java.util.Map<String, Object>> tests = new java.util.ArrayList<>();
 			sb.append("**E2E Tests** (").append(specs.size()).append(" file").append(specs.size() == 1 ? "" : "s")
 				.append(")\n\n");
 			sb.append("Directory: ").append(e2eDir).append("\n\n");
@@ -625,11 +628,12 @@ public class ServoyTestingServer
 				String formName = fileName.replaceAll("\\.cy\\.(js|ts)$", "");
 				String relativePath = e2eDir.relativize(spec).toString().replace('\\', '/');
 				sb.append("- **").append(formName).append("** → `").append(relativePath).append("`\n");
+				tests.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("form", formName, "specFile", relativePath));
 			}
 			sb.append("\nPass the form name (e.g. '")
 				.append(specs.get(0).getFileName().toString().replaceAll("\\.cy\\.(js|ts)$", ""))
 				.append("') to testE2E or showAndTestE2E.");
-			return sb.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("directory", e2eDir.toString(), "tests", tests));
 		}
 		catch (Exception e)
 		{
@@ -982,13 +986,13 @@ public class ServoyTestingServer
 		"but not its internal programmatic name. " +
 		"Returns matching forms sorted by relevance with internal name, title, module, datasource, and layout type. " +
 		"Pass the returned internal name to other tools like getFormNavigationGraph, getNavigationPath, getFormInteractiveElements (elements, handlers and data-cy selectors) or getSource. " +
-		"Use locateForm instead when you want find + path + elements in one call and a clear 'ambiguous' answer when several forms match equally well.", type = "object")
-	public String findForm(
+		"Use locateForm instead when you want find + path + elements in one call and a clear 'ambiguous' answer when several forms match equally well. Returns: markdown text, also as structuredContent {query,forms:[{name,title,module,active,dataSource,layout,comment}]}.", type = "object")
+	public Object findForm(
 		@ToolParam(name = "query", description = "The description, UI title, or partial name to search for (e.g. 'Query performance popup', 'customer', 'orders'). Leave blank to list all forms.", required = false) String query)
 	{
 		try
 		{
-			return solutionService.findForm(query);
+			return solutionService.findFormResult(query);
 		}
 		catch (Exception e)
 		{
@@ -1008,7 +1012,7 @@ public class ServoyTestingServer
 		"and, if no edges are returned, a reachability field of 'isMainForm' (formName is the solution's main/entry form, " +
 		"so it is trivially reachable and has no incoming path), 'unreachable' (the form exists but no static/script path was found), " +
 		"or 'unknownForm' (the form name is not in the graph — likely a typo or a form not referenced anywhere). " +
-		"For large solutions, pass summaryOnly=true to get a compact parent->children map instead of full edge objects.", type = "object")
+		"For large solutions, pass summaryOnly=true to get a compact parent->children map instead of full edge objects. Returns: JSON text, also as structuredContent (the same object).", type = "object")
 	public String getFormNavigationGraph(
 		@ToolParam(name = "formName", description = "Form name to filter the graph to only edges relevant for reaching this form. If omitted, returns the full navigation graph.", required = false) String formName,
 		@ToolParam(name = "summaryOnly", description = "If true, returns a compact summary (parent->children map) instead of full edge objects. Use for large solutions to avoid token limits. Default: false.", type = "boolean", required = false) boolean summaryOnly)
@@ -1122,7 +1126,7 @@ public class ServoyTestingServer
 	@Tool(name = "getNavigationPath", description = "Returns the navigation path (ordered list of steps) from one form to another in the active Servoy solution. " +
 		"Use for E2E planning and for bug triage (how to reach a screen from the main form). Do NOT use for single-form tests (use generateFormSpec for form tests). " +
 		"Each step includes the form, container, action type, and a suggested cypressSelector for generating Cypress E2E navigation commands. " +
-		"Use this to generate Cypress test scripts that navigate through the real application instead of using isolated formpreview URLs.", type = "object")
+		"Use this to generate Cypress test scripts that navigate through the real application instead of using isolated formpreview URLs. Returns: JSON text, also as structuredContent (the same object).", type = "object")
 	public String getNavigationPath(
 		@ToolParam(name = "targetForm", description = "The target form name to navigate to (e.g. 'order_detail')") String targetForm,
 		@ToolParam(name = "fromForm", description = "Starting form name. If omitted, starts from the solution's first/main form.", required = false) String fromForm)
@@ -1184,7 +1188,7 @@ public class ServoyTestingServer
 		"Takes the EXACT internal form name: if you only have a description or UI title, call findForm (or locateForm) first. " +
 		"Use getNavigationPath to see how to reach the form from the main form. " +
 		"Elements inherited from a super form are included with inherited=true; elements in layout containers carry their container. " +
-		"Reads the model only, nothing is run. Unnamed elements cannot be targeted by data-cy and are reported in notes.", type = "object")
+		"Reads the model only, nothing is run. Unnamed elements cannot be targeted by data-cy and are reported in notes. Returns: JSON text, also as structuredContent (the same object).", type = "object")
 	public String getFormInteractiveElements(
 		@ToolParam(name = "formName", description = "Exact internal form name (use findForm to resolve a description or UI title).") String formName,
 		@ToolParam(name = "includeStatic", description = "If true, also list named elements with no handler and no dataprovider (labels, images, containers). Default false.", type = "boolean", required = false) boolean includeStatic,
@@ -1210,7 +1214,7 @@ public class ServoyTestingServer
 		"lists its interactive elements with handlers and data-cy selectors (as in getFormInteractiveElements, useful for Cypress reproduction). " +
 		"It never guesses: status is 'resolved' only when one form clearly beats the others; if several forms match equally well the status is " +
 		"'ambiguous' and only the candidates are returned (no path, no elements) - ask the user which one is meant. 'notFound' means no form matched. " +
-		"Example query: 'query performance tab'.", type = "object")
+		"Example query: 'query performance tab'. Returns: JSON text, also as structuredContent (the same object).", type = "object")
 	public String locateForm(
 		@ToolParam(name = "query", description = "The user's wording: UI title, description, partial name or datasource, e.g. 'query performance tab'.") String query,
 		@ToolParam(name = "includeElements", description = "Include the interactive elements of the resolved form. Default true.", type = "boolean", required = false) Boolean includeElements)

@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -90,7 +91,7 @@ public class E2EToolsIntegrationTest extends TestUtilitiesClassCopy {
 		deleteE2eDir();
 		assertFalse(Files.exists(e2eDir()), "Precondition: e2e directory should be absent");
 
-		String result = testingServer.listE2ETests();
+		String result = McpToolResult.textOf(testingServer.listE2ETests());
 
 		assertNotNull(result);
 		assertTrue(result.contains("No E2E tests found") && result.contains("does not exist"),
@@ -102,7 +103,7 @@ public class E2EToolsIntegrationTest extends TestUtilitiesClassCopy {
 		String formName = "e2eSeeded_" + System.currentTimeMillis();
 		seedSpec(formName);
 
-		String result = testingServer.listE2ETests();
+		String result = McpToolResult.textOf(testingServer.listE2ETests());
 
 		assertNotNull(result);
 		assertTrue(result.contains("E2E Tests"), () -> "Should report the E2E tests header: " + result);
@@ -114,7 +115,7 @@ public class E2EToolsIntegrationTest extends TestUtilitiesClassCopy {
 		// Directory exists but contains no .cy.js/.cy.ts files.
 		Files.createDirectories(e2eDir());
 
-		String result = testingServer.listE2ETests();
+		String result = McpToolResult.textOf(testingServer.listE2ETests());
 
 		assertNotNull(result);
 		assertTrue(result.contains("No E2E test files found"), "Should report no test files found: " + result);

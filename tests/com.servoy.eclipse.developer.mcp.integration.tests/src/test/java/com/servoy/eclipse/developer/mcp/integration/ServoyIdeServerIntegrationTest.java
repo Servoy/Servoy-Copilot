@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -46,7 +47,7 @@ public class ServoyIdeServerIntegrationTest extends DialogGuardBaseCopy {
 	@Test
 	public void testGetClassOutline_nullName_throws() {
 		try {
-			String result = server.getClassOutline(null, null);
+			String result = McpToolResult.textOf(server.getClassOutline(null, null));
 			assertNotNull(result, "Should not return null");
 		} catch (RuntimeException e) {
 			assertNotNull(e.getMessage());
@@ -55,7 +56,7 @@ public class ServoyIdeServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testGetClassOutline_unknownScript_returnsNotFound() {
-		String result = server.getClassOutline("nonExistentForm_XYZ_ABC", null);
+		String result = McpToolResult.textOf(server.getClassOutline("nonExistentForm_XYZ_ABC", null));
 		assertNotNull(result);
 		assertTrue(result.contains("not found") || result.contains("nonExistentForm_XYZ_ABC"),
 				"Should return not-found message");

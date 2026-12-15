@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -247,7 +248,7 @@ public class ServoyDevServerDatabaseModelIntegrationTest extends TestUtilitiesCl
 	@Test
 	@DisplayName("generateUUID returns a single uppercase UUID by default")
 	public void testGenerateUUID_single() {
-		String result = devServer.generateUUID(null);
+		String result = McpToolResult.textOf(devServer.generateUUID(null));
 		assertNotNull(result);
 		assertFalse(result.startsWith("Error"), "generateUUID should not error: " + result);
 		assertTrue(result.matches("[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"),
@@ -257,7 +258,7 @@ public class ServoyDevServerDatabaseModelIntegrationTest extends TestUtilitiesCl
 	@Test
 	@DisplayName("generateUUID returns one UUID per line for count > 1")
 	public void testGenerateUUID_multiple() {
-		String result = devServer.generateUUID("3");
+		String result = McpToolResult.textOf(devServer.generateUUID("3"));
 		assertNotNull(result);
 		String[] lines = result.split("\n");
 		assertTrue(lines.length == 3, "Should return 3 UUIDs, got: " + result);
@@ -270,14 +271,14 @@ public class ServoyDevServerDatabaseModelIntegrationTest extends TestUtilitiesCl
 	@Test
 	@DisplayName("generateUUID rejects a non-numeric count")
 	public void testGenerateUUID_invalidCount_returnsError() {
-		String result = devServer.generateUUID("abc");
+		String result = McpToolResult.textOf(devServer.generateUUID("abc"));
 		assertTrue(result.startsWith("Error"), "Should error on a non-numeric count: " + result);
 	}
 
 	@Test
 	@DisplayName("generateUUID rejects an out-of-range count")
 	public void testGenerateUUID_outOfRange_returnsError() {
-		String result = devServer.generateUUID("0");
+		String result = McpToolResult.textOf(devServer.generateUUID("0"));
 		assertTrue(result.startsWith("Error"), "Should error on count below 1: " + result);
 	}
 }

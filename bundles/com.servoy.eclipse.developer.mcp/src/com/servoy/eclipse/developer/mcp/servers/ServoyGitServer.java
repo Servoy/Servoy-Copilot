@@ -54,12 +54,12 @@ public class ServoyGitServer
 
 	private static final String REPO_PARAM_DESC = "Repository to target directly, by name (its working-tree folder name) or working-tree path, independent of any project. When given it takes precedence over projectName; use gitListRepositories to discover valid values. Default: resolve from projectName.";
 
-	@Tool(name = "gitStatus", description = "Shows the working tree status of the Git repository. Displays staged, unstaged, untracked files and current branch info. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
-	public String gitStatus(
+	@Tool(name = "gitStatus", description = "Shows the working tree status of the Git repository. Displays staged, unstaged, untracked files and current branch info. Target the repository with 'repo', or an Eclipse project with 'projectName'. Returns: text as 'git status' prints it, also as structuredContent {branch,upstreamBranch,aheadCount,behindCount,staged,unstaged,untracked,conflicting,totalChanges,clean}; each file is {repoPath,filePath,changeType}: repoPath repository-relative, filePath project-relative (null outside the project or without projectName).", type = "object")
+	public Object gitStatus(
 		@ToolParam(name = "projectName", description = "The Eclipse project name (use listProjects to find it). Optional when 'repo' is given.", required = false) String projectName,
 		@ToolParam(name = "repo", description = REPO_PARAM_DESC, required = false) String repo)
 	{
-		return gitService.getStatus(projectName, repo);
+		return gitService.getStatusResult(projectName, repo);
 	}
 
 	@Tool(name = "gitShow", description = "Shows one commit and the change it introduced against its first parent - what 'git show' prints. A root commit is diffed against an empty tree; a merge commit lists both parents while the diff follows the first. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
@@ -72,12 +72,12 @@ public class ServoyGitServer
 		return gitService.showCommit(projectName, repo, revision, pathFilter);
 	}
 
-	@Tool(name = "gitTagList", description = "Lists the repository's tags, marking annotated ones and showing their message. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
-	public String gitTagList(
+	@Tool(name = "gitTagList", description = "Lists the repository's tags, marking annotated ones and showing their message. Target the repository with 'repo', or an Eclipse project with 'projectName'. Returns: text, also as structuredContent {tags:[{name,annotated,target,message}]}.", type = "object")
+	public Object gitTagList(
 		@ToolParam(name = "projectName", description = "The Eclipse project name. Optional when 'repo' is given.", required = false) String projectName,
 		@ToolParam(name = "repo", description = REPO_PARAM_DESC, required = false) String repo)
 	{
-		return gitService.listTags(projectName, repo);
+		return gitService.listTagsResult(projectName, repo);
 	}
 
 	@Tool(name = "gitTag", description = "Creates a tag at a revision (HEAD by default): annotated when a message is given, lightweight otherwise. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
@@ -100,12 +100,12 @@ public class ServoyGitServer
 		return gitService.deleteTag(projectName, repo, tagName);
 	}
 
-	@Tool(name = "gitRemoteList", description = "Lists the remotes configured for the repository with their fetch and push URLs. Use this to discover a valid remote name instead of assuming 'origin'. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
-	public String gitRemoteList(
+	@Tool(name = "gitRemoteList", description = "Lists the remotes configured for the repository with their fetch and push URLs. Use this to discover a valid remote name instead of assuming 'origin'. Target the repository with 'repo', or an Eclipse project with 'projectName'. Returns: text, also as structuredContent {remotes:[{name,fetchUrl,pushUrl}]} (credentials redacted).", type = "object")
+	public Object gitRemoteList(
 		@ToolParam(name = "projectName", description = "The Eclipse project name. Optional when 'repo' is given.", required = false) String projectName,
 		@ToolParam(name = "repo", description = REPO_PARAM_DESC, required = false) String repo)
 	{
-		return gitService.listRemotes(projectName, repo);
+		return gitService.listRemotesResult(projectName, repo);
 	}
 
 	@Tool(name = "gitDiscardChanges", description = "DESTRUCTIVE AND IRREVERSIBLE: discards uncommitted modifications of tracked files by restoring their working-tree content from the index ('git checkout -- <path>'). The discarded content was never committed, so it is NOT in Local History and CANNOT be recovered - use gitStash instead when there is any doubt. Staged changes and untracked files are left alone. Paths may be project-relative or repository-relative and may be comma-separated. With 'projectName', '.' means THAT PROJECT only and a path must be inside it - a repository path outside the project is refused, naming the project; to reach a file outside any project, pass 'repo' and leave 'projectName' empty. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
@@ -127,8 +127,8 @@ public class ServoyGitServer
 		return gitService.resetToRevision(projectName, repo, revision, mode);
 	}
 
-	@Tool(name = "gitLog", description = "Shows the commit history of a Git repository. Optionally walk back from a given revision, and/or list only the commits touching some paths (see 'pathFilter' for which paths are accepted with a 'projectName'). Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
-	public String gitLog(
+	@Tool(name = "gitLog", description = "Shows the commit history of a Git repository. Optionally walk back from a given revision, and/or list only the commits touching some paths (see 'pathFilter' for which paths are accepted with a 'projectName'). Target the repository with 'repo', or an Eclipse project with 'projectName'. Returns: text as 'git log' prints it, also as structuredContent {commits:[{id,shortId,authorName,authorEmail,date,message}]} (date ISO-8601).", type = "object")
+	public Object gitLog(
 		@ToolParam(name = "projectName", description = "The Eclipse project name. Optional when 'repo' is given.", required = false) String projectName,
 		@ToolParam(name = "repo", description = REPO_PARAM_DESC, required = false) String repo,
 		@ToolParam(name = "maxCount", description = "Maximum number of commits to show (default: 20)", required = false) String maxCount,
@@ -136,7 +136,7 @@ public class ServoyGitServer
 		@ToolParam(name = "pathFilter", description = "Comma-separated paths; when given, only commits touching them are listed. With 'projectName', each is either project-relative or repository-relative (a path copied from gitStatus works), and must be inside that project: a repository path of an existing file outside it is refused - pass 'repo' and leave 'projectName' empty to reach it. Omit it and the WHOLE repository's history is listed, not just the project's; pass '.' for the project only.", required = false) String pathFilter)
 	{
 		int count = Optional.ofNullable(maxCount).map(Integer::parseInt).orElse(20);
-		return gitService.getLog(projectName, repo, count, revision, pathFilter);
+		return gitService.getLogResult(projectName, repo, count, revision, pathFilter);
 	}
 
 	@Tool(name = "gitAdd", description = "Stages files for the next commit. With 'projectName', '.' means THAT PROJECT only and a path must be inside it - a repository path outside the project is refused, naming the project. To stage a file outside any project (a repo-root 'docs/' or 'handoff/' file), target the repository instead: pass 'repo' and leave 'projectName' empty, where '.' then means the whole repository. Reports the files it actually staged, so staging nothing is visible rather than reported as success.", type = "object")
@@ -180,14 +180,14 @@ public class ServoyGitServer
 			: gitService.getDiff(projectName, repo, isStagedDiff, pathFilter, skipWhitespace);
 	}
 
-	@Tool(name = "gitBranch", description = "Lists branches in the repository. The current branch is marked with an asterisk (*). Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
-	public String gitBranch(
+	@Tool(name = "gitBranch", description = "Lists branches in the repository. The current branch is marked with an asterisk (*). Target the repository with 'repo', or an Eclipse project with 'projectName'. Returns: text, also as structuredContent {currentBranch,branches:[{name,current,remote}]}.", type = "object")
+	public Object gitBranch(
 		@ToolParam(name = "projectName", description = "The Eclipse project name. Optional when 'repo' is given.", required = false) String projectName,
 		@ToolParam(name = "repo", description = REPO_PARAM_DESC, required = false) String repo,
 		@ToolParam(name = "includeRemote", description = "If 'true', includes remote-tracking branches. Default: false", required = false) String includeRemote)
 	{
 		boolean remote = Optional.ofNullable(includeRemote).map(Boolean::parseBoolean).orElse(false);
-		return gitService.listBranches(projectName, repo, remote);
+		return gitService.listBranchesResult(projectName, repo, remote);
 	}
 
 	@Tool(name = "gitCreateBranch", description = "Creates a new branch. Does not switch to it - use gitCheckout to switch. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
@@ -246,18 +246,18 @@ public class ServoyGitServer
 		return gitService.stashPop(projectName, repo);
 	}
 
-	@Tool(name = "gitStashList", description = "Lists all stash entries. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")
-	public String gitStashList(
+	@Tool(name = "gitStashList", description = "Lists all stash entries. Target the repository with 'repo', or an Eclipse project with 'projectName'. Returns: text, also as structuredContent {stashes:[{index,ref,id,message}]}.", type = "object")
+	public Object gitStashList(
 		@ToolParam(name = "projectName", description = "The Eclipse project name. Optional when 'repo' is given.", required = false) String projectName,
 		@ToolParam(name = "repo", description = REPO_PARAM_DESC, required = false) String repo)
 	{
-		return gitService.stashList(projectName, repo);
+		return gitService.stashListResult(projectName, repo);
 	}
 
-	@Tool(name = "gitListRepositories", description = "Lists the Git repositories known to the workspace, each with its name, working-tree path and current branch. Use this to discover a valid 'repo' target for the other git tools, instead of guessing a project name.", type = "object")
-	public String gitListRepositories()
+	@Tool(name = "gitListRepositories", description = "Lists the Git repositories known to the workspace, each with its name, working-tree path and current branch. Use this to discover a valid 'repo' target for the other git tools, instead of guessing a project name. Returns: text, also as structuredContent {repositories:[{name,path,branch}]}.", type = "object")
+	public Object gitListRepositories()
 	{
-		return gitService.listRepositories();
+		return gitService.listRepositoriesResult();
 	}
 
 	@Tool(name = "gitStagePatch", description = "Stages specific changes from a unified diff patch into the index without modifying the working tree. Use this to stage partial file changes for selective commits. The patch must be in standard unified diff format with file headers (--- a/path and +++ b/path) and @@ hunk headers. Target the repository with 'repo', or an Eclipse project with 'projectName'.", type = "object")

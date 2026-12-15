@@ -55,8 +55,9 @@ public class ServoyI18nServer {
 
 	@Tool(name = "i18n_listTables", description = "Lists existing i18n-compatible tables across all configured database servers. "
 			+ "A table is compatible if it has columns 'message_key', 'message_value', and 'message_language'. "
-			+ "Use this when the active solution has no i18nDataSource configured and you need to find or choose an existing i18n table.", type = "object")
-	public String i18nListTables() {
+			+ "Use this when the active solution has no i18nDataSource configured and you need to find or choose an existing i18n table. "
+			+ "Returns: text, also as structuredContent {tables:[{server,table}]}.", type = "object")
+	public Object i18nListTables() {
 		try {
 			String[] serverNames = ApplicationServerRegistry.get().getServerManager().getServerNames(true, true, true,
 					false);
@@ -94,6 +95,11 @@ public class ServoyI18nServer {
 				}
 			}
 
+			List<java.util.Map<String, Object>> tables = new ArrayList<>();
+			for (String entry : results) {
+				String[] parts = entry.split("\\.", 2);
+				tables.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("server", parts[0], "table", parts[1]));
+			}
 			StringBuilder sb = new StringBuilder();
 			sb.append("I18N-compatible tables (").append(results.size()).append("):\n\n");
 			if (results.isEmpty()) {
@@ -105,15 +111,16 @@ public class ServoyI18nServer {
 					sb.append("  - server: ").append(parts[0]).append(", table: ").append(parts[1]).append("\n");
 				}
 			}
-			return sb.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("tables", tables));
 		} catch (Exception e) {
 			ServoyLog.logError("Error listing i18n tables", e);
 			return "Error: " + e.getMessage();
 		}
 	}
 
-	@Tool(name = "i18n_searchMessages", description = "Search all available i18n messages (Servoy platform defaults + solution-specific keys) by value. Returns matching key=value pairs labeled by source. Use this before creating new i18n keys to check if a suitable key already exists.")
-	public String i18nSearchMessages(
+	@Tool(name = "i18n_searchMessages", description = "Search all available i18n messages (Servoy platform defaults + solution-specific keys) by value. Returns matching key=value pairs labeled by source. Use this before creating new i18n keys to check if a suitable key already exists. "
+			+ "Returns: text, also as structuredContent {platform:[{key,value}],solution:[{key,value}],solutionNote}.")
+	public Object i18nSearchMessages(
 			@ToolParam(name = "searchValue", description = "The text/value to search for (case-insensitive substring match)", required = true) String searchValue) {
 		if (searchValue == null || searchValue.isBlank())
 			return "Error: searchValue parameter is required";
@@ -160,8 +167,18 @@ public class ServoyI18nServer {
 				solutionNote = "Could not search solution keys: " + e.getMessage();
 			}
 
+			java.util.function.Function<List<String>, List<java.util.Map<String, Object>>> asPairs = list -> {
+				List<java.util.Map<String, Object>> pairs = new ArrayList<>();
+				for (String match : list) {
+					int eq = match.indexOf('=');
+					pairs.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("key", match.substring(0, eq), "value", match.substring(eq + 1)));
+				}
+				return pairs;
+			};
+			java.util.Map<String, Object> data = com.servoy.eclipse.developer.mcp.McpToolResult.fields("platform", asPairs.apply(platformMatches), "solution",
+					asPairs.apply(solutionMatches), "solutionNote", solutionNote);
 			if (platformMatches.isEmpty() && solutionMatches.isEmpty()) {
-				return "No matching i18n keys found";
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No matching i18n keys found", data);
 			}
 
 			StringBuilder sb = new StringBuilder();
@@ -177,7 +194,7 @@ public class ServoyI18nServer {
 			if (solutionNote != null) {
 				sb.append("  (").append(solutionNote).append(")\n");
 			}
-			return sb.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), data);
 		} catch (Exception e) {
 			ServoyLog.logError("Error searching i18n messages", e);
 			return "Error: " + e.getMessage();
@@ -187,7 +204,7 @@ public class ServoyI18nServer {
 	@Tool(name = "i18n_setTable", description = "Sets the i18n table on the active solution. "
 			+ "If createIfMissing is true, creates the i18n table with the standard schema (message_id, message_key, message_language, message_value) before setting it. "
 			+ "Also creates the initial empty .properties file(s) in the resources project. "
-			+ "Use i18n_listTables first to discover existing compatible tables.", type = "object")
+			+ "Use i18n_listTables first to discover existing compatible tables. Returns: plain text.", type = "object")
 	public String i18nSetTable(
 			@ToolParam(name = "serverName", description = "The database server name where the i18n table exists or should be created.", required = true) String serverName,
 			@ToolParam(name = "tableName", description = "The i18n table name (e.g. 'messages', 'i18n').", required = true) String tableName,

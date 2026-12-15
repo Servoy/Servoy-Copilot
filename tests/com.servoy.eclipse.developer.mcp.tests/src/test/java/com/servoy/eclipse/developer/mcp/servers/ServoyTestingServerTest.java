@@ -1,5 +1,6 @@
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -1771,25 +1772,25 @@ public class ServoyTestingServerTest {
 		@DisplayName("findForm forwards the query to the solution service and returns its result")
 		void findFormPassesThrough() {
 			ServoySolutionService solution = mock(ServoySolutionService.class);
-			when(solution.findForm("customer")).thenReturn("Found: customers");
+			when(solution.findFormResult("customer")).thenReturn(McpToolResult.text("Found: customers"));
 			ServoyTestingServer server = new ServoyTestingServerBuilder()
 				.solutionService(solution)
 				.build();
 
-			assertEquals("Found: customers", server.findForm("customer"));
-			verify(solution).findForm("customer");
+			assertEquals("Found: customers", McpToolResult.textOf(server.findForm("customer")));
+			verify(solution).findFormResult("customer");
 		}
 
 		@Test
 		@DisplayName("findForm marshals a thrown exception into 'Error: <message>'")
 		void findFormWrapsException() {
 			ServoySolutionService solution = mock(ServoySolutionService.class);
-			when(solution.findForm(anyString())).thenThrow(new RuntimeException("no solution"));
+			when(solution.findFormResult(anyString())).thenThrow(new RuntimeException("no solution"));
 			ServoyTestingServer server = new ServoyTestingServerBuilder()
 				.solutionService(solution)
 				.build();
 
-			assertEquals("Error: no solution", server.findForm("customer"));
+			assertEquals("Error: no solution", McpToolResult.textOf(server.findForm("customer")));
 		}
 
 		@Test
@@ -2142,7 +2143,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			assertEquals("No form tests found in " + cyForm + ". Use generateFormSpec to create a form test.", result);
 		}
 
@@ -2159,7 +2160,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			assertTrue(result.startsWith("No form tests found in"), "must be the no-form-tests message: " + result);
 			assertTrue(result.contains("cypress/cy-form/"),
 					"must still name the cy-form folder when the path is unresolvable: " + result);
@@ -2183,7 +2184,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("**Form Tests** (2 files)"), "must show the count: " + result),
 					() -> assertTrue(result.contains("Directory: " + cyForm),
@@ -2210,7 +2211,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("**Form Tests** (1 file)"),
 							"must use the singular 'file' for one entry: " + result),
@@ -2228,7 +2229,7 @@ public class ServoyTestingServerTest {
 				.testDiscovery(discovery)
 				.build();
 
-			assertEquals("Error: discovery blew up", server.listFormTests());
+			assertEquals("Error: discovery blew up", McpToolResult.textOf(server.listFormTests()));
 		}
 
 		@Test
@@ -2245,7 +2246,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("**Form Tests** (1 file)"), "must still list the form: " + result),
 					() -> assertFalse(result.contains("Directory:"),
@@ -2270,7 +2271,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			assertTrue(result.contains("- **legacy** → `legacy.spec.cy.ts`"),
 					"must resolve the spec with a null solution name: " + result);
 			verify(gen).findExistingSpecFile("legacy", null);
@@ -2294,7 +2295,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			assertTrue(result.contains("`legacy.spec.cy.js`"), "must still resolve the spec file: " + result);
 			verify(gen).findExistingSpecFile("legacy", null);
 		}
@@ -2315,7 +2316,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.startsWith("**Form Tests** (1 file)"),
 							"must not turn the model failure into an error: " + result),
@@ -2337,7 +2338,7 @@ public class ServoyTestingServerTest {
 				.specGenerator(gen)
 				.build();
 
-			String result = server.listFormTests();
+			String result = McpToolResult.textOf(server.listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("- **sol.one** → `sol.one`"),
 							"must fall back to the raw base name for the failing lookup: " + result),
@@ -2352,8 +2353,8 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("listFormTests lists the active solution's specs and leaves out other solutions' specs")
 		void listsOnlyActiveSolutionSpecs() {
-			String result = serverDiscovering(modelWithSolution("sol"), List.of("sol.a", "other.b", "sol.c"))
-					.listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithSolution("sol"), List.of("sol.a", "other.b", "sol.c"))
+					.listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("**Form Tests** (2 files)"),
 							"must count only the in-scope specs: " + result),
@@ -2365,8 +2366,8 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("specs of the active solution's modules are listed too")
 		void listsModuleSpecs() {
-			String result = serverDiscovering(modelWithSolutionAndModules("main", "modA", "modB"),
-					List.of("main.f1", "modA.f2", "other.f3")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithSolutionAndModules("main", "modA", "modB"),
+					List.of("main.f1", "modA.f2", "other.f3")).listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("**Form Tests** (2 files)"),
 							"must count main and module specs: " + result),
@@ -2379,8 +2380,8 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("a module with the same name as the active solution does not duplicate its specs")
 		void moduleNamedLikeActiveSolutionIsNotDuplicated() {
-			String result = serverDiscovering(modelWithSolutionAndModules("sol", "sol"), List.of("sol.a"))
-					.listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithSolutionAndModules("sol", "sol"), List.of("sol.a"))
+					.listFormTests());
 			assertTrue(result.contains("**Form Tests** (1 file)"), "must list the spec once: " + result);
 		}
 
@@ -2391,7 +2392,7 @@ public class ServoyTestingServerTest {
 			ServoyProject solutionless = mock(ServoyProject.class);
 			lenient().when(model.getModulesOfActiveProject()).thenReturn(new ServoyProject[] { null, solutionless });
 
-			String result = serverDiscovering(model, List.of("sol.a", "x.b")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(model, List.of("sol.a", "x.b")).listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("**Form Tests** (1 file)"),
 							"must list only the active solution: " + result),
@@ -2402,7 +2403,7 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("a spec without a solution prefix stays in scope, because its owner cannot be told")
 		void keepsUnprefixedSpecs() {
-			String result = serverDiscovering(modelWithSolution("sol"), List.of("legacy", "other.b")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithSolution("sol"), List.of("legacy", "other.b")).listFormTests());
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("**Form Tests** (1 file)"),
 							"must keep the unprefixed spec: " + result),
@@ -2413,7 +2414,7 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("specs exist but none belong to the active solution: the message says so and is not 'folder empty'")
 		void messageWhenNoSpecBelongsToActiveSolution() {
-			String result = serverDiscovering(modelWithSolution("sol"), List.of("other.b", "other.c")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithSolution("sol"), List.of("other.b", "other.c")).listFormTests());
 			org.junit.jupiter.api.Assertions
 					.assertAll(
 							() -> assertTrue(
@@ -2429,7 +2430,7 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("no active solution: prefixed specs are out of scope and the message asks to activate a solution")
 		void messageWhenNoActiveSolution() {
-			String result = serverDiscovering(modelWithNoActiveProject(), List.of("sol.a")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithNoActiveProject(), List.of("sol.a")).listFormTests());
 			assertTrue(result.startsWith("No active Servoy solution, so no form tests are in scope. 1 form test(s)"),
 					"must say there is no active solution: " + result);
 		}
@@ -2440,7 +2441,7 @@ public class ServoyTestingServerTest {
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getActiveProject()).thenThrow(new RuntimeException("model unavailable"));
 
-			String result = serverDiscovering(model, List.of("sol.a")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(model, List.of("sol.a")).listFormTests());
 			assertTrue(result.startsWith("No active Servoy solution"),
 					"must not turn the failure into an error: " + result);
 		}
@@ -2448,7 +2449,7 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("an empty folder still says 'No form tests found in <folder>'")
 		void emptyFolderMessageIsUnchanged() {
-			String result = serverDiscovering(modelWithSolution("sol"), Collections.emptyList()).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithSolution("sol"), Collections.emptyList()).listFormTests());
 			assertTrue(result.startsWith("No form tests found in "), "must keep the empty-folder message: " + result);
 		}
 
@@ -2519,7 +2520,7 @@ public class ServoyTestingServerTest {
 			IDeveloperServoyModel model = modelWithSolution("sol");
 			lenient().when(model.getModulesOfActiveProject()).thenThrow(new RuntimeException("modules unavailable"));
 
-			String result = serverDiscovering(model, List.of("sol.a", "other.b")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(model, List.of("sol.a", "other.b")).listFormTests());
 
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("**sol.a**"), "must still list the active solution's spec: " + result),
@@ -2529,7 +2530,7 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("the 'other solutions' message names the cy-form folder and offers generateFormSpec")
 		void otherSolutionsMessageNamesFolder() {
-			String result = serverDiscovering(modelWithSolution("sol"), List.of("other.b")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithSolution("sol"), List.of("other.b")).listFormTests());
 
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("cy-form"), "must name the folder: " + result),
@@ -2540,7 +2541,7 @@ public class ServoyTestingServerTest {
 		@Test
 		@DisplayName("the 'no active solution' message tells the caller to activate one")
 		void noActiveSolutionMessageAsksToActivate() {
-			String result = serverDiscovering(modelWithNoActiveProject(), List.of("sol.a", "sol.b")).listFormTests();
+			String result = McpToolResult.textOf(serverDiscovering(modelWithNoActiveProject(), List.of("sol.a", "sol.b")).listFormTests());
 
 			org.junit.jupiter.api.Assertions.assertAll(
 					() -> assertTrue(result.contains("2 form test(s) exist in"), "must count the specs: " + result),

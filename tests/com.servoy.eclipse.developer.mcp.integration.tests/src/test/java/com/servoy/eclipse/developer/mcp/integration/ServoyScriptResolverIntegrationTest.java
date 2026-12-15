@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -140,7 +141,7 @@ public class ServoyScriptResolverIntegrationTest extends TestUtilitiesClassCopy 
 
 	@Test
 	public void testGetClassOutline_resolvesActiveProjectForm() {
-		String result = server.getClassOutline(ACTIVE_FORM_NAME, null);
+		String result = McpToolResult.textOf(server.getClassOutline(ACTIVE_FORM_NAME, null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("onShow"), "Should list onShow function: " + result);
@@ -170,7 +171,7 @@ public class ServoyScriptResolverIntegrationTest extends TestUtilitiesClassCopy 
 
 	@Test
 	public void testGetClassOutline_resolvesModuleFormWithoutModuleName() {
-		String result = server.getClassOutline(MODULE_FORM_NAME, null);
+		String result = McpToolResult.textOf(server.getClassOutline(MODULE_FORM_NAME, null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("onLoad"), "Outline should list onLoad: " + result);
@@ -192,7 +193,7 @@ public class ServoyScriptResolverIntegrationTest extends TestUtilitiesClassCopy 
 
 	@Test
 	public void testGetFileOutline_fallbackFindsFormScript() {
-		String result = server.getFileOutline(TEST_SOLUTION, ACTIVE_FORM_NAME + ".js");
+		String result = McpToolResult.textOf(server.getFileOutline(TEST_SOLUTION, ACTIVE_FORM_NAME + ".js"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("onShow"), "Should find the form script via fallback: " + result);
@@ -200,7 +201,7 @@ public class ServoyScriptResolverIntegrationTest extends TestUtilitiesClassCopy 
 
 	@Test
 	public void testGetFileOutline_fallbackWithFullPath() {
-		String result = server.getFileOutline(TEST_SOLUTION, "forms/" + ACTIVE_FORM_NAME + ".js");
+		String result = McpToolResult.textOf(server.getFileOutline(TEST_SOLUTION, "forms/" + ACTIVE_FORM_NAME + ".js"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("onShow"), "Should find the form script with full path: " + result);
@@ -255,7 +256,7 @@ public class ServoyScriptResolverIntegrationTest extends TestUtilitiesClassCopy 
 
 	@Test
 	public void testGetClassOutline_explicitModuleName_preventsIteration() {
-		String result = server.getClassOutline(ACTIVE_FORM_NAME, TEST_MODULE);
+		String result = McpToolResult.textOf(server.getClassOutline(ACTIVE_FORM_NAME, TEST_MODULE));
 
 		assertNotNull(result);
 		assertTrue(result.contains("not found") || result.contains("Not found"),

@@ -85,12 +85,17 @@ public class ServoyContextServer {
 	@Tool(name = "listCachedResources", description = "Lists all resources currently cached in the Servoy Developer MCP workspace context. "
 			+ "Shows URIs, types, version numbers, timestamps, and token estimates. "
 			+ "The cache is populated by tools that read workspace files (e.g. readProjectResource in servoy-ide). "
-			+ "Use this to see what files the AI agent has recently accessed.", type = "object")
-	public String listCachedResources() {
+			+ "Use this to see what files the AI agent has recently accessed. Returns: text, also as structuredContent {resources:[{uri,type,version,cachedAt,estimatedTokens}]} (cachedAt ISO-8601).", type = "object")
+	public Object listCachedResources() {
 		Map<String, CachedEntry> all = cache.getAll();
+		java.util.List<Map<String, Object>> resources = new java.util.ArrayList<>();
+		for (CachedEntry e : all.values()) {
+			resources.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("uri", e.uri(), "type", String.valueOf(e.type()), "version", Integer.valueOf(e.version()), "cachedAt",
+					e.cachedAt().toString(), "estimatedTokens", Integer.valueOf(e.estimateTokens())));
+		}
 		if (all.isEmpty()) {
-			return "No resources cached. Use servoy-ide tools (readProjectResource, getCurrentlyOpenedFile, etc.) "
-					+ "to load resources into the cache.";
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No resources cached. Use servoy-ide tools (readProjectResource, getCurrentlyOpenedFile, etc.) "
+					+ "to load resources into the cache.", com.servoy.eclipse.developer.mcp.McpToolResult.fields("resources", resources));
 		}
 
 		StringBuilder sb = new StringBuilder();
@@ -105,7 +110,7 @@ public class ServoyContextServer {
 					TIMESTAMP_FMT.format(e.cachedAt()), e.estimateTokens()));
 		}
 
-		return sb.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("resources", resources));
 	}
 
 	@Tool(name = "getCachedResource", description = "Gets the content of a specific cached resource by URI without re-reading from disk. "
@@ -122,8 +127,8 @@ public class ServoyContextServer {
 		}).orElse("Resource not found in cache: " + resourceUri + "\nUse listCachedResources to see available URIs.");
 	}
 
-	@Tool(name = "getCacheStats", description = "Gets resource cache statistics: number of resources, token usage, and limits.", type = "object")
-	public String getCacheStats() {
+	@Tool(name = "getCacheStats", description = "Gets resource cache statistics: number of resources, token usage, and limits. Returns: text, also as structuredContent {resources,maxResources,estimatedTokens,maxTokens}.", type = "object")
+	public Object getCacheStats() {
 		StringBuilder sb = new StringBuilder();
 		sb.append("# Resource Cache Statistics\n\n");
 		sb.append(cache.getStats()).append("\n\n");
@@ -133,19 +138,19 @@ public class ServoyContextServer {
 			sb.append(cache.toSummary());
 		}
 
-		return sb.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), cache.getStatsData());
 	}
 
 	// --- Local History tools ---
 
 	@Tool(name = "getFileHistory", description = "Lists the Local History versions of a file maintained by Eclipse. "
 			+ "Shows timestamps and sizes for each historical version. "
-			+ "Eclipse automatically saves file history on every modification through the IDE.", type = "object")
-	public String getFileHistory(
+			+ "Eclipse automatically saves file history on every modification through the IDE. Returns: text, also as structuredContent {path,entries:[{index,timestamp,sizeBytes,exists}],total} (timestamp ISO-8601; sizeBytes null when unknown).", type = "object")
+	public Object getFileHistory(
 			@ToolParam(name = "projectName", description = "The name of the project", required = true) String projectName,
 			@ToolParam(name = "filePath", description = "Path to the file relative to the project root", required = true) String filePath,
 			@ToolParam(name = "maxEntries", description = "Maximum number of history entries to show (default: 20)", required = false) String maxEntries) {
-		return localHistoryService.getFileHistory(projectName, filePath, maxEntries);
+		return localHistoryService.getFileHistoryResult(projectName, filePath, maxEntries);
 	}
 
 	@Tool(name = "getFileHistoryContent", description = "Gets the content of a specific Local History version of a file. "

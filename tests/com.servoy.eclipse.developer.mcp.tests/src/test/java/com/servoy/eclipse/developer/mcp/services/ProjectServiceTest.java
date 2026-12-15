@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.services;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -135,7 +136,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProjects()).thenReturn(new IProject[0]);
 
-			String out = serviceWith(root).listProjects();
+			String out = McpToolResult.textOf(serviceWith(root).listProjects());
 
 			assertEquals("No projects found in the workspace.", out);
 		}
@@ -147,7 +148,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProjects()).thenReturn(new IProject[] { alpha });
 
-			String out = serviceWith(root).listProjects();
+			String out = McpToolResult.textOf(serviceWith(root).listProjects());
 
 			assertTrue(out.contains("- **Alpha** (Open)"), out);
 			assertTrue(out.contains("Project Type: Java, Maven"), out);
@@ -160,7 +161,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProjects()).thenReturn(new IProject[] { beta });
 
-			String out = serviceWith(root).listProjects();
+			String out = McpToolResult.textOf(serviceWith(root).listProjects());
 
 			assertTrue(out.contains("Other Nature IDs: com.acme.someNature"), out);
 		}
@@ -172,7 +173,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProjects()).thenReturn(new IProject[] { gamma });
 
-			String out = serviceWith(root).listProjects();
+			String out = McpToolResult.textOf(serviceWith(root).listProjects());
 
 			assertTrue(out.contains("Generic Project (no specific natures)"), out);
 		}
@@ -184,7 +185,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProjects()).thenReturn(new IProject[] { delta });
 
-			String out = serviceWith(root).listProjects();
+			String out = McpToolResult.textOf(serviceWith(root).listProjects());
 
 			assertTrue(out.contains("- **Delta** (Closed)"), out);
 			assertFalse(out.contains("Project Type"), out);
@@ -206,7 +207,7 @@ class ProjectServiceTest {
 			when(project.exists()).thenReturn(Boolean.FALSE);
 			when(root.getProject("Nope")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectLayout("Nope", null, 0);
+			String out = McpToolResult.textOf(serviceWith(root).getProjectLayout("Nope", null, 0));
 
 			assertEquals("Project 'Nope' not found.", out);
 		}
@@ -225,7 +226,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("P")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectLayout("P", null, 0);
+			String out = McpToolResult.textOf(serviceWith(root).getProjectLayout("P", null, 0));
 
 			int binIdx = out.indexOf("Bin/");
 			int srcIdx = out.indexOf("src/");
@@ -249,7 +250,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("P")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectLayout("P", null, 0);
+			String out = McpToolResult.textOf(serviceWith(root).getProjectLayout("P", null, 0));
 
 			assertTrue(out.contains("visible.js"), out);
 			assertFalse(out.contains(".project"), out);
@@ -269,7 +270,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("P")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectLayout("P", null, 1);
+			String out = McpToolResult.textOf(serviceWith(root).getProjectLayout("P", null, 1));
 
 			assertTrue(out.contains("top/"), out);
 			assertFalse(out.contains("deep.txt"), "deep.txt is below maxDepth and must be cut: " + out);
@@ -287,7 +288,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("P")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectLayout("P", null, 0);
+			String out = McpToolResult.textOf(serviceWith(root).getProjectLayout("P", null, 0));
 
 			assertTrue(out.contains("top/"), out);
 			assertTrue(out.contains("deep.txt"), out);
@@ -303,7 +304,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("P")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectLayout("P", "missing", 0);
+			String out = McpToolResult.textOf(serviceWith(root).getProjectLayout("P", "missing", 0));
 
 			assertTrue(out.contains("Path 'missing' not found in project 'P'."), out);
 		}
@@ -320,7 +321,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("P")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectLayout("P", "sub", 0);
+			String out = McpToolResult.textOf(serviceWith(root).getProjectLayout("P", "sub", 0));
 
 			assertTrue(out.contains("# Project Structure: P/sub"), out);
 			assertTrue(out.contains("inner.js"), out);
@@ -335,7 +336,7 @@ class ProjectServiceTest {
 	@DisplayName("collectResources (private)")
 	class CollectResources {
 		private void collect(IResource resource, int depth, int maxDepth, StringBuilder sb) throws Exception {
-			ProjectService.collectResources(resource, depth, maxDepth, sb);
+			ProjectService.collectResources(resource, depth, maxDepth, sb, new java.util.ArrayList<>());
 		}
 
 		@Test
@@ -372,7 +373,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("X")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectProperties("X");
+			String out = McpToolResult.textOf(serviceWith(root).getProjectProperties("X"));
 
 			assertEquals("Error: Project 'X' not found.", out);
 		}
@@ -386,7 +387,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("X")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectProperties("X");
+			String out = McpToolResult.textOf(serviceWith(root).getProjectProperties("X"));
 
 			assertEquals("Error: Project 'X' is closed.", out);
 		}
@@ -412,7 +413,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("Main")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectProperties("Main");
+			String out = McpToolResult.textOf(serviceWith(root).getProjectProperties("Main"));
 
 			assertTrue(out.contains("# Project Properties: Main"), out);
 			assertTrue(out.contains("## Project Natures"), out);
@@ -440,7 +441,7 @@ class ProjectServiceTest {
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 			when(root.getProject("Main")).thenReturn(project);
 
-			String out = serviceWith(root).getProjectProperties("Main");
+			String out = McpToolResult.textOf(serviceWith(root).getProjectProperties("Main"));
 
 			assertTrue(out.contains("## Referenced Projects"), out);
 			assertTrue(out.contains("(none)"), out);

@@ -115,11 +115,20 @@ public class ServoySolutionService
 	 */
 	public String findForm(String query)
 	{
+		return findFormResult(query).text();
+	}
+
+	/**
+	 * {@link #findForm} with structuredContent {query, forms:[{name, title, module, active, dataSource, layout, comment}]}; the text
+	 * is unchanged.
+	 */
+	public com.servoy.eclipse.developer.mcp.McpToolResult findFormResult(String query)
+	{
 		IDeveloperServoyModel servoyModel = getServoyModel();
 		ServoyProject servoyProject = servoyModel.getActiveProject();
 
 		if (servoyProject == null || servoyProject.getEditingSolution() == null)
-			return "Error: No active Servoy solution project found";
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error: No active Servoy solution project found");
 
 		String activeSolutionName = servoyProject.getEditingSolution().getName();
 		String queryLower = (query == null) ? "" : query.toLowerCase().trim();
@@ -128,10 +137,20 @@ public class ServoySolutionService
 		List<FormCandidate> matched = collectCandidates(servoyProject, queryLower);
 		matched.sort((a, b) -> Integer.compare(legacyScore(b, queryLower), legacyScore(a, queryLower)));
 
+		List<java.util.Map<String, Object>> forms = new ArrayList<>();
+		for (FormCandidate candidate : matched)
+		{
+			Form form = candidate.form();
+			String ds = form.getDataSource();
+			forms.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", form.getName(), "title", form.getTitleText(), "module", candidate.module(), "active",
+				Boolean.valueOf(candidate.module().equals(activeSolutionName)), "dataSource",
+				ds != null && !ds.isBlank() && !"-none-".equals(ds) ? ds : null, "layout", getFormLayoutType(form), "comment", form.getComment()));
+		}
+		java.util.Map<String, Object> data = com.servoy.eclipse.developer.mcp.McpToolResult.fields("query", query, "forms", forms);
 		if (matched.isEmpty())
 		{
-			return "No forms found matching '" + query + "'.\n"
-				+ "Tip: use listForms to see all available forms, or try a shorter/different search term.";
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No forms found matching '" + query + "'.\n"
+				+ "Tip: use listForms to see all available forms, or try a shorter/different search term.", data);
 		}
 
 		StringBuilder result = new StringBuilder();
@@ -157,7 +176,7 @@ public class ServoySolutionService
 				result.append("- **comment:** ").append(comment).append("\n");
 			result.append("\n");
 		}
-		return result.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), data);
 	}
 
 	/** A form that matched a query, with its structured relevance. */

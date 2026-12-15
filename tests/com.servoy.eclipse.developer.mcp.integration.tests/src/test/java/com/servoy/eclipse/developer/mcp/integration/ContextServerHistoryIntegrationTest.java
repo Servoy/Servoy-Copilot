@@ -1,5 +1,6 @@
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,7 +76,7 @@ public class ContextServerHistoryIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testGetFileHistory_returnsEntries() {
-		String result = contextServer.getFileHistory(PROJECT_NAME, testFileName, null);
+		String result = McpToolResult.textOf(contextServer.getFileHistory(PROJECT_NAME, testFileName, null));
 
 		assertNotNull(result);
 		assertFalse(result.contains("Error"));
@@ -83,7 +84,7 @@ public class ContextServerHistoryIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testGetFileHistory_withMaxEntries() {
-		String result = contextServer.getFileHistory(PROJECT_NAME, testFileName, "1");
+		String result = McpToolResult.textOf(contextServer.getFileHistory(PROJECT_NAME, testFileName, "1"));
 
 		assertNotNull(result);
 		assertFalse(result.contains("Error"));

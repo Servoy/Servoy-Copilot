@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -220,7 +221,7 @@ public class ServoyI18nServerTest {
 		@ValueSource(strings = { "   ", "\t" })
 		@DisplayName("rejects null, empty, or blank searchValue")
 		void rejectsInvalidSearchValue(String searchValue) {
-			String result = server.i18nSearchMessages(searchValue);
+			String result = McpToolResult.textOf(server.i18nSearchMessages(searchValue));
 			assertAll(() -> assertNotNull(result),
 					() -> assertTrue(result.startsWith("Error:"), "Should return error for invalid searchValue"));
 		}
@@ -231,7 +232,7 @@ public class ServoyI18nServerTest {
 			// searchValue guard runs before any ServoyModelManager access, so this is
 			// safe to assert without a workbench. A populated-search (which reaches the
 			// solution model) is covered by ServoyI18nServerIntegrationTest.
-			String result = server.i18nSearchMessages("   ");
+			String result = McpToolResult.textOf(server.i18nSearchMessages("   "));
 			assertNotNull(result);
 			assertTrue(result.startsWith("Error:"), "Blank searchValue should return an error");
 		}
@@ -274,7 +275,7 @@ public class ServoyI18nServerTest {
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getActiveProject()).thenReturn(null);
 
-			String result = serverWith(model).i18nSearchMessages(PLATFORM_VALUE);
+			String result = McpToolResult.textOf(serverWith(model).i18nSearchMessages(PLATFORM_VALUE));
 
 			assertAll(() -> assertNotNull(result),
 					() -> assertTrue(result.startsWith("Platform defaults ("),
@@ -295,7 +296,7 @@ public class ServoyI18nServerTest {
 			when(project.getSolution()).thenReturn(solution);
 			when(solution.getI18nDataSource()).thenReturn(null);
 
-			String result = serverWith(model).i18nSearchMessages(PLATFORM_VALUE);
+			String result = McpToolResult.textOf(serverWith(model).i18nSearchMessages(PLATFORM_VALUE));
 
 			assertTrue(result.contains("No solution i18n configured"),
 					"should note that no solution i18n is configured; got: " + result);
@@ -318,7 +319,7 @@ public class ServoyI18nServerTest {
 			messages.put("en.other", new I18NUtil.MessageEntry("en", "other", "nothing to see"));
 			when(messagesManager.getDatasourceMessages("db:/example/messages")).thenReturn(messages);
 
-			String result = serverWith(model).i18nSearchMessages(PLATFORM_VALUE);
+			String result = McpToolResult.textOf(serverWith(model).i18nSearchMessages(PLATFORM_VALUE));
 
 			assertAll(
 					() -> assertTrue(result.contains("greeting=Please cancel"),
@@ -333,7 +334,7 @@ public class ServoyI18nServerTest {
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getActiveProject()).thenReturn(null);
 
-			String result = serverWith(model).i18nSearchMessages("zzz-no-such-i18n-value-zzz");
+			String result = McpToolResult.textOf(serverWith(model).i18nSearchMessages("zzz-no-such-i18n-value-zzz"));
 
 			assertEquals("No matching i18n keys found", result);
 		}
@@ -344,7 +345,7 @@ public class ServoyI18nServerTest {
 			IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
 			when(model.getActiveProject()).thenThrow(new RuntimeException("boom"));
 
-			String result = serverWith(model).i18nSearchMessages(PLATFORM_VALUE);
+			String result = McpToolResult.textOf(serverWith(model).i18nSearchMessages(PLATFORM_VALUE));
 
 			assertTrue(result.contains("Could not search solution keys"),
 					"a model failure should surface as a solution note; got: " + result);

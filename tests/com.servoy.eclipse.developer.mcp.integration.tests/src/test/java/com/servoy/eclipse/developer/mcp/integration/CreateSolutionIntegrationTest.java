@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -329,7 +330,7 @@ public class CreateSolutionIntegrationTest extends TestUtilitiesClassCopy {
 				new MarkdownService(),
 				new IdeStateService());
 
-			String result = ideServer.getCompilationErrors(solB, "ERROR", null, null, "true");
+			String result = McpToolResult.textOf(ideServer.getCompilationErrors(solB, "ERROR", null, null, "true"));
 
 			assertNotNull(result);
 			assertTrue(result.contains("ERROR"), "Should find syntax error after switching solution");

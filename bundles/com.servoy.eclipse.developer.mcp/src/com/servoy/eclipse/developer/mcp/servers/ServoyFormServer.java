@@ -89,7 +89,8 @@ public class ServoyFormServer
 		"Typical loop: edit the form -> call getFormLayout -> read 'htmlFile' (and 'appearanceFile' when you need the computed " +
 		"colours/box) -> adjust -> call again; add 'screenshot=true' only when you want to eyeball the actual pixels. It is " +
 		"READ-ONLY (it never changes the form). Pass a CSS 'selector' to inspect just one component's subtree. If the form " +
-		"cannot be rendered it returns a message naming the action to take, never a timeout.", type = "object")
+		"cannot be rendered it returns a message naming the action to take, never a timeout.\n" +
+		"Returns: the JSON envelope as text, also as structuredContent (the same object).", type = "object")
 	public Object getFormLayout(
 		@ToolParam(name = "formName", description = "The form to inspect, e.g. 'orderDetails'", required = true) String formName,
 		@ToolParam(name = "selector", description = "Optional CSS selector of the subtree to return (e.g. a component's tag or '#<id>'). When omitted the whole .svy-form is returned. A screenshot is only captured for the whole form, not a selected subtree.", required = false) String selector,
@@ -131,6 +132,7 @@ public class ServoyFormServer
 			{
 				return result.error;
 			}
+			// the JSON envelope is returned unchanged as text and also as structuredContent (parsed by the MCP layer)
 			if (result.imageBase64 != null)
 			{
 				return McpToolResult.withImage(result.json, result.imageBase64, "image/png");

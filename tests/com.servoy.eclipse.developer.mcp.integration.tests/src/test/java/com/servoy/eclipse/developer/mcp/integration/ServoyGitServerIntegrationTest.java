@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -183,7 +184,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testGitStatus_cleanWorkingTree() {
-		String result = gitServer.gitStatus(PROJECT_NAME, null);
+		String result = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("On branch"));
@@ -194,7 +195,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 	public void testGitStatus_withUntrackedFile() {
 		createTestFile("untracked.txt", "untracked");
 
-		String result = gitServer.gitStatus(PROJECT_NAME, null);
+		String result = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 
 		assertTrue(result.contains("Untracked files"));
 		assertTrue(result.contains("untracked.txt"));
@@ -204,7 +205,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 	public void testGitStatus_withModifiedFile() {
 		createTestFile("initial.txt", "modified content");
 
-		String result = gitServer.gitStatus(PROJECT_NAME, null);
+		String result = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 
 		assertTrue(result.contains("Changes not staged for commit"));
 		assertTrue(result.contains("initial.txt"));
@@ -217,7 +218,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 		String addResult = gitServer.gitAdd(PROJECT_NAME, null, "newfile.txt");
 		assertNotNull(addResult);
 
-		String statusAfterAdd = gitServer.gitStatus(PROJECT_NAME, null);
+		String statusAfterAdd = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertTrue(statusAfterAdd.contains("Changes to be committed"));
 		assertTrue(statusAfterAdd.contains("newfile.txt"));
 
@@ -225,7 +226,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 		assertTrue(commitResult.contains("Committed"));
 		assertTrue(commitResult.contains("Add newfile"));
 
-		String logResult = gitServer.gitLog(PROJECT_NAME, null, "5", null, null);
+		String logResult = McpToolResult.textOf(gitServer.gitLog(PROJECT_NAME, null, "5", null, null));
 		assertTrue(logResult.contains("Add newfile"));
 		assertTrue(logResult.contains("Initial commit"));
 	}
@@ -233,7 +234,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 	@Test
 	public void testGitCommit_nothingStaged_isRefusedAndWritesNoCommit() throws Exception {
 		// Working tree is clean after setUp()'s initial commit - nothing staged or modified.
-		String statusBefore = gitServer.gitStatus(PROJECT_NAME, null);
+		String statusBefore = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertTrue(statusBefore.contains("nothing to commit, working tree clean"));
 
 		String headBefore = resolveHead();
@@ -257,7 +258,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 	@Test
 	public void testGitListRepositories_listsTheTestRepo() {
 		// The test repo's working tree is the project folder, so its repo name is the folder name.
-		String result = gitServer.gitListRepositories();
+		String result = McpToolResult.textOf(gitServer.gitListRepositories());
 
 		assertNotNull(result);
 		assertTrue(result.contains("Git repositories"),
@@ -269,7 +270,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 	@Test
 	public void testRepoCentric_statusAndCommit_byRepoName() {
 		// Target the repository by name (its working-tree folder name) with no projectName at all.
-		String status = gitServer.gitStatus(null, PROJECT_NAME);
+		String status = McpToolResult.textOf(gitServer.gitStatus(null, PROJECT_NAME));
 		assertNotNull(status);
 		assertTrue(status.contains("On branch"),
 				"repo-centric gitStatus should work with only 'repo', but was: " + status);
@@ -281,7 +282,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 		assertTrue(commitResult.contains("Committed"),
 				"repo-centric gitCommit should commit, but was: " + commitResult);
 
-		String logResult = gitServer.gitLog(null, PROJECT_NAME, "5", null, null);
+		String logResult = McpToolResult.textOf(gitServer.gitLog(null, PROJECT_NAME, "5", null, null));
 		assertTrue(logResult.contains("repo-centric commit"));
 	}
 
@@ -307,7 +308,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 		// name is the workspace folder, not the solution): the agent only knows the solution name.
 		// Here the mapped repo's name happens to equal PROJECT_NAME, but the point is that resolution
 		// goes through the project mapping, not a repo-name match.
-		String status = gitServer.gitStatus(null, PROJECT_NAME);
+		String status = McpToolResult.textOf(gitServer.gitStatus(null, PROJECT_NAME));
 		assertNotNull(status);
 		assertTrue(status.contains("On branch"),
 				"passing the project name as 'repo' should resolve via the project mapping, but was: " + status);
@@ -336,7 +337,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testGitBranch_listsBranches() {
-		String result = gitServer.gitBranch(PROJECT_NAME, null, null);
+		String result = McpToolResult.textOf(gitServer.gitBranch(PROJECT_NAME, null, null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("master") || result.contains("main"));
@@ -347,13 +348,13 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 		String createResult = gitServer.gitCreateBranch(PROJECT_NAME, null, "feature-test", null);
 		assertNotNull(createResult);
 
-		String branchList = gitServer.gitBranch(PROJECT_NAME, null, null);
+		String branchList = McpToolResult.textOf(gitServer.gitBranch(PROJECT_NAME, null, null));
 		assertTrue(branchList.contains("feature-test"));
 
 		String checkoutResult = gitServer.gitCheckout(PROJECT_NAME, null, "feature-test");
 		assertNotNull(checkoutResult);
 
-		String statusOnBranch = gitServer.gitStatus(PROJECT_NAME, null);
+		String statusOnBranch = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertTrue(statusOnBranch.contains("feature-test"));
 
 		gitServer.gitCheckout(PROJECT_NAME, null, "master");
@@ -361,7 +362,7 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 		String deleteResult = gitServer.gitDeleteBranch(PROJECT_NAME, null, "feature-test", null);
 		assertNotNull(deleteResult);
 
-		String branchListAfter = gitServer.gitBranch(PROJECT_NAME, null, null);
+		String branchListAfter = McpToolResult.textOf(gitServer.gitBranch(PROJECT_NAME, null, null));
 		assertFalse(branchListAfter.contains("feature-test"));
 	}
 
@@ -372,16 +373,16 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 		String stashResult = gitServer.gitStash(PROJECT_NAME, null, "test stash");
 		assertNotNull(stashResult);
 
-		String statusAfterStash = gitServer.gitStatus(PROJECT_NAME, null);
+		String statusAfterStash = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertTrue(statusAfterStash.contains("nothing to commit, working tree clean"));
 
-		String stashListResult = gitServer.gitStashList(PROJECT_NAME, null);
+		String stashListResult = McpToolResult.textOf(gitServer.gitStashList(PROJECT_NAME, null));
 		assertNotNull(stashListResult);
 
 		String popResult = gitServer.gitStashPop(PROJECT_NAME, null);
 		assertNotNull(popResult);
 
-		String statusAfterPop = gitServer.gitStatus(PROJECT_NAME, null);
+		String statusAfterPop = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertTrue(statusAfterPop.contains("initial.txt"));
 	}
 
@@ -390,13 +391,13 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 		createTestFile("reset_test.txt", "to be reset");
 		gitServer.gitAdd(PROJECT_NAME, null, "reset_test.txt");
 
-		String statusBefore = gitServer.gitStatus(PROJECT_NAME, null);
+		String statusBefore = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertTrue(statusBefore.contains("Changes to be committed"));
 
 		String resetResult = gitServer.gitReset(PROJECT_NAME, null, "reset_test.txt");
 		assertNotNull(resetResult);
 
-		String statusAfter = gitServer.gitStatus(PROJECT_NAME, null);
+		String statusAfter = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertFalse(statusAfter.contains("Changes to be committed") && statusAfter.contains("reset_test.txt")
 				&& !statusAfter.contains("Untracked files"));
 	}

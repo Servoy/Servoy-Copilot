@@ -43,10 +43,16 @@ public class MenuService
 
 	public String listMenus(String scope)
 	{
+		return listMenusResult(scope).text();
+	}
+
+	/** {@link #listMenus} with structuredContent {solution, menus:[{name, solution, styleClass, itemCount}]}; the text is unchanged. */
+	public com.servoy.eclipse.developer.mcp.McpToolResult listMenusResult(String scope)
+	{
 		IDeveloperServoyModel model = getServoyModel();
 		ServoyProject activeProject = model.getActiveProject();
 		if (activeProject == null || activeProject.getEditingSolution() == null)
-			return "Error: No active Servoy solution project found";
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error: No active Servoy solution project found");
 
 		String activeSolutionName = activeProject.getEditingSolution().getName();
 		List<MenuEntry> menus = new ArrayList<>();
@@ -65,8 +71,14 @@ public class MenuService
 			}
 		}
 
+		List<java.util.Map<String, Object>> menuList = new ArrayList<>();
+		for (MenuEntry entry : menus)
+			menuList.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", entry.name, "solution", entry.solutionName, "styleClass", entry.styleClass, "itemCount",
+				Integer.valueOf(entry.itemCount)));
+		java.util.Map<String, Object> data = com.servoy.eclipse.developer.mcp.McpToolResult.fields("solution", activeSolutionName, "menus", menuList);
 		if (menus.isEmpty())
-			return "No menus found" + (currentOnly ? " in '" + activeSolutionName + "'" : " in the active solution and modules");
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(
+				"No menus found" + (currentOnly ? " in '" + activeSolutionName + "'" : " in the active solution and modules"), data);
 
 		StringBuilder result = new StringBuilder();
 		result.append("Menus in ").append(currentOnly ? "'" + activeSolutionName + "'" : "solution '" + activeSolutionName + "' and modules")
@@ -84,17 +96,26 @@ public class MenuService
 			result.append(" - ").append(itemCount).append(" item").append(itemCount != 1 ? "s" : "");
 			result.append("\n");
 		}
-		return result.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), data);
 	}
 
 	public String getMenuStructure(String menuName)
 	{
+		return getMenuStructureResult(menuName).text();
+	}
+
+	/**
+	 * {@link #getMenuStructure} with structuredContent {name, styleClass, encapsulation, items:[{name, text, iconStyleClass,
+	 * enabled, styleClass, toolTipText, items}]} (nested); the text is unchanged.
+	 */
+	public com.servoy.eclipse.developer.mcp.McpToolResult getMenuStructureResult(String menuName)
+	{
 		if (menuName == null || menuName.isBlank())
-			return "Error: menuName is required";
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error: menuName is required");
 
 		Menu menu = findMenu(menuName);
 		if (menu == null)
-			return "Error: Menu '" + menuName + "' not found";
+			return com.servoy.eclipse.developer.mcp.McpToolResult.text("Error: Menu '" + menuName + "' not found");
 
 		StringBuilder result = new StringBuilder();
 		result.append("Menu: ").append(menu.getName()).append("\n");
@@ -105,7 +126,25 @@ public class MenuService
 
 		appendMenuItems(menu, result, "    ");
 
-		return result.toString();
+		return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(result.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", menu.getName(), "styleClass", menu.getStyleClass(),
+			"encapsulation", menu.getEncapsulation() == 0 ? "public" : "module_private", "items", menuItems(menu)));
+	}
+
+	/** The menu items of {@code parent} as data, nested like {@link #appendMenuItems}. */
+	private static List<java.util.Map<String, Object>> menuItems(ISupportChilds parent)
+	{
+		List<java.util.Map<String, Object>> items = new ArrayList<>();
+		Iterator<IPersist> iter = parent.getAllObjects();
+		while (iter.hasNext())
+		{
+			if (iter.next() instanceof MenuItem item)
+			{
+				items.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("name", item.getName(), "text", item.getText(), "iconStyleClass", item.getIconStyleClass(),
+					"enabled", Boolean.valueOf(item.getEnabled()), "styleClass", item.getStyleClass(), "toolTipText", item.getToolTipText(),
+					"items", menuItems(item)));
+			}
+		}
+		return items;
 	}
 
 	public String createMenu(String name, String styleClass, String encapsulation)

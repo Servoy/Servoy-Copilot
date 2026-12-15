@@ -126,6 +126,13 @@ public class ServoyResourceCache
 	/**
 	 * Returns a one-line stats string.
 	 */
+	/** The statistics as data: {resources, maxResources, estimatedTokens, maxTokens}. */
+	public synchronized java.util.Map<String, Object> getStatsData()
+	{
+		return com.servoy.eclipse.developer.mcp.McpToolResult.fields("resources", Integer.valueOf(entries.size()), "maxResources", Integer.valueOf(MAX_ENTRIES), "estimatedTokens",
+			Integer.valueOf(estimateTotalTokens()), "maxTokens", Integer.valueOf(MAX_TOTAL_TOKENS));
+	}
+
 	public synchronized String getStats()
 	{
 		return String.format("Resources: %d/%d, Tokens: ~%d/%d",

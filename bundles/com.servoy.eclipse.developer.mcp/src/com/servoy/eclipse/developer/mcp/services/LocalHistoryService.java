@@ -59,7 +59,14 @@ public class LocalHistoryService
 	 */
 	public String getFileHistory(String projectName, String filePath, String maxEntries)
 	{
+		return getFileHistoryResult(projectName, filePath, maxEntries).text();
+	}
+
+	/** {@link #getFileHistory} with structuredContent {path, entries:[{index, timestamp, sizeBytes, exists}], total}; the text is unchanged. */
+	public com.servoy.eclipse.developer.mcp.McpToolResult getFileHistoryResult(String projectName, String filePath, String maxEntries)
+	{
 		IFile file = resolveFile(projectName, filePath);
+		java.util.List<java.util.Map<String, Object>> entries = new java.util.ArrayList<>();
 
 		int limit = 20;
 		if (maxEntries != null && !maxEntries.isBlank())
@@ -79,7 +86,8 @@ public class LocalHistoryService
 			IFileState[] history = file.getHistory(null);
 			if (history == null || history.length == 0)
 			{
-				return "No local history found for " + filePath;
+				return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured("No local history found for " + filePath,
+					com.servoy.eclipse.developer.mcp.McpToolResult.fields("path", filePath, "entries", entries, "total", Integer.valueOf(0)));
 			}
 
 			StringBuilder sb = new StringBuilder();
@@ -93,15 +101,27 @@ public class LocalHistoryService
 				IFileState state = history[i];
 				Instant ts = Instant.ofEpochMilli(state.getModificationTime());
 				String size;
+				Long sizeBytes = null;
 				try
 				{
-					size = state.exists() ? formatSize(state.getContents().available()) : "deleted";
+					if (state.exists())
+					{
+						int available = state.getContents().available();
+						sizeBytes = Long.valueOf(available);
+						size = formatSize(available);
+					}
+					else
+					{
+						size = "deleted";
+					}
 				}
 				catch (Exception e)
 				{
 					size = "unknown";
 				}
 				sb.append(String.format("%-6d  %-20s  %s\n", i, TIMESTAMP_FMT.format(ts), size));
+				entries.add(com.servoy.eclipse.developer.mcp.McpToolResult.fields("index", Integer.valueOf(i), "timestamp", ts.toString(), "sizeBytes", sizeBytes, "exists",
+					Boolean.valueOf(state.exists())));
 			}
 
 			if (history.length > count)
@@ -109,7 +129,8 @@ public class LocalHistoryService
 				sb.append("\n(").append(history.length - count).append(" older entries not shown)\n");
 			}
 
-			return sb.toString();
+			return com.servoy.eclipse.developer.mcp.McpToolResult.withStructured(sb.toString(), com.servoy.eclipse.developer.mcp.McpToolResult.fields("path", filePath, "entries", entries, "total",
+				Integer.valueOf(history.length)));
 		}
 		catch (Exception e)
 		{

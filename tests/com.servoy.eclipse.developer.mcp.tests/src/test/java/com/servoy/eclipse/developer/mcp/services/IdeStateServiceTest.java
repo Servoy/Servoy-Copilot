@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.services;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -446,8 +447,8 @@ class IdeStateServiceTest {
 				marker(IMarker.SEVERITY_ERROR, 10, "boom", "org.eclipse.jdt.core.problem", 1, "/P/A.java"),
 				marker(IMarker.SEVERITY_WARNING, 20, "meh", "org.eclipse.jdt.core.problem", 2, "/P/B.java"),
 			};
-			String out = serviceWith(existingProject(), markers)
-				.getCompilationErrors("P", "ALL", 50, null, false);
+			String out = McpToolResult.textOf(serviceWith(existingProject(), markers)
+				.getCompilationErrors("P", "ALL", 50, null, false));
 			assertTrue(out.contains("**ERROR**"), out);
 			assertTrue(out.contains("/P/A.java:10"), out);
 			assertTrue(out.contains("boom"), out);
@@ -463,8 +464,8 @@ class IdeStateServiceTest {
 				marker(IMarker.SEVERITY_ERROR, 10, "boom", "t", 1, "/P/A.java"),
 				marker(IMarker.SEVERITY_WARNING, 20, "meh", "t", 2, "/P/B.java"),
 			};
-			String out = serviceWith(existingProject(), markers)
-				.getCompilationErrors("P", "ERROR", 50, null, false);
+			String out = McpToolResult.textOf(serviceWith(existingProject(), markers)
+				.getCompilationErrors("P", "ERROR", 50, null, false));
 			assertTrue(out.contains("boom"), out);
 			assertFalse(out.contains("meh"), out);
 			assertTrue(out.contains("Found 1 problem(s)."), out);
@@ -477,8 +478,8 @@ class IdeStateServiceTest {
 				marker(IMarker.SEVERITY_ERROR, 10, "boom", "t", 1, "/P/A.java"),
 				marker(IMarker.SEVERITY_WARNING, 20, "meh", "t", 2, "/P/B.java"),
 			};
-			String out = serviceWith(existingProject(), markers)
-				.getCompilationErrors("P", "WARNING", 50, null, false);
+			String out = McpToolResult.textOf(serviceWith(existingProject(), markers)
+				.getCompilationErrors("P", "WARNING", 50, null, false));
 			assertFalse(out.contains("boom"), out);
 			assertTrue(out.contains("meh"), out);
 			assertTrue(out.contains("Found 1 problem(s)."), out);
@@ -492,8 +493,8 @@ class IdeStateServiceTest {
 				marker(IMarker.SEVERITY_ERROR, 2, "e2", "t", 2, "/P/B.java"),
 				marker(IMarker.SEVERITY_ERROR, 3, "e3", "t", 3, "/P/C.java"),
 			};
-			String out = serviceWith(existingProject(), markers)
-				.getCompilationErrors("P", "ALL", 2, null, false);
+			String out = McpToolResult.textOf(serviceWith(existingProject(), markers)
+				.getCompilationErrors("P", "ALL", 2, null, false));
 			assertTrue(out.contains("e1"), out);
 			assertTrue(out.contains("e2"), out);
 			assertFalse(out.contains("e3"), out);
@@ -507,8 +508,8 @@ class IdeStateServiceTest {
 				marker(IMarker.SEVERITY_ERROR, 1, "inJava", "t", 1, "/P/src/A.java"),
 				marker(IMarker.SEVERITY_ERROR, 2, "inJs", "t", 2, "/P/forms/B.js"),
 			};
-			String out = serviceWith(existingProject(), markers)
-				.getCompilationErrors("P", "ALL", 50, "*.java", false);
+			String out = McpToolResult.textOf(serviceWith(existingProject(), markers)
+				.getCompilationErrors("P", "ALL", 50, "*.java", false));
 			assertTrue(out.contains("inJava"), out);
 			assertFalse(out.contains("inJs"), out);
 			assertTrue(out.contains("Found 1 problem(s)."), out);
@@ -520,8 +521,8 @@ class IdeStateServiceTest {
 			IMarker[] markers = {
 				marker(IMarker.SEVERITY_INFO, -1, "note", "t", 7, "/P/A.java"),
 			};
-			String out = serviceWith(existingProject(), markers)
-				.getCompilationErrors("P", "ALL", 50, null, false);
+			String out = McpToolResult.textOf(serviceWith(existingProject(), markers)
+				.getCompilationErrors("P", "ALL", 50, null, false));
 			assertTrue(out.contains("**INFO**"), out);
 			assertTrue(out.contains("/P/A.java"), out);
 			assertFalse(out.contains("/P/A.java:"), out);
@@ -534,8 +535,8 @@ class IdeStateServiceTest {
 			IMarker[] markers = {
 				marker(IMarker.SEVERITY_ERROR, 1, "e1", "t", 1, "/P/A.java"),
 			};
-			String out = serviceWith(existingProject(), markers)
-				.getCompilationErrors("P", "ALL", 0, null, false);
+			String out = McpToolResult.textOf(serviceWith(existingProject(), markers)
+				.getCompilationErrors("P", "ALL", 0, null, false));
 			assertTrue(out.contains("e1"), out);
 			assertTrue(out.contains("Found 1 problem(s)."), out);
 		}
@@ -546,8 +547,8 @@ class IdeStateServiceTest {
 			IMarker[] markers = {
 				marker(IMarker.SEVERITY_ERROR, 1, "e1", "t", 1, "/P/A.java"),
 			};
-			String out = serviceWith(existingProject(), markers)
-				.getCompilationErrors(null, "ALL", 50, null, false);
+			String out = McpToolResult.textOf(serviceWith(existingProject(), markers)
+				.getCompilationErrors(null, "ALL", 50, null, false));
 			assertFalse(out.contains("Project:"), out);
 			assertTrue(out.contains("e1"), out);
 		}

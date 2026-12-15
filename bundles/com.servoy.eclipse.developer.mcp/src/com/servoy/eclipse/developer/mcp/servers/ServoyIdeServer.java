@@ -16,11 +16,15 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.eclipse.e4.core.di.annotations.Creatable;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import com.servoy.eclipse.developer.mcp.annotations.McpServer;
 import com.servoy.eclipse.developer.mcp.annotations.Tool;
 import com.servoy.eclipse.developer.mcp.annotations.ToolParam;
@@ -97,9 +101,9 @@ public class ServoyIdeServer {
 		this.codeAnalysisService = new CodeAnalysisService();
 	}
 
-	@Tool(name = "listProjects", description = "List all available projects in the workspace with their detected natures (Java, Maven, Servoy, etc.).", type = "object")
-	public String listProjects() {
-		return projectService.listProjects();
+	@Tool(name = "listProjects", description = "List all available projects in the workspace with their detected natures (Java, Maven, Servoy, etc.). Returns: markdown text, also as structuredContent {projects:[{name,open,types,natures}]}.", type = "object")
+	public Object listProjects() {
+		return projectService.listProjectsResult();
 	}
 
 	@Tool(name = "openProject", description = "Opens/imports a project into the Eclipse workspace from a directory path. If the directory contains a .project file, it imports the project as-is. If not, a basic .project is created and the directory is imported as a generic project.", type = "object")
@@ -109,19 +113,19 @@ public class ServoyIdeServer {
 	}
 
 	@Tool(name = "getProjectLayout", description = "Get the file and folder structure of a specified project in a hierarchical format. "
-			+ "For large projects, use scopePath to limit to a subdirectory and/or maxDepth to limit tree depth.", type = "object")
-	public String getProjectLayout(
+			+ "For large projects, use scopePath to limit to a subdirectory and/or maxDepth to limit tree depth. Returns: text tree, also as structuredContent {project,scopePath,entries:[{name,folder,children}]} (children nested on folders).", type = "object")
+	public Object getProjectLayout(
 			@ToolParam(name = "projectName", description = "The name of the project to analyze", required = true) String projectName,
 			@ToolParam(name = "scopePath", description = "Path relative to the project root to limit the listing (e.g., 'src/main/java/com/example'). If omitted, shows the entire project.", required = false) String scopePath,
 			@ToolParam(name = "maxDepth", description = "Maximum depth of the directory tree to display (e.g., '3' for 3 levels deep). If omitted, shows all levels.", required = false) String maxDepth) {
 		int depth = Optional.ofNullable(maxDepth).map(Integer::parseInt).orElse(-1);
-		return projectService.getProjectLayout(projectName, scopePath, depth);
+		return projectService.getProjectLayoutResult(projectName, scopePath, depth);
 	}
 
-	@Tool(name = "getProjectProperties", description = "Retrieves the properties and configuration of a specified project.", type = "object")
-	public String getProjectProperties(
+	@Tool(name = "getProjectProperties", description = "Retrieves the properties and configuration of a specified project. Returns: markdown text, also as structuredContent {project,natures,builders,referencedProjects}.", type = "object")
+	public Object getProjectProperties(
 			@ToolParam(name = "projectName", description = "The name of the project to analyze", required = true) String projectName) {
-		return projectService.getProjectProperties(projectName);
+		return projectService.getProjectPropertiesResult(projectName);
 	}
 
 	@Tool(name = "readProjectResource", description = "Read the content of a text resource from a specified project. "
@@ -139,8 +143,8 @@ public class ServoyIdeServer {
 	}
 
 	@Tool(name = "getFileInfo", description = "Gets metadata about a file without reading its full content: size in bytes, line count, and existence. "
-			+ "Use this to check file size before deciding whether to read it in full or in ranges.", type = "object")
-	public String getFileInfo(
+			+ "Use this to check file size before deciding whether to read it in full or in ranges. Returns: markdown text, also as structuredContent {path,project,fileName,sizeBytes,lineCount}.", type = "object")
+	public Object getFileInfo(
 			@ToolParam(name = "projectName", description = "The name of the project containing the resource", required = true) String projectName,
 			@ToolParam(name = "resourcePath", description = "The path to the resource relative to the project root", required = true) String resourcePath) {
 		WorkspaceService.FileInfo info = workspaceService.getFileInfo(projectName, resourcePath);
@@ -157,13 +161,14 @@ public class ServoyIdeServer {
 		if (info.lineCount() > WorkspaceService.MAX_LINES_DEFAULT)
 			sb.append("- **Note:** File exceeds ").append(WorkspaceService.MAX_LINES_DEFAULT).append(
 					" lines. Use startLine/endLine in readProjectResource or readFileRanges to read specific sections.\n");
-		return sb.toString();
+		return McpToolResult.withStructured(sb.toString(), data("path", info.fullPath(), "project", info.projectName(), "fileName",
+				info.fileName(), "sizeBytes", info.sizeBytes(), "lineCount", info.lineCount()));
 	}
 
 	@Tool(name = "readFileRanges", description = "Reads multiple non-contiguous line ranges from a file in a single call. "
 			+ "Useful for reading several locations at once (e.g. multiple stack trace lines) without multiple tool calls. "
-			+ "Provide ranges as comma-separated pairs: '10-20,50-60,100-110'.", type = "object")
-	public String readFileRanges(
+			+ "Provide ranges as comma-separated pairs: '10-20,50-60,100-110'. Returns: markdown text with the lines, also as structuredContent {path,ranges:[{startLine,endLine,content}]}.", type = "object")
+	public Object readFileRanges(
 			@ToolParam(name = "projectName", description = "The name of the project containing the resource", required = true) String projectName,
 			@ToolParam(name = "resourcePath", description = "The path to the resource relative to the project root", required = true) String resourcePath,
 			@ToolParam(name = "ranges", description = "Comma-separated line ranges in format 'start1-end1,start2-end2' (e.g. '10-20,50-60'). Line numbers are 1-based.", required = true) String ranges) {
@@ -171,17 +176,19 @@ public class ServoyIdeServer {
 
 		StringBuilder sb = new StringBuilder();
 		sb.append("# File Ranges: ").append(resourcePath).append("\n\n");
+		List<Map<String, Object>> rangeList = new ArrayList<>();
 		for (WorkspaceService.RangeResult r : results) {
 			sb.append("## Lines ").append(r.startLine()).append("-").append(r.endLine()).append("\n\n");
 			sb.append("```\n").append(r.content()).append("```\n\n");
+			rangeList.add(data("startLine", r.startLine(), "endLine", r.endLine(), "content", r.content()));
 		}
-		return sb.toString();
+		return McpToolResult.withStructured(sb.toString(), data("path", resourcePath, "ranges", rangeList));
 	}
 
 	@Tool(name = "readFileContext", description = "Reads lines around a specific line number (smart windowing). "
 			+ "Perfect for analyzing errors at a specific line without reading the entire file. "
-			+ "Returns lines from centerLine-windowSize to centerLine+windowSize.", type = "object")
-	public String readFileContext(
+			+ "Returns lines from centerLine-windowSize to centerLine+windowSize. Returns: markdown text with the lines, also as structuredContent {path,centerLine,startLine,endLine,totalLines,content}.", type = "object")
+	public Object readFileContext(
 			@ToolParam(name = "projectName", description = "The name of the project containing the resource", required = true) String projectName,
 			@ToolParam(name = "resourcePath", description = "The path to the resource relative to the project root", required = true) String resourcePath,
 			@ToolParam(name = "centerLine", description = "The line number to center the reading window on (1-based)", required = true) String centerLine,
@@ -196,26 +203,31 @@ public class ServoyIdeServer {
 		sb.append("Center line: ").append(r.centerLine()).append(", showing lines ").append(r.startLine()).append("-")
 				.append(r.endLine()).append(" of ").append(r.totalLines()).append("\n\n");
 		sb.append("```\n").append(r.content()).append("```\n");
-		return sb.toString();
+		return McpToolResult.withStructured(sb.toString(), data("path", resourcePath, "centerLine", r.centerLine(), "startLine",
+				r.startLine(), "endLine", r.endLine(), "totalLines", r.totalLines(), "content", r.content()));
 	}
 
 	@Tool(name = "getFileOutline", description = "Gets an outline of functions/methods in a file without reading full content. "
 			+ "Returns function names with their starting line numbers. "
-			+ "Useful for navigating large files before using readFunction or readProjectResource.", type = "object")
-	public String getFileOutline(
+			+ "Useful for navigating large files before using readFunction or readProjectResource. Returns: markdown text, also as structuredContent {path,functions:[{name,line}]}.", type = "object")
+	public Object getFileOutline(
 			@ToolParam(name = "projectName", description = "The name of the project containing the resource", required = true) String projectName,
 			@ToolParam(name = "resourcePath", description = "The path to the resource relative to the project root", required = true) String resourcePath) {
 		List<WorkspaceService.OutlineEntry> entries = workspaceService.getFileOutline(projectName, resourcePath);
 
+		List<Map<String, Object>> functions = new ArrayList<>();
+		for (WorkspaceService.OutlineEntry e : entries)
+			functions.add(data("name", e.functionName(), "line", e.lineNumber()));
 		if (entries.isEmpty())
-			return "No functions found in '" + resourcePath + "'.";
+			return McpToolResult.withStructured("No functions found in '" + resourcePath + "'.",
+					data("path", resourcePath, "functions", functions));
 
 		StringBuilder sb = new StringBuilder();
 		sb.append("# File Outline: ").append(resourcePath).append("\n\n");
 		sb.append("Found ").append(entries.size()).append(" function(s):\n\n");
 		for (WorkspaceService.OutlineEntry e : entries)
 			sb.append("- Line ").append(e.lineNumber()).append(": ").append(e.functionName()).append("()\n");
-		return sb.toString();
+		return McpToolResult.withStructured(sb.toString(), data("path", resourcePath, "functions", functions));
 	}
 
 	@Tool(name = "readFunction", description = "Reads a complete function/method definition from a file by function name. "
@@ -235,8 +247,8 @@ public class ServoyIdeServer {
 		return sb.toString();
 	}
 
-	@Tool(name = "findFiles", description = "Finds workspace files matching the given glob patterns.", type = "object")
-	public String findFiles(
+	@Tool(name = "findFiles", description = "Finds workspace files matching the given glob patterns. Returns: markdown text, also as structuredContent {files:[path]}.", type = "object")
+	public Object findFiles(
 			@ToolParam(name = "fileNamePatterns", description = "Comma-separated glob patterns (e.g. '*.java, *.xml'). If omitted, defaults to '*'.", required = false) String fileNamePatterns,
 			@ToolParam(name = "maxResults", description = "Maximum number of results to return (default: 200)", required = false) String maxResults) {
 		String[] patterns = parsePatterns(fileNamePatterns);
@@ -244,17 +256,17 @@ public class ServoyIdeServer {
 		List<String> files = workspaceService.findFiles(patterns, limit);
 
 		if (files.isEmpty())
-			return "No files found matching the specified patterns.";
+			return McpToolResult.withStructured("No files found matching the specified patterns.", data("files", files));
 
 		StringBuilder result = new StringBuilder();
 		result.append("# Found ").append(files.size()).append(" file(s)\n\n");
 		for (String file : files)
 			result.append("- ").append(file).append("\n");
-		return result.toString();
+		return McpToolResult.withStructured(result.toString(), data("files", files));
 	}
 
-	@Tool(name = "fileSearch", description = "Searches for a plain substring in workspace files using Eclipse's text search engine. Results are capped (default 500) to avoid memory exhaustion on very common terms; when the cap is reached the response states that more matches exist and were truncated.", type = "object")
-	public String fileSearch(
+	@Tool(name = "fileSearch", description = "Searches for a plain substring in workspace files using Eclipse's text search engine. Results are capped (default 500) to avoid memory exhaustion on very common terms; when the cap is reached the response states that more matches exist and were truncated. Returns: markdown text, also as structuredContent {matches:[{path,line,text}],truncated}.", type = "object")
+	public Object fileSearch(
 			@ToolParam(name = "containingText", description = "Text that must be contained in a line (plain substring, not regex)", required = true) String containingText,
 			@ToolParam(name = "fileNamePatterns", description = "Comma-separated file name patterns (e.g. '*.java,*.xml'). If omitted, all files are searched.", required = false) String fileNamePatterns,
 			@ToolParam(name = "maxResults", description = "Maximum number of matches to return (default: 500). Results are capped to avoid memory exhaustion on very common terms; when the cap is reached the response says more matches exist and were truncated.", required = false) String maxResults) {
@@ -264,8 +276,8 @@ public class ServoyIdeServer {
 		return formatSearchResults(results);
 	}
 
-	@Tool(name = "fileSearchRegExp", description = "Searches workspace files using a Java regular expression via Eclipse's text search engine. Results are capped (default 500) to avoid memory exhaustion on very common terms; when the cap is reached the response states that more matches exist and were truncated.", type = "object")
-	public String fileSearchRegExp(
+	@Tool(name = "fileSearchRegExp", description = "Searches workspace files using a Java regular expression via Eclipse's text search engine. Results are capped (default 500) to avoid memory exhaustion on very common terms; when the cap is reached the response states that more matches exist and were truncated. Returns: markdown text, also as structuredContent {matches:[{path,line,text}],truncated}.", type = "object")
+	public Object fileSearchRegExp(
 			@ToolParam(name = "pattern", description = "Java regular expression", required = true) String pattern,
 			@ToolParam(name = "fileNamePatterns", description = "Comma-separated file name patterns (e.g. '*.java,*.xml'). If omitted, all files are searched.", required = false) String fileNamePatterns,
 			@ToolParam(name = "maxResults", description = "Maximum number of matches to return (default: 500). Results are capped to avoid memory exhaustion on very common terms; when the cap is reached the response says more matches exist and were truncated.", required = false) String maxResults) {
@@ -276,8 +288,8 @@ public class ServoyIdeServer {
 	}
 
 	@Tool(name = "searchAndReplace", description = "Search and replace across multiple files in the workspace using Eclipse's text search engine. "
-			+ "Aborts the entire operation if any matched file is a Servoy structural file (.frm, .obj, .tbl, .val, .rel, .dbi).", type = "object")
-	public String searchAndReplace(
+			+ "Aborts the entire operation if any matched file is a Servoy structural file (.frm, .obj, .tbl, .val, .rel, .dbi). Returns: markdown text, also as structuredContent {files:[{path,matchesFound,replacementsMade}],totalReplacements}.", type = "object")
+	public Object searchAndReplace(
 			@ToolParam(name = "containingText", description = "Plain text to find (not regex)", required = true) String containingText,
 			@ToolParam(name = "replacementText", description = "Replacement text (can be empty)", required = true) String replacementText,
 			@ToolParam(name = "fileNamePatterns", description = "Comma-separated file name patterns (e.g. '*.java,*.xml'). If omitted, all files are searched.", required = false) String fileNamePatterns) {
@@ -285,8 +297,12 @@ public class ServoyIdeServer {
 		List<SearchAndReplaceResult> results = workspaceService.searchAndReplace(containingText, replacementText,
 				patterns);
 
+		List<Map<String, Object>> files = new ArrayList<>();
+		for (SearchAndReplaceResult r : results)
+			files.add(data("path", r.filePath(), "matchesFound", r.matchesFound(), "replacementsMade", r.replacementsMade()));
 		if (results.isEmpty())
-			return "No matches found for '" + containingText + "'.";
+			return McpToolResult.withStructured("No matches found for '" + containingText + "'.",
+					data("files", files, "totalReplacements", 0));
 
 		StringBuilder sb = new StringBuilder();
 		sb.append("# Search and Replace Results\n\n");
@@ -297,7 +313,7 @@ public class ServoyIdeServer {
 		}
 		sb.append("\nTotal: ").append(totalReplacements).append(" replacement(s) in ").append(results.size())
 				.append(" file(s).\n");
-		return sb.toString();
+		return McpToolResult.withStructured(sb.toString(), data("files", files, "totalReplacements", totalReplacements));
 	}
 
 	@Tool(name = "getMarkdownOutline", description = "Returns the heading structure (table of contents) of a Markdown file with line numbers and section sizes. "
@@ -341,8 +357,8 @@ public class ServoyIdeServer {
 		return ideStateService.getConsoleOutput(consoleName, lines, allConsoles, shouldClear);
 	}
 
-	@Tool(name = "getCompilationErrors", description = "Retrieves compilation errors and problems from the current workspace or a specific project. By default waits for any in-progress auto-build to finish before reading markers.", type = "object")
-	public String getCompilationErrors(
+	@Tool(name = "getCompilationErrors", description = "Retrieves compilation errors and problems from the current workspace or a specific project. By default waits for any in-progress auto-build to finish before reading markers. Returns: markdown text, also as structuredContent {project,problems:[{severity,path,line,message,source,markerId}],count,limitReached}.", type = "object")
+	public Object getCompilationErrors(
 			@ToolParam(name = "projectName", description = "The name of the specific project to check (optional, leave empty for all projects)", required = false) String projectName,
 			@ToolParam(name = "severity", description = "Filter by severity level: 'ERROR', 'WARNING', 'INFO', or 'ALL' (default)", required = false) String severity,
 			@ToolParam(name = "maxResults", description = "Maximum number of problems to return (default: 50)", required = false) String maxResults,
@@ -350,7 +366,7 @@ public class ServoyIdeServer {
 			@ToolParam(name = "waitForBuild", description = "If 'true' (default), waits for any running auto-build to finish before reading markers. Set to 'false' for a quick peek at current state.", required = false) String waitForBuild) {
 		int max = Optional.ofNullable(maxResults).map(Integer::parseInt).orElse(50);
 		boolean wait = waitForBuild == null || !"false".equalsIgnoreCase(waitForBuild);
-		return ideStateService.getCompilationErrors(projectName, severity, max, filePattern, wait);
+		return ideStateService.getCompilationErrorsResult(projectName, severity, max, filePattern, wait);
 	}
 
 	// --- Private helpers ---
@@ -400,10 +416,14 @@ public class ServoyIdeServer {
 		return trimmed;
 	}
 
-	static String formatSearchResults(SearchResults searchResults) {
+	static McpToolResult formatSearchResults(SearchResults searchResults) {
 		List<SearchResult> results = searchResults.matches();
+		List<Map<String, Object>> matches = new ArrayList<>();
+		for (SearchResult r : results)
+			matches.add(data("path", r.filePath(), "line", r.lineNumber(), "text", r.lineContent().trim()));
+		Map<String, Object> structured = data("matches", matches, "truncated", searchResults.truncated());
 		if (results.isEmpty())
-			return "No matches found.";
+			return McpToolResult.withStructured("No matches found.", structured);
 
 		StringBuilder sb = new StringBuilder();
 		if (searchResults.truncated()) {
@@ -416,7 +436,15 @@ public class ServoyIdeServer {
 			sb.append("- ").append(r.filePath()).append(":").append(r.lineNumber());
 			sb.append(" - ").append(r.lineContent().trim()).append("\n");
 		}
-		return sb.toString();
+		return McpToolResult.withStructured(sb.toString(), structured);
+	}
+
+	/** An insertion-ordered map of alternating key/value pairs, the structuredContent of a tool result. */
+	private static Map<String, Object> data(Object... keysAndValues) {
+		Map<String, Object> map = new LinkedHashMap<>();
+		for (int i = 0; i + 1 < keysAndValues.length; i += 2)
+			map.put((String) keysAndValues[i], keysAndValues[i + 1]);
+		return map;
 	}
 
 	@Tool(name = "getSource", description = "Get the JavaScript source for a Servoy form or scope by name.", type = "object")
@@ -438,8 +466,8 @@ public class ServoyIdeServer {
 	@Tool(name = "getClassOutline", description = "Returns a compact outline of a Servoy JavaScript file: all function/method names with line numbers and parameter names. "
 			+ "Much more token-efficient than reading the full file. "
 			+ "Accepts a form name (e.g. 'customers'), scope name (e.g. 'utils'), or project-relative path. "
-			+ "Use this first, then getMethodSource for specific functions.", type = "object")
-	public String getClassOutline(
+			+ "Use this first, then getMethodSource for specific functions. Returns: markdown text, also as structuredContent {path,symbols:[{name,line,function,parameters}]}.", type = "object")
+	public Object getClassOutline(
 			@ToolParam(name = "name", description = "Form name, scope name, or project-relative path (e.g. 'customers', 'utils', 'forms/customers.js')", required = true) String name,
 			@ToolParam(name = "moduleName", description = "Module/project name to search in. If omitted, searches in the active solution.", required = false) String moduleName) {
 		org.eclipse.core.resources.IFile file = servoyScriptResolver.resolveScript(name, moduleName);
@@ -447,7 +475,12 @@ public class ServoyIdeServer {
 			return servoyScriptResolver.buildNotFoundMessage(name, moduleName);
 
 		FileStructureService.FileStructure structure = fileStructureService.analyzeFile(file);
-		return structure.toFormattedString();
+		List<Map<String, Object>> symbols = new ArrayList<>();
+		if (structure.symbols() != null)
+			for (FileStructureService.SymbolInfo sym : structure.symbols())
+				symbols.add(data("name", sym.name(), "line", sym.lineNumber(), "function", sym.isFunction(), "parameters",
+						sym.parameterNames() == null ? List.of() : List.of(sym.parameterNames())));
+		return McpToolResult.withStructured(structure.toFormattedString(), data("path", structure.filePath(), "symbols", symbols));
 	}
 
 	@Tool(name = "getMethodSource", description = "Returns the source code of a specific function by name from a Servoy JavaScript file. "

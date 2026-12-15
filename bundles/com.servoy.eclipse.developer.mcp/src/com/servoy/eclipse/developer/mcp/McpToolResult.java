@@ -33,9 +33,26 @@ package com.servoy.eclipse.developer.mcp;
  * @param imageData     base64-encoded image bytes to attach, or {@code null} for no image
  * @param imageMimeType the image MIME type (e.g. {@code "image/png"}); ignored when
  *                      {@code imageData} is {@code null}
+ * @param structured    an optional JSON-serializable object (Map/record) returned as MCP
+ *                      {@code structuredContent}, or {@code null}
  */
-public record McpToolResult(String text, String imageData, String imageMimeType)
+public record McpToolResult(String text, String imageData, String imageMimeType, Object structured)
 {
+	/** Compatibility constructor: no structured part. */
+	public McpToolResult(String text, String imageData, String imageMimeType)
+	{
+		this(text, imageData, imageMimeType, null);
+	}
+
+	/**
+	 * A text result plus a structured part, returned to the client as MCP {@code structuredContent}. The text
+	 * is returned unchanged as the text content part; the structured object is NOT a copy of the text.
+	 */
+	public static McpToolResult withStructured(String text, Object structured)
+	{
+		return new McpToolResult(text != null ? text : "", null, null, structured);
+	}
+
 	/** A text-only result. */
 	public static McpToolResult text(String text)
 	{
@@ -46,6 +63,30 @@ public record McpToolResult(String text, String imageData, String imageMimeType)
 	public static McpToolResult withImage(String text, String imageData, String imageMimeType)
 	{
 		return new McpToolResult(text != null ? text : "", imageData, imageMimeType);
+	}
+
+	/**
+	 * The text a tool returned: the {@link #text()} of an {@code McpToolResult}, otherwise {@code toString()}
+	 * ({@code null} stays {@code null}). For callers - mostly tests - that read a tool's text whatever it returns.
+	 */
+	public static String textOf(Object toolReturn)
+	{
+		if (toolReturn instanceof McpToolResult result) return result.text();
+		return toolReturn == null ? null : toolReturn.toString();
+	}
+
+	/**
+	 * An insertion-ordered map of alternating key/value pairs ({@code null} values kept as JSON null): the usual
+	 * way to build the structured part of a tool result.
+	 */
+	public static java.util.Map<String, Object> fields(Object... keysAndValues)
+	{
+		java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+		for (int i = 0; i + 1 < keysAndValues.length; i += 2)
+		{
+			map.put((String)keysAndValues[i], keysAndValues[i + 1]);
+		}
+		return map;
 	}
 
 	/** @return {@code true} when an image is attached. */

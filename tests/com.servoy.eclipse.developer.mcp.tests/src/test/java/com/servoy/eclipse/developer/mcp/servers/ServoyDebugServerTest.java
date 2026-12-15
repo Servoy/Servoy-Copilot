@@ -32,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import com.servoy.eclipse.developer.mcp.annotations.McpServer;
 import com.servoy.eclipse.developer.mcp.annotations.Tool;
 import com.servoy.eclipse.developer.mcp.annotations.ToolParam;
@@ -214,11 +215,11 @@ public class ServoyDebugServerTest
 		void statusPassesThrough()
 		{
 			DebugInspectionService inspection = mock(DebugInspectionService.class);
-			when(inspection.status()).thenReturn("Suspended at forms/main.js:12");
+			when(inspection.statusResult()).thenReturn(McpToolResult.text("Suspended at forms/main.js:12"));
 			ServoyDebugServer s = serverWith(mock(RunningClientExecutionService.class), inspection);
 
-			assertEquals("Suspended at forms/main.js:12", s.debugStatus());
-			verify(inspection).status();
+			assertEquals("Suspended at forms/main.js:12", McpToolResult.textOf(s.debugStatus()));
+			verify(inspection).statusResult();
 		}
 
 		@Test
@@ -226,10 +227,10 @@ public class ServoyDebugServerTest
 		void statusWrapsException()
 		{
 			DebugInspectionService inspection = mock(DebugInspectionService.class);
-			when(inspection.status()).thenThrow(new RuntimeException("model gone"));
+			when(inspection.statusResult()).thenThrow(new RuntimeException("model gone"));
 			ServoyDebugServer s = serverWith(mock(RunningClientExecutionService.class), inspection);
 
-			assertEquals("Error: model gone", s.debugStatus());
+			assertEquals("Error: model gone", McpToolResult.textOf(s.debugStatus()));
 		}
 
 		@Test
@@ -237,11 +238,11 @@ public class ServoyDebugServerTest
 		void getVariablesPassesThrough()
 		{
 			DebugInspectionService inspection = mock(DebugInspectionService.class);
-			when(inspection.getVariables(1, 3)).thenReturn("vars...");
+			when(inspection.getVariablesResult(1, 3)).thenReturn(McpToolResult.text("vars..."));
 			ServoyDebugServer s = serverWith(mock(RunningClientExecutionService.class), inspection);
 
-			assertEquals("vars...", s.debugGetVariables(1, 3));
-			verify(inspection).getVariables(1, 3);
+			assertEquals("vars...", McpToolResult.textOf(s.debugGetVariables(1, 3)));
+			verify(inspection).getVariablesResult(1, 3);
 		}
 
 		@Test
@@ -249,10 +250,10 @@ public class ServoyDebugServerTest
 		void getVariablesWrapsException()
 		{
 			DebugInspectionService inspection = mock(DebugInspectionService.class);
-			when(inspection.getVariables(0, 2)).thenThrow(new RuntimeException("bad frame"));
+			when(inspection.getVariablesResult(0, 2)).thenThrow(new RuntimeException("bad frame"));
 			ServoyDebugServer s = serverWith(mock(RunningClientExecutionService.class), inspection);
 
-			assertEquals("Error: bad frame", s.debugGetVariables(0, 2));
+			assertEquals("Error: bad frame", McpToolResult.textOf(s.debugGetVariables(0, 2)));
 		}
 
 		@Test

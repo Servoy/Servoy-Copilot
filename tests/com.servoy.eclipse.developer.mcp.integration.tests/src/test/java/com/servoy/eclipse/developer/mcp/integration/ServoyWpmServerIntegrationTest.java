@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -80,7 +81,7 @@ public class ServoyWpmServerIntegrationTest extends DialogGuardBaseCopy
 	public void testGetComponents_doesNotThrow()
 	{
 		// regardless of which components are loaded, the tool must return a String and never throw
-		String result = server.getComponents(null, null);
+		String result = McpToolResult.textOf(server.getComponents(null, null));
 		assertNotNull(result, "getComponents must return a result");
 	}
 
@@ -89,7 +90,7 @@ public class ServoyWpmServerIntegrationTest extends DialogGuardBaseCopy
 	{
 		String component = requireLoadedComponentName();
 
-		String result = server.getComponents(null, null);
+		String result = McpToolResult.textOf(server.getComponents(null, null));
 		assertNotNull(result);
 		assertTrue(result.contains(component),
 			"getComponents output must mention a loaded component (" + component + "): " + result);
@@ -175,7 +176,7 @@ public class ServoyWpmServerIntegrationTest extends DialogGuardBaseCopy
 	@Test
 	public void testGetInstalledPackages_doesNotThrow()
 	{
-		String result = server.getInstalledPackages(null);
+		String result = McpToolResult.textOf(server.getInstalledPackages(null));
 		assertNotNull(result, "getInstalledPackages must return a result");
 	}
 

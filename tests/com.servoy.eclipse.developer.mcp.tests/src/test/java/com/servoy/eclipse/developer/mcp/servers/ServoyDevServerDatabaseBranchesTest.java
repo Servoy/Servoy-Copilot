@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -608,7 +609,7 @@ class ServoyDevServerDatabaseBranchesTest
 			IServerInternal server = mock(IServerInternal.class, org.mockito.Mockito.withSettings().extraInterfaces(com.servoy.j2db.persistence.IServer.class));
 			when(server.getTableNames(false)).thenReturn(new java.util.ArrayList<>());
 
-			String result = serverWith(serverManagerWith("srv", server), null).listTables("srv");
+			String result = McpToolResult.textOf(serverWith(serverManagerWith("srv", server), null).listTables("srv"));
 			assertTrue(result.contains("Database Server: srv"), "got: " + result);
 			assertTrue(result.contains("Tables (0):"), "got: " + result);
 			assertTrue(result.contains("(No tables found)"), "got: " + result);
@@ -622,7 +623,10 @@ class ServoyDevServerDatabaseBranchesTest
 			when(server.getTableNames(false))
 				.thenReturn(new java.util.ArrayList<>(java.util.List.of("orders", "customers")));
 
-			String result = serverWith(serverManagerWith("srv", server), null).listTables("srv");
+			Object returned = serverWith(serverManagerWith("srv", server), null).listTables("srv");
+			String result = McpToolResult.textOf(returned);
+			assertEquals(java.util.Map.of("server", "srv", "tables", java.util.List.of("orders", "customers")),
+				((McpToolResult)returned).structured(), "structuredContent next to the unchanged text");
 			assertTrue(result.contains("Tables (2):"), "got: " + result);
 			assertTrue(result.contains("  - orders"), "got: " + result);
 			assertTrue(result.contains("  - customers"), "got: " + result);
@@ -677,7 +681,7 @@ class ServoyDevServerDatabaseBranchesTest
 			when(table.getDataSource()).thenReturn("db:/srv/orders");
 			when(table.getColumns()).thenReturn(new java.util.ArrayList<>());
 
-			String result = serverWith(serverManagerWith("srv", server), null).getTableInfo("srv", "orders");
+			String result = McpToolResult.textOf(serverWith(serverManagerWith("srv", server), null).getTableInfo("srv", "orders"));
 			assertTrue(result.contains("Table: orders"), "got: " + result);
 			assertTrue(result.contains("DataSource: db:/srv/orders"), "got: " + result);
 			assertTrue(result.contains("(No columns found)"), "got: " + result);
@@ -708,7 +712,7 @@ class ServoyDevServerDatabaseBranchesTest
 			when(table.getColumns()).thenReturn(new java.util.ArrayList<>(java.util.List.of(id, label)));
 			when(table.getRowIdentColumns()).thenReturn(new java.util.ArrayList<>(java.util.List.of(id)));
 
-			String result = serverWith(serverManagerWith("srv", server), null).getTableInfo("srv", "orders");
+			String result = McpToolResult.textOf(serverWith(serverManagerWith("srv", server), null).getTableInfo("srv", "orders"));
 			assertTrue(result.contains("1. orders_id"), "got: " + result);
 			assertTrue(result.contains("2. label"), "got: " + result);
 			// orders_id is a PK, label is not
@@ -746,7 +750,7 @@ class ServoyDevServerDatabaseBranchesTest
 			when(connection.prepareStatement("UPDATE t SET x=1")).thenReturn(ps);
 			when(ps.executeUpdate()).thenReturn(7);
 
-			String result = serverWith(serverManagerWith("srv", server), null).executeSQL("srv", "UPDATE t SET x=1");
+			String result = McpToolResult.textOf(serverWith(serverManagerWith("srv", server), null).executeSQL("srv", "UPDATE t SET x=1"));
 			assertEquals("SQL executed successfully. Rows affected: 7. Tables reloaded.", result);
 			verify(server).reloadTables();
 		}
@@ -769,7 +773,7 @@ class ServoyDevServerDatabaseBranchesTest
 			when(meta.getColumnLabel(1)).thenReturn("id");
 			when(rs.next()).thenReturn(false);
 
-			String result = serverWith(serverManagerWith("srv", server), null).executeSQL("srv", "SELECT id FROM t");
+			String result = McpToolResult.textOf(serverWith(serverManagerWith("srv", server), null).executeSQL("srv", "SELECT id FROM t"));
 			assertTrue(result.contains("id"), "header expected; got: " + result);
 			assertTrue(result.contains("(0 row(s))"), "got: " + result);
 			verify(server, never()).reloadTables();

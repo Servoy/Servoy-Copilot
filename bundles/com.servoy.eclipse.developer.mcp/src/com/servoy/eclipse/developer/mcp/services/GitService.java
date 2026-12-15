@@ -35,6 +35,8 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
+
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ResourcesPlugin;
@@ -282,10 +284,17 @@ public class GitService
 	 */
 	public String listRepositories()
 	{
+		return listRepositoriesResult().text();
+	}
+
+	/** {@link #listRepositories} with structuredContent {repositories:[{name,path,branch}]}; the text is unchanged. */
+	public McpToolResult listRepositoriesResult()
+	{
 		java.util.List<Repository> all = workspaceRepositories();
+		List<Map<String, Object>> repositories = new ArrayList<>();
 		if (all.isEmpty())
 		{
-			return "No Git repositories are open in the workspace.";
+			return McpToolResult.withStructured("No Git repositories are open in the workspace.", Map.of("repositories", repositories));
 		}
 		StringBuilder sb = new StringBuilder();
 		sb.append("Git repositories (").append(all.size()).append("):\n");
@@ -305,8 +314,20 @@ public class GitService
 			sb.append("  ").append(name)
 				.append("  path: ").append(workTree == null ? "(none)" : workTree.getAbsolutePath())
 				.append("  branch: ").append(branch).append("\n");
+			repositories.add(entry("name", name, "path", workTree == null ? null : workTree.getAbsolutePath(), "branch", branch));
 		}
-		return sb.toString();
+		return McpToolResult.withStructured(sb.toString(), Map.of("repositories", repositories));
+	}
+
+	/** An insertion-ordered map of alternating key/value pairs; a {@code null} value is kept as JSON null. */
+	static Map<String, Object> entry(Object... keysAndValues)
+	{
+		Map<String, Object> map = new java.util.LinkedHashMap<>();
+		for (int i = 0; i + 1 < keysAndValues.length; i += 2)
+		{
+			map.put((String)keysAndValues[i], keysAndValues[i + 1]);
+		}
+		return map;
 	}
 
 	/**
@@ -400,14 +421,40 @@ public class GitService
 
 	public String getStatus(String projectName, String repo)
 	{
-		Repository repository = resolveRepository(projectName, repo);
+		return getStatusResult(projectName, repo).text();
+	}
+
+	/**
+	 * {@link #getStatus} with structuredContent {branch, upstreamBranch, aheadCount, behindCount, staged, unstaged,
+	 * untracked, conflicting, totalChanges, clean}; each file is {repoPath, filePath, changeType}, where filePath is
+	 * project-relative (null for a file outside the project, or on the repository-centric path) and repoPath is
+	 * repository-relative - the same two vocabularies as AssistAI's GitStatusResponse. The text is unchanged.
+	 */
+	public McpToolResult getStatusResult(String projectName, String repo)
+	{
+		return statusResult(resolveRepository(projectName, repo), projectPrefixOrNull(projectName));
+	}
+
+	/**
+	 * {@link #getStatusResult} on an already-resolved repository, so a plain test can drive it.
+	 *
+	 * @param prefix the project's repository-relative prefix ({@code ""} for a project at the repository root), or
+	 *            {@code null} on the repository-centric path, where no file gets a project-relative {@code filePath}
+	 */
+	public static McpToolResult statusResult(Repository repository, String prefix)
+	{
 		try (Git git = new Git(repository))
 		{
 			var status = git.status().call();
 			var sb = new StringBuilder();
+			Map<String, Object> data = new java.util.LinkedHashMap<>();
 
 			String branch = repository.getBranch();
 			sb.append("On branch ").append(branch).append("\n");
+			data.put("branch", branch);
+			data.put("upstreamBranch", null);
+			data.put("aheadCount", null);
+			data.put("behindCount", null);
 
 			try
 			{
@@ -416,6 +463,9 @@ public class GitService
 				{
 					int ahead = tracking.getAheadCount();
 					int behind = tracking.getBehindCount();
+					data.put("upstreamBranch", Repository.shortenRefName(tracking.getRemoteTrackingBranch()));
+					data.put("aheadCount", Integer.valueOf(ahead));
+					data.put("behindCount", Integer.valueOf(behind));
 					if (ahead > 0 && behind > 0)
 						sb.append("Your branch is ").append(ahead).append(" ahead, ").append(behind).append(" behind its remote tracking branch.\n");
 					else if (ahead > 0)
@@ -468,19 +518,52 @@ public class GitService
 				sb.append("\n");
 			}
 
-			if (added.isEmpty() && changed.isEmpty() && removed.isEmpty()
+			boolean clean = added.isEmpty() && changed.isEmpty() && removed.isEmpty()
 				&& modified.isEmpty() && missing.isEmpty()
-				&& untracked.isEmpty() && conflicting.isEmpty())
+				&& untracked.isEmpty() && conflicting.isEmpty();
+			if (clean)
 			{
 				sb.append("nothing to commit, working tree clean\n");
 			}
 
-			return sb.toString();
+			List<Map<String, Object>> staged = new ArrayList<>();
+			added.forEach(f -> staged.add(fileChange(prefix, f, "ADDED")));
+			changed.forEach(f -> staged.add(fileChange(prefix, f, "MODIFIED")));
+			removed.forEach(f -> staged.add(fileChange(prefix, f, "DELETED")));
+			List<Map<String, Object>> unstaged = new ArrayList<>();
+			modified.forEach(f -> unstaged.add(fileChange(prefix, f, "MODIFIED")));
+			missing.forEach(f -> unstaged.add(fileChange(prefix, f, "DELETED")));
+			List<Map<String, Object>> untrackedFiles = new ArrayList<>();
+			untracked.forEach(f -> untrackedFiles.add(fileChange(prefix, f, "UNTRACKED")));
+			List<Map<String, Object>> conflictingFiles = new ArrayList<>();
+			conflicting.forEach(f -> conflictingFiles.add(fileChange(prefix, f, "CONFLICTING")));
+			data.put("staged", staged);
+			data.put("unstaged", unstaged);
+			data.put("untracked", untrackedFiles);
+			data.put("conflicting", conflictingFiles);
+			data.put("totalChanges", Integer.valueOf(staged.size() + unstaged.size() + untrackedFiles.size() + conflictingFiles.size()));
+			data.put("clean", Boolean.valueOf(clean));
+
+			return McpToolResult.withStructured(sb.toString(), data);
 		}
 		catch (Exception e)
 		{
 			throw new RuntimeException("Failed to get git status: " + e.getMessage(), e);
 		}
+	}
+
+	/**
+	 * One changed file in both vocabularies: {@code repoPath} as Git reports it, {@code filePath} relative to the
+	 * project whose repository-relative prefix is {@code prefix} ({@code null} when the file is outside that project
+	 * or there is no project, i.e. {@code prefix} is {@code null}).
+	 */
+	public static Map<String, Object> fileChange(String prefix, String repoPath, String changeType)
+	{
+		String filePath;
+		if (prefix == null) filePath = null;
+		else if (prefix.isEmpty()) filePath = repoPath;
+		else filePath = repoPath.startsWith(prefix + "/") ? repoPath.substring(prefix.length() + 1) : null;
+		return entry("repoPath", repoPath, "filePath", filePath, "changeType", changeType);
 	}
 
 	@SuppressWarnings("deprecation")
@@ -506,6 +589,15 @@ public class GitService
 	@SuppressWarnings("deprecation")
 	public String getLog(String projectName, String repo, int maxCount, String revision, String pathFilter)
 	{
+		return getLogResult(projectName, repo, maxCount, revision, pathFilter).text();
+	}
+
+	/**
+	 * {@link #getLog} with structuredContent {commits:[{id, shortId, authorName, authorEmail, date, message}]}; the
+	 * date is ISO-8601 with the author's offset. The text (including the empty-result hint) is unchanged.
+	 */
+	public McpToolResult getLogResult(String projectName, String repo, int maxCount, String revision, String pathFilter)
+	{
 		Repository repository = resolveRepository(projectName, repo);
 		List<String> repositoryPaths = resolveReadPaths(repository, projectName, pathFilter);
 		try (Git git = new Git(repository))
@@ -521,6 +613,7 @@ public class GitService
 			}
 			var log = logCommand.call();
 			var sb = new StringBuilder();
+			List<Map<String, Object>> commits = new ArrayList<>();
 
 			for (RevCommit commit : log)
 			{
@@ -532,10 +625,15 @@ public class GitService
 				sdf.setTimeZone(author.getTimeZone());
 				sb.append("Date:   ").append(sdf.format(author.getWhen())).append("\n");
 				sb.append("\n    ").append(commit.getFullMessage().trim().replace("\n", "\n    ")).append("\n\n");
+				var iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX");
+				iso.setTimeZone(author.getTimeZone());
+				commits.add(entry("id", commit.getName(), "shortId", commit.getName().substring(0, 7), "authorName", author.getName(),
+					"authorEmail", author.getEmailAddress(), "date", iso.format(author.getWhen()), "message", commit.getFullMessage().trim()));
 			}
 
 			String text = sb.toString();
-			return withReadHint(text, text.isEmpty(), repository, projectName, pathFilter);
+			return McpToolResult.withStructured(withReadHint(text, text.isEmpty(), repository, projectName, pathFilter),
+				Map.of("commits", commits));
 		}
 		catch (Exception e)
 		{
@@ -1231,27 +1329,64 @@ public class GitService
 		return renderTagList(resolveRepository(projectName, repo));
 	}
 
+	/** {@link #listTags} with structuredContent {tags:[{name, annotated, target, message}]}; the text is unchanged. */
+	public McpToolResult listTagsResult(String projectName, String repo)
+	{
+		return tagListResult(resolveRepository(projectName, repo));
+	}
+
 	/** {@link #listTags} on an already-resolved repository, so a plain test can drive it. */
 	public static String renderTagList(Repository repository)
+	{
+		return tagListResult(repository).text();
+	}
+
+	/** {@link #renderTagList} plus the structured tag list. */
+	public static McpToolResult tagListResult(Repository repository)
 	{
 		try (Git git = new Git(repository))
 		{
 			var tags = git.tagList().call();
+			List<Map<String, Object>> list = new ArrayList<>();
 			if (tags.isEmpty())
 			{
-				return "No tags.";
+				return McpToolResult.withStructured("No tags.", Map.of("tags", list));
 			}
 			StringBuilder sb = new StringBuilder();
 			for (org.eclipse.jgit.lib.Ref ref : tags)
 			{
 				sb.append(describeTag(repository, ref)).append("\n");
+				list.add(tagEntry(repository, ref));
 			}
-			return sb.toString();
+			return McpToolResult.withStructured(sb.toString(), Map.of("tags", list));
 		}
 		catch (Exception e)
 		{
 			throw new RuntimeException("Failed to list tags: " + e.getMessage(), e);
 		}
+	}
+
+	/** One tag as data: name, annotated, the full commit id it points at, and an annotated tag's message. */
+	private static Map<String, Object> tagEntry(Repository repository, org.eclipse.jgit.lib.Ref ref) throws IOException
+	{
+		org.eclipse.jgit.lib.Ref peeled = repository.getRefDatabase().peel(ref);
+		ObjectId objectId = ref.getObjectId();
+		ObjectId peeledId = peeled.getPeeledObjectId();
+		boolean annotated = peeledId != null;
+		String message = null;
+		if (annotated)
+		{
+			try (RevWalk walk = new RevWalk(repository))
+			{
+				if (walk.parseAny(objectId) instanceof org.eclipse.jgit.revwalk.RevTag tag && tag.getFullMessage() != null)
+				{
+					message = tag.getFullMessage().strip();
+				}
+			}
+		}
+		String target = annotated ? peeledId.getName() : (objectId == null ? null : objectId.getName());
+		return entry("name", Repository.shortenRefName(ref.getName()), "annotated", Boolean.valueOf(annotated), "target", target, "message",
+			message);
 	}
 
 	/** One tag as a line of prose: name, the commit it points at, and an annotated tag's message. */
@@ -1399,6 +1534,12 @@ public class GitService
 		return renderRemoteList(resolveRepository(projectName, repo));
 	}
 
+	/** {@link #listRemotes} with structuredContent {remotes:[{name, fetchUrl, pushUrl}]} (URLs redacted); the text is unchanged. */
+	public McpToolResult listRemotesResult(String projectName, String repo)
+	{
+		return remoteListResult(resolveRepository(projectName, repo));
+	}
+
 	/**
 	 * The remote URL exactly as {@code .git/config} holds it, falling back to JGit's parsed form.
 	 * <p>
@@ -1425,12 +1566,19 @@ public class GitService
 	/** {@link #listRemotes} on an already-resolved repository, so a plain test can drive it. */
 	public static String renderRemoteList(Repository repository)
 	{
+		return remoteListResult(repository).text();
+	}
+
+	/** {@link #renderRemoteList} plus the structured, redacted remote list. */
+	public static McpToolResult remoteListResult(Repository repository)
+	{
 		try (Git git = new Git(repository))
 		{
 			var configs = git.remoteList().call();
+			List<Map<String, Object>> remotes = new ArrayList<>();
 			if (configs.isEmpty())
 			{
-				return "No remotes configured.";
+				return McpToolResult.withStructured("No remotes configured.", Map.of("remotes", remotes));
 			}
 			StringBuilder sb = new StringBuilder();
 			for (org.eclipse.jgit.transport.RemoteConfig config : configs)
@@ -1446,8 +1594,9 @@ public class GitService
 				sb.append(config.getName()).append("\n")
 					.append("  fetch: ").append(fetchUrl == null ? "(none)" : fetchUrl).append("\n")
 					.append("  push:  ").append(pushUrl == null ? "(none)" : pushUrl).append("\n");
+				remotes.add(entry("name", config.getName(), "fetchUrl", fetchUrl, "pushUrl", pushUrl));
 			}
-			return sb.toString();
+			return McpToolResult.withStructured(sb.toString(), Map.of("remotes", remotes));
 		}
 		catch (Exception e)
 		{
@@ -1908,11 +2057,23 @@ public class GitService
 
 	public String listBranches(String projectName, String repo, boolean includeRemote)
 	{
-		Repository repository = resolveRepository(projectName, repo);
+		return listBranchesResult(projectName, repo, includeRemote).text();
+	}
+
+	/** {@link #listBranches} with structuredContent {currentBranch, branches:[{name, current, remote}]}; the text is unchanged. */
+	public McpToolResult listBranchesResult(String projectName, String repo, boolean includeRemote)
+	{
+		return branchListResult(resolveRepository(projectName, repo), includeRemote);
+	}
+
+	/** {@link #listBranchesResult} on an already-resolved repository, so a plain test can drive it. */
+	public static McpToolResult branchListResult(Repository repository, boolean includeRemote)
+	{
 		try (Git git = new Git(repository))
 		{
 			String currentBranch = repository.getBranch();
 			var sb = new StringBuilder();
+			List<Map<String, Object>> list = new ArrayList<>();
 
 			var cmd = git.branchList();
 			if (includeRemote)
@@ -1924,16 +2085,21 @@ public class GitService
 			for (var ref : branches)
 			{
 				String name = ref.getName();
+				boolean remote = name.startsWith("refs/remotes/");
 				if (name.startsWith("refs/heads/"))
 					name = name.substring("refs/heads/".length());
-				else if (name.startsWith("refs/remotes/"))
+				else if (remote)
 					name = name.substring("refs/remotes/".length());
 
 				boolean isCurrent = name.equals(currentBranch);
 				sb.append(isCurrent ? "* " : "  ").append(name).append("\n");
+				list.add(entry("name", name, "current", Boolean.valueOf(isCurrent), "remote", Boolean.valueOf(remote)));
 			}
 
-			return sb.toString();
+			Map<String, Object> data = new java.util.LinkedHashMap<>();
+			data.put("currentBranch", currentBranch);
+			data.put("branches", list);
+			return McpToolResult.withStructured(sb.toString(), data);
 		}
 		catch (Exception e)
 		{
@@ -2175,22 +2341,36 @@ public class GitService
 
 	public String stashList(String projectName, String repo)
 	{
-		Repository repository = resolveRepository(projectName, repo);
+		return stashListResult(projectName, repo).text();
+	}
+
+	/** {@link #stashList} with structuredContent {stashes:[{index, ref, id, message}]}; the text is unchanged. */
+	public McpToolResult stashListResult(String projectName, String repo)
+	{
+		return stashListResult(resolveRepository(projectName, repo));
+	}
+
+	/** {@link #stashListResult(String, String)} on an already-resolved repository, so a plain test can drive it. */
+	public static McpToolResult stashListResult(Repository repository)
+	{
 		try (Git git = new Git(repository))
 		{
 			var stashes = git.stashList().call();
+			List<Map<String, Object>> list = new ArrayList<>();
 			if (!stashes.iterator().hasNext())
 			{
-				return "No stashes found.";
+				return McpToolResult.withStructured("No stashes found.", Map.of("stashes", list));
 			}
 			var sb = new StringBuilder();
 			int index = 0;
 			for (RevCommit stash : stashes)
 			{
+				list.add(entry("index", Integer.valueOf(index), "ref", "stash@{" + index + "}", "id", stash.getName(), "message",
+					stash.getShortMessage()));
 				sb.append("stash@{").append(index++).append("}: ")
 					.append(stash.getShortMessage()).append("\n");
 			}
-			return sb.toString();
+			return McpToolResult.withStructured(sb.toString(), Map.of("stashes", list));
 		}
 		catch (Exception e)
 		{

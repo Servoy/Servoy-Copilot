@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,7 +41,7 @@ public class ServoyI18nServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testI18nListTables_returnsResult() {
-		String result = i18nServer.i18nListTables();
+		String result = McpToolResult.textOf(i18nServer.i18nListTables());
 
 		assertNotNull(result);
 		assertFalse(result.startsWith("Error"), "Should not be an error: " + result);
@@ -49,7 +50,7 @@ public class ServoyI18nServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testI18nListTables_containsCountInfo() {
-		String result = i18nServer.i18nListTables();
+		String result = McpToolResult.textOf(i18nServer.i18nListTables());
 
 		assertTrue(result.contains("I18N-compatible tables ("));
 		assertTrue(result.contains("):"));
@@ -57,7 +58,7 @@ public class ServoyI18nServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testI18nSearchMessages_nullValue() {
-		String result = i18nServer.i18nSearchMessages(null);
+		String result = McpToolResult.textOf(i18nServer.i18nSearchMessages(null));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("searchValue"));
@@ -65,7 +66,7 @@ public class ServoyI18nServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testI18nSearchMessages_blankValue() {
-		String result = i18nServer.i18nSearchMessages("   ");
+		String result = McpToolResult.textOf(i18nServer.i18nSearchMessages("   "));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("searchValue"));
@@ -73,7 +74,7 @@ public class ServoyI18nServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testI18nSearchMessages_noMatchReturnsMessage() {
-		String result = i18nServer.i18nSearchMessages("xyzzy_nonexistent_value_98765");
+		String result = McpToolResult.textOf(i18nServer.i18nSearchMessages("xyzzy_nonexistent_value_98765"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("No matching") || result.contains("0 matches"));
@@ -81,7 +82,7 @@ public class ServoyI18nServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testI18nSearchMessages_findsCommonPlatformKey() {
-		String result = i18nServer.i18nSearchMessages("OK");
+		String result = McpToolResult.textOf(i18nServer.i18nSearchMessages("OK"));
 
 		assertNotNull(result);
 		assertFalse(result.contains("No matching"), "Should find at least one match");

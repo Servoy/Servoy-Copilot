@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -150,18 +151,18 @@ class ServoyGitServerTest
 		@DisplayName("gitStatus forwards projectName/repo and returns the delegate result unchanged")
 		void gitStatus()
 		{
-			when(git.getStatus("proj", "repoA")).thenReturn("STATUS");
-			assertEquals("STATUS", server.gitStatus("proj", "repoA"));
-			verify(git).getStatus("proj", "repoA");
+			when(git.getStatusResult("proj", "repoA")).thenReturn(McpToolResult.text("STATUS"));
+			assertEquals("STATUS", McpToolResult.textOf(server.gitStatus("proj", "repoA")));
+			verify(git).getStatusResult("proj", "repoA");
 		}
 
 		@Test
 		@DisplayName("gitStatus passes a null repo through untouched")
 		void gitStatusNullRepo()
 		{
-			when(git.getStatus(eq("proj"), isNull())).thenReturn("S");
-			assertEquals("S", server.gitStatus("proj", null));
-			verify(git).getStatus("proj", null);
+			when(git.getStatusResult(eq("proj"), isNull())).thenReturn(McpToolResult.text("S"));
+			assertEquals("S", McpToolResult.textOf(server.gitStatus("proj", null)));
+			verify(git).getStatusResult("proj", null);
 		}
 
 		@Test
@@ -177,9 +178,9 @@ class ServoyGitServerTest
 		@DisplayName("gitTagList forwards and passes through")
 		void gitTagList()
 		{
-			when(git.listTags("proj", "repoA")).thenReturn("TAGS");
-			assertEquals("TAGS", server.gitTagList("proj", "repoA"));
-			verify(git).listTags("proj", "repoA");
+			when(git.listTagsResult("proj", "repoA")).thenReturn(McpToolResult.text("TAGS"));
+			assertEquals("TAGS", McpToolResult.textOf(server.gitTagList("proj", "repoA")));
+			verify(git).listTagsResult("proj", "repoA");
 		}
 
 		@Test
@@ -204,9 +205,9 @@ class ServoyGitServerTest
 		@DisplayName("gitRemoteList forwards and passes through")
 		void gitRemoteList()
 		{
-			when(git.listRemotes("proj", "repoA")).thenReturn("REMOTES");
-			assertEquals("REMOTES", server.gitRemoteList("proj", "repoA"));
-			verify(git).listRemotes("proj", "repoA");
+			when(git.listRemotesResult("proj", "repoA")).thenReturn(McpToolResult.text("REMOTES"));
+			assertEquals("REMOTES", McpToolResult.textOf(server.gitRemoteList("proj", "repoA")));
+			verify(git).listRemotesResult("proj", "repoA");
 		}
 
 		@Test
@@ -285,18 +286,18 @@ class ServoyGitServerTest
 		@DisplayName("gitStashList forwards and passes through")
 		void gitStashList()
 		{
-			when(git.stashList("proj", "repoA")).thenReturn("STASHES");
-			assertEquals("STASHES", server.gitStashList("proj", "repoA"));
-			verify(git).stashList("proj", "repoA");
+			when(git.stashListResult("proj", "repoA")).thenReturn(McpToolResult.text("STASHES"));
+			assertEquals("STASHES", McpToolResult.textOf(server.gitStashList("proj", "repoA")));
+			verify(git).stashListResult("proj", "repoA");
 		}
 
 		@Test
 		@DisplayName("gitListRepositories delegates to listRepositories with no arguments")
 		void gitListRepositories()
 		{
-			when(git.listRepositories()).thenReturn("REPOS");
-			assertEquals("REPOS", server.gitListRepositories());
-			verify(git).listRepositories();
+			when(git.listRepositoriesResult()).thenReturn(McpToolResult.text("REPOS"));
+			assertEquals("REPOS", McpToolResult.textOf(server.gitListRepositories()));
+			verify(git).listRepositoriesResult();
 		}
 
 		@Test
@@ -374,18 +375,18 @@ class ServoyGitServerTest
 		@DisplayName("gitLog defaults maxCount to 20 when the argument is null")
 		void defaultsToTwenty()
 		{
-			when(git.getLog("proj", "repoA", 20, "HEAD", "a.js")).thenReturn("LOG");
-			assertEquals("LOG", server.gitLog("proj", "repoA", null, "HEAD", "a.js"));
-			verify(git).getLog("proj", "repoA", 20, "HEAD", "a.js");
+			when(git.getLogResult("proj", "repoA", 20, "HEAD", "a.js")).thenReturn(McpToolResult.text("LOG"));
+			assertEquals("LOG", McpToolResult.textOf(server.gitLog("proj", "repoA", null, "HEAD", "a.js")));
+			verify(git).getLogResult("proj", "repoA", 20, "HEAD", "a.js");
 		}
 
 		@Test
 		@DisplayName("gitLog parses the supplied maxCount")
 		void parsesSuppliedCount()
 		{
-			when(git.getLog("proj", "repoA", 5, null, null)).thenReturn("LOG");
-			assertEquals("LOG", server.gitLog("proj", "repoA", "5", null, null));
-			verify(git).getLog("proj", "repoA", 5, null, null);
+			when(git.getLogResult("proj", "repoA", 5, null, null)).thenReturn(McpToolResult.text("LOG"));
+			assertEquals("LOG", McpToolResult.textOf(server.gitLog("proj", "repoA", "5", null, null)));
+			verify(git).getLogResult("proj", "repoA", 5, null, null);
 		}
 
 		@Test
@@ -393,7 +394,7 @@ class ServoyGitServerTest
 		void rejectsNonNumeric()
 		{
 			assertThrows(NumberFormatException.class, () -> server.gitLog("proj", "repoA", "lots", null, null));
-			verify(git, never()).getLog(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+			verify(git, never()).getLogResult(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
 				org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 		}
 	}
@@ -503,18 +504,18 @@ class ServoyGitServerTest
 		@DisplayName("gitBranch defaults includeRemote to false when null")
 		void branchDefaultsFalse()
 		{
-			when(git.listBranches("proj", "repoA", false)).thenReturn("BRANCHES");
-			assertEquals("BRANCHES", server.gitBranch("proj", "repoA", null));
-			verify(git).listBranches("proj", "repoA", false);
+			when(git.listBranchesResult("proj", "repoA", false)).thenReturn(McpToolResult.text("BRANCHES"));
+			assertEquals("BRANCHES", McpToolResult.textOf(server.gitBranch("proj", "repoA", null)));
+			verify(git).listBranchesResult("proj", "repoA", false);
 		}
 
 		@Test
 		@DisplayName("gitBranch parses includeRemote=\"true\"")
 		void branchParsesTrue()
 		{
-			when(git.listBranches("proj", "repoA", true)).thenReturn("BRANCHES");
-			assertEquals("BRANCHES", server.gitBranch("proj", "repoA", "true"));
-			verify(git).listBranches("proj", "repoA", true);
+			when(git.listBranchesResult("proj", "repoA", true)).thenReturn(McpToolResult.text("BRANCHES"));
+			assertEquals("BRANCHES", McpToolResult.textOf(server.gitBranch("proj", "repoA", "true")));
+			verify(git).listBranchesResult("proj", "repoA", true);
 		}
 
 		@Test
@@ -637,7 +638,7 @@ class ServoyGitServerTest
 		void runtimeExceptionPropagates()
 		{
 			RuntimeException boom = new RuntimeException("Project not found: X");
-			when(git.getStatus("missing", null)).thenThrow(boom);
+			when(git.getStatusResult("missing", null)).thenThrow(boom);
 			RuntimeException thrown = assertThrows(RuntimeException.class, () -> server.gitStatus("missing", null));
 			assertSame(boom, thrown, "the server must not wrap or swallow the delegate's exception");
 		}

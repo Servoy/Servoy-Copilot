@@ -88,12 +88,12 @@ public class ServoyDebugServer
 	@Tool(name = "debugStatus", description = "Reports whether the Servoy debug session is currently SUSPENDED at a breakpoint, and where. " +
 		"This reads Eclipse's own debug model of the session the IDE already owns; it does not open a second debugger connection and never blocks the client. " +
 		"Use it after setting a breakpoint and triggering the code (e.g. via executeInRunningClient) to check whether execution has stopped so you can inspect variables with debugGetVariables. " +
-		"Requires the solution to be launched in Debug mode; if nothing is suspended it returns an actionable message.", type = "object")
-	public String debugStatus()
+		"Requires the solution to be launched in Debug mode; if nothing is suspended it returns an actionable message. Returns: text, also as structuredContent {state,frame,line,onBreakpoint}: state is NO_SESSION, RUNNING or SUSPENDED; frame/line/onBreakpoint only when SUSPENDED.", type = "object")
+	public Object debugStatus()
 	{
 		try
 		{
-			return inspectionService.status();
+			return inspectionService.statusResult();
 		}
 		catch (Exception e)
 		{
@@ -104,14 +104,14 @@ public class ServoyDebugServer
 
 	@Tool(name = "debugGetVariables", description = "Reads the call stack and the variables of a SUSPENDED Servoy debug session through Eclipse's debug model. " +
 		"The nested variable tree is expanded lazily to 'maxDepth' levels: an object that still has children beyond the cap is marked expandable, so you can re-call with a higher 'maxDepth' to drill into it rather than dumping a whole object graph. " +
-		"Only meaningful when debugStatus reports a suspended thread; otherwise it returns the same actionable status message.", type = "object")
-	public String debugGetVariables(
+		"Only meaningful when debugStatus reports a suspended thread; otherwise it returns the same actionable status message. Returns: text, also as structuredContent {frames:[{index,name,line}],frameIndex,variables:[{name,type,value,children,more,expandable}]} (children nested to maxDepth); when nothing is suspended it is debugStatus's {state,...}.", type = "object")
+	public Object debugGetVariables(
 		@ToolParam(name = "frameIndex", description = "0-based stack frame to inspect (0 = the current/top frame). Defaults to 0.", type = "integer", required = false) int frameIndex,
 		@ToolParam(name = "maxDepth", description = "How many levels of the nested variable tree to expand (bounded). Defaults to 2. Raise it to drill into a node marked 'expandable'.", type = "integer", required = false) int maxDepth)
 	{
 		try
 		{
-			return inspectionService.getVariables(frameIndex, maxDepth);
+			return inspectionService.getVariablesResult(frameIndex, maxDepth);
 		}
 		catch (Exception e)
 		{

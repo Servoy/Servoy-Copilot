@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,7 +43,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testListTables_nullServerName() {
-		String result = devServer.listTables(null);
+		String result = McpToolResult.textOf(devServer.listTables(null));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("serverName"));
@@ -50,7 +51,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testListTables_blankServerName() {
-		String result = devServer.listTables("   ");
+		String result = McpToolResult.textOf(devServer.listTables("   "));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("serverName"));
@@ -58,7 +59,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testListTables_invalidServerName() {
-		String result = devServer.listTables("nonexistent_server_xyz");
+		String result = McpToolResult.textOf(devServer.listTables("nonexistent_server_xyz"));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("not found"));
@@ -70,7 +71,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 		if (serverName == null)
 			return;
 
-		String result = devServer.listTables(serverName);
+		String result = McpToolResult.textOf(devServer.listTables(serverName));
 
 		assertFalse(result.startsWith("Error"), "Should not be an error: " + result);
 		assertTrue(result.contains("Database Server:"));
@@ -79,7 +80,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testGetTableInfo_nullServerName() {
-		String result = devServer.getTableInfo(null, "some_table");
+		String result = McpToolResult.textOf(devServer.getTableInfo(null, "some_table"));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("serverName"));
@@ -87,7 +88,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testGetTableInfo_nullTableName() {
-		String result = devServer.getTableInfo("some_server", null);
+		String result = McpToolResult.textOf(devServer.getTableInfo("some_server", null));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("tableName"));
@@ -95,7 +96,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testGetTableInfo_invalidServer() {
-		String result = devServer.getTableInfo("nonexistent_server_xyz", "some_table");
+		String result = McpToolResult.textOf(devServer.getTableInfo("nonexistent_server_xyz", "some_table"));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("not found"));
@@ -107,7 +108,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 		if (serverName == null)
 			return;
 
-		String result = devServer.getTableInfo(serverName, "nonexistent_table_xyz");
+		String result = McpToolResult.textOf(devServer.getTableInfo(serverName, "nonexistent_table_xyz"));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("not found"));
@@ -122,7 +123,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 		if (tableName == null)
 			return;
 
-		String result = devServer.getTableInfo(serverName, tableName);
+		String result = McpToolResult.textOf(devServer.getTableInfo(serverName, tableName));
 
 		assertFalse(result.startsWith("Error"), "Should not be an error: " + result);
 		assertTrue(result.contains("Table:"));
@@ -131,7 +132,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testExecuteSQL_nullServerName() {
-		String result = devServer.executeSQL(null, "SELECT 1");
+		String result = McpToolResult.textOf(devServer.executeSQL(null, "SELECT 1"));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("serverName"));
@@ -139,7 +140,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testExecuteSQL_nullSql() {
-		String result = devServer.executeSQL("some_server", null);
+		String result = McpToolResult.textOf(devServer.executeSQL("some_server", null));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("sql"));
@@ -147,7 +148,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testExecuteSQL_invalidServer() {
-		String result = devServer.executeSQL("nonexistent_server_xyz", "SELECT 1");
+		String result = McpToolResult.textOf(devServer.executeSQL("nonexistent_server_xyz", "SELECT 1"));
 
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("not found"));
@@ -159,7 +160,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 		if (serverName == null)
 			return;
 
-		String result = devServer.executeSQL(serverName, "SELECT 1 AS result");
+		String result = McpToolResult.textOf(devServer.executeSQL(serverName, "SELECT 1 AS result"));
 
 		// The DB pool may not be fully initialized in the test environment;
 		// accept either a successful result or a pool-related error.
@@ -283,7 +284,7 @@ public class DatabaseToolsIntegrationTest extends TestUtilitiesClassCopy {
 	}
 
 	private String findFirstTable(String serverName) {
-		String result = devServer.listTables(serverName);
+		String result = McpToolResult.textOf(devServer.listTables(serverName));
 		if (result.contains("  - ")) {
 			String[] lines = result.split("\n");
 			for (String line : lines) {

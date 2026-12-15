@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -148,7 +149,7 @@ public class ServoyIdeServerReadIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testGetFileOutline_listsFunctions() {
-		String result = server.getFileOutline(TEST_SOLUTION, "forms/" + FORM_NAME + ".js");
+		String result = McpToolResult.textOf(server.getFileOutline(TEST_SOLUTION, "forms/" + FORM_NAME + ".js"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("onLoad"), "Outline should list onLoad: " + result);
@@ -171,7 +172,7 @@ public class ServoyIdeServerReadIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testReadFileRanges_returnsRequestedWindow() {
-		String result = server.readFileRanges(TEST_SOLUTION, "forms/" + FORM_NAME + ".js", "1-1,6-6");
+		String result = McpToolResult.textOf(server.readFileRanges(TEST_SOLUTION, "forms/" + FORM_NAME + ".js", "1-1,6-6"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("Lines 1-1"), "Range header should be present: " + result);
@@ -181,7 +182,7 @@ public class ServoyIdeServerReadIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testReadFileContext_returnsWindowAroundCenter() {
-		String result = server.readFileContext(TEST_SOLUTION, "forms/" + FORM_NAME + ".js", "2", "1");
+		String result = McpToolResult.textOf(server.readFileContext(TEST_SOLUTION, "forms/" + FORM_NAME + ".js", "2", "1"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("Center line: 2"), "Should report the center line: " + result);
@@ -198,7 +199,7 @@ public class ServoyIdeServerReadIntegrationTest extends TestUtilitiesClassCopy {
 		String unique = "REPLACEME_" + System.currentTimeMillis();
 		writeProjectFileInWorkspaceRun(activeProject.getProject(), fileName, "alpha " + unique + " omega\n");
 
-		String result = server.searchAndReplace(unique, "DONE", "*.txt");
+		String result = McpToolResult.textOf(server.searchAndReplace(unique, "DONE", "*.txt"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("replacement"), "Should report replacements: " + result);
@@ -211,7 +212,7 @@ public class ServoyIdeServerReadIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testSearchAndReplace_noMatch_returnsMessage() {
-		String result = server.searchAndReplace("no_such_text_" + System.currentTimeMillis(), "x", "*.txt");
+		String result = McpToolResult.textOf(server.searchAndReplace("no_such_text_" + System.currentTimeMillis(), "x", "*.txt"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("No matches found"), "Should report no matches: " + result);

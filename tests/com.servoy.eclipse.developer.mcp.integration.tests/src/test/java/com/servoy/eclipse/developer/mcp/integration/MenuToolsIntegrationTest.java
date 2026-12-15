@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -92,12 +93,12 @@ public class MenuToolsIntegrationTest extends TestUtilitiesClassCopy {
 		assertTrue(created.contains("created successfully"), "Menu should be created: " + created);
 
 		// listMenus shows it
-		String list = devServer.listMenus("all");
+		String list = McpToolResult.textOf(devServer.listMenus("all"));
 		assertNotNull(list);
 		assertTrue(list.contains(menuName), "listMenus should contain the new menu: " + list);
 
 		// getMenuStructure returns it
-		String structure = devServer.getMenuStructure(menuName);
+		String structure = McpToolResult.textOf(devServer.getMenuStructure(menuName));
 		assertNotNull(structure);
 		assertTrue(structure.contains(menuName), "Structure should reference the menu: " + structure);
 		assertTrue(structure.contains("Items"), "Structure should show items section: " + structure);
@@ -110,7 +111,7 @@ public class MenuToolsIntegrationTest extends TestUtilitiesClassCopy {
 				"Item should be created: " + itemCreated);
 
 		// getMenuStructure now lists the item
-		String structureWithItem = devServer.getMenuStructure(menuName);
+		String structureWithItem = McpToolResult.textOf(devServer.getMenuStructure(menuName));
 		assertTrue(structureWithItem.contains(itemName), "Structure should now list the item: " + structureWithItem);
 
 		// updateMenu mutates styleClass
@@ -130,7 +131,7 @@ public class MenuToolsIntegrationTest extends TestUtilitiesClassCopy {
 		assertTrue(itemDeleted.contains("deleted from menu"), "Item should be deleted: " + itemDeleted);
 
 		// item gone from structure
-		String structureAfterItemDelete = devServer.getMenuStructure(menuName);
+		String structureAfterItemDelete = McpToolResult.textOf(devServer.getMenuStructure(menuName));
 		assertFalse(structureAfterItemDelete.contains(itemName),
 				"Structure should no longer list the deleted item: " + structureAfterItemDelete);
 
@@ -140,7 +141,7 @@ public class MenuToolsIntegrationTest extends TestUtilitiesClassCopy {
 		assertTrue(menuDeleted.contains("deleted successfully"), "Menu should be deleted: " + menuDeleted);
 
 		// menu removed from model
-		String listAfter = devServer.listMenus("all");
+		String listAfter = McpToolResult.textOf(devServer.listMenus("all"));
 		assertNotNull(listAfter);
 		assertFalse(listAfter.contains(menuName), "listMenus should no longer contain the deleted menu: " + listAfter);
 	}
@@ -161,7 +162,7 @@ public class MenuToolsIntegrationTest extends TestUtilitiesClassCopy {
 		assertTrue(childCreated.contains("under parent") && childCreated.contains(parentItem),
 				"Child should be created under parent: " + childCreated);
 
-		String structure = devServer.getMenuStructure(menuName);
+		String structure = McpToolResult.textOf(devServer.getMenuStructure(menuName));
 		assertTrue(structure.contains(parentItem) && structure.contains(childItem),
 				"Structure should contain both items: " + structure);
 
@@ -173,7 +174,7 @@ public class MenuToolsIntegrationTest extends TestUtilitiesClassCopy {
 		String menuName = "menuCur_" + System.currentTimeMillis();
 		devServer.createMenu(menuName, null, null);
 
-		String list = devServer.listMenus("current");
+		String list = McpToolResult.textOf(devServer.listMenus("current"));
 		assertNotNull(list);
 		assertTrue(list.contains(menuName), "current scope should include the active-solution menu: " + list);
 
@@ -212,7 +213,7 @@ public class MenuToolsIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testGetMenuStructure_notFound_returnsError() {
-		String result = devServer.getMenuStructure("no_such_menu_" + System.currentTimeMillis());
+		String result = McpToolResult.textOf(devServer.getMenuStructure("no_such_menu_" + System.currentTimeMillis()));
 		assertNotNull(result);
 		assertTrue(result.contains("Error") && result.contains("not found"), "Should error on unknown menu: " + result);
 	}

@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -174,7 +175,7 @@ public class ServoyContextServerTest
 		@DisplayName("listCachedResources returns the 'no resources cached' hint when the cache is empty")
 		void emptyHint()
 		{
-			String result = server.listCachedResources();
+			String result = McpToolResult.textOf(server.listCachedResources());
 			assertNotNull(result);
 			assertTrue(result.contains("No resources cached"), result);
 			assertTrue(result.contains("servoy-ide"), "should mention servoy-ide tools when empty: " + result);
@@ -189,7 +190,7 @@ public class ServoyContextServerTest
 				"var x = 1;");
 			CachedEntry entry = cache.get("workspace:///MyProject/scopes/globals.js").get();
 
-			String result = server.listCachedResources();
+			String result = McpToolResult.textOf(server.listCachedResources());
 			assertNotNull(result);
 			assertTrue(result.contains("# Cached Resources"), "header: " + result);
 			assertTrue(result.contains("Resources: 1/20"), "stats line: " + result);
@@ -206,7 +207,7 @@ public class ServoyContextServerTest
 			String longUri = "workspace:///VeryLongProjectName/some/deeply/nested/directory/structure/finalFile.js";
 			cache.put(longUri, "finalFile.js", "WORKSPACE_FILE", "x");
 
-			String result = server.listCachedResources();
+			String result = McpToolResult.textOf(server.listCachedResources());
 			// 50-char cap keeps the last 47 chars of the URI, prefixed with the "..." ellipsis.
 			assertTrue(result.contains("..." + longUri.substring(longUri.length() - 47)),
 				"long URI should be shown truncated with the tail kept: " + result);
@@ -258,7 +259,7 @@ public class ServoyContextServerTest
 		@DisplayName("getCacheStats shows the stats header and 0/20 with an empty cache, and no Entries section")
 		void emptyStats()
 		{
-			String result = server.getCacheStats();
+			String result = McpToolResult.textOf(server.getCacheStats());
 			assertNotNull(result);
 			assertTrue(result.contains("# Resource Cache Statistics"), result);
 			assertTrue(result.contains("Resources: 0/20"), "should show 0 resources: " + result);
@@ -271,7 +272,7 @@ public class ServoyContextServerTest
 		{
 			cache.put("workspace:///P/x.js", "x.js", "WORKSPACE_FILE", "hello world");
 
-			String result = server.getCacheStats();
+			String result = McpToolResult.textOf(server.getCacheStats());
 			assertNotNull(result);
 			assertTrue(result.contains("Resources: 1/20"), "should show 1 resource: " + result);
 			assertTrue(result.contains("## Entries"), "should include the Entries section: " + result);
@@ -290,27 +291,27 @@ public class ServoyContextServerTest
 		@DisplayName("getFileHistory forwards (projectName, filePath, maxEntries) to the service and returns its result")
 		void getFileHistoryForwards()
 		{
-			when(history.getFileHistory("MyProject", "forms/test.js", "5")).thenReturn("history listing");
+			when(history.getFileHistoryResult("MyProject", "forms/test.js", "5")).thenReturn(McpToolResult.text("history listing"));
 
-			assertEquals("history listing", server.getFileHistory("MyProject", "forms/test.js", "5"));
-			verify(history).getFileHistory("MyProject", "forms/test.js", "5");
+			assertEquals("history listing", McpToolResult.textOf(server.getFileHistory("MyProject", "forms/test.js", "5")));
+			verify(history).getFileHistoryResult("MyProject", "forms/test.js", "5");
 		}
 
 		@Test
 		@DisplayName("getFileHistory passes a null maxEntries straight through (the service applies the default)")
 		void getFileHistoryNullMaxEntries()
 		{
-			when(history.getFileHistory(eq("MyProject"), eq("forms/test.js"), isNull())).thenReturn("default listing");
+			when(history.getFileHistoryResult(eq("MyProject"), eq("forms/test.js"), isNull())).thenReturn(McpToolResult.text("default listing"));
 
-			assertEquals("default listing", server.getFileHistory("MyProject", "forms/test.js", null));
-			verify(history).getFileHistory("MyProject", "forms/test.js", null);
+			assertEquals("default listing", McpToolResult.textOf(server.getFileHistory("MyProject", "forms/test.js", null)));
+			verify(history).getFileHistoryResult("MyProject", "forms/test.js", null);
 		}
 
 		@Test
 		@DisplayName("getFileHistory lets a service exception propagate unchanged")
 		void getFileHistoryPropagatesException()
 		{
-			when(history.getFileHistory(isNull(), eq("forms/test.js"), isNull()))
+			when(history.getFileHistoryResult(isNull(), eq("forms/test.js"), isNull()))
 				.thenThrow(new RuntimeException("projectName is required"));
 
 			RuntimeException ex = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,

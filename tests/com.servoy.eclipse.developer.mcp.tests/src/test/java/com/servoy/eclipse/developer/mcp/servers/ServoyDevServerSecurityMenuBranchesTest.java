@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doAnswer;
@@ -204,7 +205,7 @@ class ServoyDevServerSecurityMenuBranchesTest
 		void noUserManager()
 		{
 			ServoyDevServer server = new ModelServer(modelWith(null));
-			assertEquals("Error: User manager not available", server.getFormSecurity("perm", "frm", null));
+			assertEquals("Error: User manager not available", McpToolResult.textOf(server.getFormSecurity("perm", "frm", null)));
 		}
 
 		@Test
@@ -219,7 +220,7 @@ class ServoyDevServerSecurityMenuBranchesTest
 			doReturn(active).when(model).getActiveProject();
 
 			ServoyDevServer server = new ModelServer(model);
-			assertEquals("Error: Form 'ghost' not found", server.getFormSecurity("perm", "ghost", null));
+			assertEquals("Error: Form 'ghost' not found", McpToolResult.textOf(server.getFormSecurity("perm", "ghost", null)));
 		}
 
 		@Test
@@ -233,7 +234,7 @@ class ServoyDevServerSecurityMenuBranchesTest
 
 			ServoyDevServer server = new ModelServer(model);
 			assertEquals("Error: Form 'ghost' not found in solution 'sol'",
-				server.getFormSecurity("perm", "ghost", "sol"));
+				McpToolResult.textOf(server.getFormSecurity("perm", "ghost", "sol")));
 		}
 
 		@Test
@@ -248,7 +249,7 @@ class ServoyDevServerSecurityMenuBranchesTest
 			doReturn(active).when(model).getActiveProject();
 
 			ServoyDevServer server = new ModelServer(model);
-			String result = server.getFormSecurity("perm", "orders", null);
+			String result = McpToolResult.textOf(server.getFormSecurity("perm", "orders", null));
 			assertTrue(result.startsWith("Form security for 'orders' with permission 'perm':"), "got: " + result);
 			assertTrue(result.contains("No explicit access rights set. Default access applies (VIEWABLE + ACCESSIBLE)."),
 				"got: " + result);
@@ -269,7 +270,7 @@ class ServoyDevServerSecurityMenuBranchesTest
 			doReturn(active).when(model).getActiveProject();
 
 			ServoyDevServer server = new ModelServer(model);
-			String result = server.getFormSecurity("perm", "orders", null);
+			String result = McpToolResult.textOf(server.getFormSecurity("perm", "orders", null));
 			assertTrue(result.contains("| Element | Viewable | Accessible | Access |"), "got: " + result);
 			assertTrue(result.contains("| (form: orders) | true | true | 3 |"), "got: " + result);
 		}
@@ -805,11 +806,11 @@ class ServoyDevServerSecurityMenuBranchesTest
 		void listMenusDispatch()
 		{
 			MenuService menu = mock(MenuService.class);
-			when(menu.listMenus("current")).thenReturn("the menus");
+			when(menu.listMenusResult("current")).thenReturn(McpToolResult.text("the menus"));
 			ServoyDevServer server = withMenu(menu);
 
-			assertEquals("the menus", server.listMenus("current"));
-			verify(menu).listMenus("current");
+			assertEquals("the menus", McpToolResult.textOf(server.listMenus("current")));
+			verify(menu).listMenusResult("current");
 		}
 
 		@Test
@@ -817,11 +818,11 @@ class ServoyDevServerSecurityMenuBranchesTest
 		void listMenusNullScope()
 		{
 			MenuService menu = mock(MenuService.class);
-			when(menu.listMenus(null)).thenReturn("all menus");
+			when(menu.listMenusResult(null)).thenReturn(McpToolResult.text("all menus"));
 			ServoyDevServer server = withMenu(menu);
 
-			assertEquals("all menus", server.listMenus(null));
-			verify(menu).listMenus(null);
+			assertEquals("all menus", McpToolResult.textOf(server.listMenus(null)));
+			verify(menu).listMenusResult(null);
 		}
 
 		@Test
@@ -829,11 +830,11 @@ class ServoyDevServerSecurityMenuBranchesTest
 		void getMenuStructureDispatch()
 		{
 			MenuService menu = mock(MenuService.class);
-			when(menu.getMenuStructure("mainMenu")).thenReturn("structure text");
+			when(menu.getMenuStructureResult("mainMenu")).thenReturn(McpToolResult.text("structure text"));
 			ServoyDevServer server = withMenu(menu);
 
-			assertEquals("structure text", server.getMenuStructure("mainMenu"));
-			verify(menu).getMenuStructure("mainMenu");
+			assertEquals("structure text", McpToolResult.textOf(server.getMenuStructure("mainMenu")));
+			verify(menu).getMenuStructureResult("mainMenu");
 		}
 
 		@Test

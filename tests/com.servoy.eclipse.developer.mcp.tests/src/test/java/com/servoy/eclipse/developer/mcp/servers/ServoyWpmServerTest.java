@@ -8,6 +8,7 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -319,7 +320,7 @@ public class ServoyWpmServerTest
 			when(wpm.searchPackages("calendar", null)).thenReturn(Collections.<ScoredPackage> emptyList());
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			assertEquals("No packages found matching 'calendar'.", server.searchPackages("calendar", null));
+			assertEquals("No packages found matching 'calendar'.", McpToolResult.textOf(server.searchPackages("calendar", null)));
 		}
 
 		@Test
@@ -330,7 +331,7 @@ public class ServoyWpmServerTest
 			when(wpm.searchPackages("calendar", "Web-Component")).thenReturn(Collections.<ScoredPackage> emptyList());
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			String result = server.searchPackages("calendar", "Web-Component");
+			String result = McpToolResult.textOf(server.searchPackages("calendar", "Web-Component"));
 			assertTrue(result.contains("No packages found matching 'calendar'"), result);
 			assertTrue(result.contains("with type 'Web-Component'"), result);
 		}
@@ -351,7 +352,7 @@ public class ServoyWpmServerTest
 			when(wpm.searchPackages("grid", null)).thenReturn(List.of(new ScoredPackage(pkg, 10)));
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			String result = server.searchPackages("grid", null);
+			String result = McpToolResult.textOf(server.searchPackages("grid", null));
 			assertTrue(result.contains("Found 1 package(s) matching 'grid':"), result);
 			assertTrue(result.contains("**aggrid**"), result);
 			assertTrue(result.contains("(AG Grid)"), result);
@@ -374,7 +375,7 @@ public class ServoyWpmServerTest
 			when(wpm.searchPackages("grid", null)).thenReturn(List.of(new ScoredPackage(pkg, 10)));
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			String result = server.searchPackages("grid", null);
+			String result = McpToolResult.textOf(server.searchPackages("grid", null));
 			assertTrue(result.contains("**aggrid**"), result);
 			assertFalse(result.contains("(aggrid)"), "displayName equal to name must not be repeated: " + result);
 		}
@@ -478,7 +479,7 @@ public class ServoyWpmServerTest
 			when(wpm.getAvailableWebPackages(null, false)).thenReturn(Collections.<JSONObject> emptyList());
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			assertEquals("No available packages found.", server.getAvailableWebPackages(null, null));
+			assertEquals("No available packages found.", McpToolResult.textOf(server.getAvailableWebPackages(null, null)));
 			verify(wpm).getAvailableWebPackages(null, false);
 		}
 
@@ -490,7 +491,7 @@ public class ServoyWpmServerTest
 			when(wpm.getAvailableWebPackages("Web-Service", true)).thenReturn(Collections.<JSONObject> emptyList());
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			String result = server.getAvailableWebPackages("Web-Service", Boolean.TRUE);
+			String result = McpToolResult.textOf(server.getAvailableWebPackages("Web-Service", Boolean.TRUE));
 			assertTrue(result.contains("No available packages found"), result);
 			assertTrue(result.contains("with type 'Web-Service'"), result);
 			verify(wpm).getAvailableWebPackages("Web-Service", true);
@@ -510,7 +511,7 @@ public class ServoyWpmServerTest
 			when(wpm.getAvailableWebPackages(null, false)).thenReturn(List.of(pkg));
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			String result = server.getAvailableWebPackages(null, null);
+			String result = McpToolResult.textOf(server.getAvailableWebPackages(null, null));
 			assertTrue(result.contains("Found 1 available package(s):"), result);
 			assertTrue(result.contains("**aggrid**"), result);
 			assertTrue(result.contains("Latest version: 3.0.0"), result);
@@ -536,7 +537,7 @@ public class ServoyWpmServerTest
 			when(wpm.getInstalledPackages(null)).thenReturn(Collections.<JSONObject> emptyList());
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			assertEquals("No installed packages found.", server.getInstalledPackages(null));
+			assertEquals("No installed packages found.", McpToolResult.textOf(server.getInstalledPackages(null)));
 		}
 
 		@Test
@@ -553,7 +554,7 @@ public class ServoyWpmServerTest
 			when(wpm.getInstalledPackages(null)).thenReturn(List.of(pkg));
 			ServoyWpmServer server = serverWith(wpm, mock(ComponentSpecService.class));
 
-			String result = server.getInstalledPackages(null);
+			String result = McpToolResult.textOf(server.getInstalledPackages(null));
 			assertTrue(result.contains("Found 1 installed package(s):"), result);
 			assertTrue(result.contains("**aggrid**"), result);
 			assertTrue(result.contains("Installed version: 2.2.0"), result);
@@ -588,7 +589,7 @@ public class ServoyWpmServerTest
 			when(specs.listObjects(isNull(), eq(false))).thenReturn(new JSONArray());
 			ServoyWpmServer server = serverWith(mock(WpmService.class), specs);
 
-			String result = server.getComponents(null, null);
+			String result = McpToolResult.textOf(server.getComponents(null, null));
 			assertTrue(result.contains("No components found"), result);
 			assertTrue(result.contains("Are the specs loaded?"), result);
 			verify(specs).listObjects(null, false);
@@ -602,7 +603,7 @@ public class ServoyWpmServerTest
 			when(specs.listObjects(eq("bootstrapcomponents"), eq(true))).thenReturn(new JSONArray());
 			ServoyWpmServer server = serverWith(mock(WpmService.class), specs);
 
-			String result = server.getComponents("bootstrapcomponents", Boolean.TRUE);
+			String result = McpToolResult.textOf(server.getComponents("bootstrapcomponents", Boolean.TRUE));
 			assertTrue(result.contains("No services found"), result);
 			assertTrue(result.contains("in package 'bootstrapcomponents'"), result);
 		}
@@ -616,7 +617,10 @@ public class ServoyWpmServerTest
 			when(specs.listObjects(null, false)).thenReturn(objects);
 			ServoyWpmServer server = serverWith(mock(WpmService.class), specs);
 
-			assertEquals(objects.toString(2), server.getComponents(null, Boolean.FALSE));
+			Object result = server.getComponents(null, Boolean.FALSE);
+			assertEquals(objects.toString(2), McpToolResult.textOf(result));
+			assertEquals(java.util.Map.of("components", java.util.List.of(java.util.Map.of("name", "button"))),
+				((McpToolResult)result).structured(), "the JSON array is also returned as structuredContent");
 		}
 
 		@Test

@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.servers;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -221,9 +222,9 @@ class ServoyIdeServerTest
 		@DisplayName("listProjects delegates to ProjectService and passes the result through unchanged")
 		void listProjects()
 		{
-			when(projectService.listProjects()).thenReturn("PROJECTS");
-			assertEquals("PROJECTS", server.listProjects());
-			verify(projectService).listProjects();
+			when(projectService.listProjectsResult()).thenReturn(McpToolResult.text("PROJECTS"));
+			assertEquals("PROJECTS", McpToolResult.textOf(server.listProjects()));
+			verify(projectService).listProjectsResult();
 		}
 
 		@Test
@@ -239,18 +240,18 @@ class ServoyIdeServerTest
 		@DisplayName("getProjectLayout defaults maxDepth to -1 when the argument is null")
 		void layoutDefaultsDepthMinusOne()
 		{
-			when(projectService.getProjectLayout("proj", "src", -1)).thenReturn("LAYOUT");
-			assertEquals("LAYOUT", server.getProjectLayout("proj", "src", null));
-			verify(projectService).getProjectLayout("proj", "src", -1);
+			when(projectService.getProjectLayoutResult("proj", "src", -1)).thenReturn(McpToolResult.text("LAYOUT"));
+			assertEquals("LAYOUT", McpToolResult.textOf(server.getProjectLayout("proj", "src", null)));
+			verify(projectService).getProjectLayoutResult("proj", "src", -1);
 		}
 
 		@Test
 		@DisplayName("getProjectLayout parses the supplied maxDepth")
 		void layoutParsesDepth()
 		{
-			when(projectService.getProjectLayout("proj", null, 3)).thenReturn("LAYOUT");
-			assertEquals("LAYOUT", server.getProjectLayout("proj", null, "3"));
-			verify(projectService).getProjectLayout("proj", null, 3);
+			when(projectService.getProjectLayoutResult("proj", null, 3)).thenReturn(McpToolResult.text("LAYOUT"));
+			assertEquals("LAYOUT", McpToolResult.textOf(server.getProjectLayout("proj", null, "3")));
+			verify(projectService).getProjectLayoutResult("proj", null, 3);
 		}
 
 		@Test
@@ -258,16 +259,16 @@ class ServoyIdeServerTest
 		void layoutRejectsNonNumericDepth()
 		{
 			assertThrows(NumberFormatException.class, () -> server.getProjectLayout("proj", null, "deep"));
-			verify(projectService, never()).getProjectLayout(anyString(), any(), anyInt());
+			verify(projectService, never()).getProjectLayoutResult(anyString(), any(), anyInt());
 		}
 
 		@Test
 		@DisplayName("getProjectProperties forwards the project name verbatim")
 		void getProjectProperties()
 		{
-			when(projectService.getProjectProperties("proj")).thenReturn("PROPS");
-			assertEquals("PROPS", server.getProjectProperties("proj"));
-			verify(projectService).getProjectProperties("proj");
+			when(projectService.getProjectPropertiesResult("proj")).thenReturn(McpToolResult.text("PROPS"));
+			assertEquals("PROPS", McpToolResult.textOf(server.getProjectProperties("proj")));
+			verify(projectService).getProjectPropertiesResult("proj");
 		}
 	}
 
@@ -327,7 +328,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.getFileInfo("proj", "missing.js"))
 				.thenReturn(new FileInfo("/proj/missing.js", "proj", "missing.js", -1, -1, false));
-			String result = server.getFileInfo("proj", "missing.js");
+			String result = McpToolResult.textOf(server.getFileInfo("proj", "missing.js"));
 			assertTrue(result.startsWith("Error:"), "got: " + result);
 			assertTrue(result.contains("missing.js"), "got: " + result);
 		}
@@ -338,7 +339,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.getFileInfo("proj", "a.js"))
 				.thenReturn(new FileInfo("/proj/a.js", "proj", "a.js", 1234, 42, true));
-			String result = server.getFileInfo("proj", "a.js");
+			String result = McpToolResult.textOf(server.getFileInfo("proj", "a.js"));
 			assertTrue(result.contains("# File Info"), "got: " + result);
 			assertTrue(result.contains("1234 bytes"), "got: " + result);
 			assertTrue(result.contains("**Lines:** 42"), "got: " + result);
@@ -352,7 +353,7 @@ class ServoyIdeServerTest
 			int big = WorkspaceService.MAX_LINES_DEFAULT + 1;
 			when(workspaceService.getFileInfo("proj", "big.js"))
 				.thenReturn(new FileInfo("/proj/big.js", "proj", "big.js", 99999, big, true));
-			String result = server.getFileInfo("proj", "big.js");
+			String result = McpToolResult.textOf(server.getFileInfo("proj", "big.js"));
 			assertTrue(result.contains("exceeds"), "large file must carry the note; got: " + result);
 			assertTrue(result.contains(String.valueOf(WorkspaceService.MAX_LINES_DEFAULT)), "note names the cap; got: " + result);
 		}
@@ -371,7 +372,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.readFileRanges("proj", "a.js", "1-2,5-6"))
 				.thenReturn(List.of(new RangeResult(1, 2, "code1"), new RangeResult(5, 6, "code2")));
-			String result = server.readFileRanges("proj", "a.js", "1-2,5-6");
+			String result = McpToolResult.textOf(server.readFileRanges("proj", "a.js", "1-2,5-6"));
 			verify(workspaceService).readFileRanges("proj", "a.js", "1-2,5-6");
 			assertTrue(result.contains("## Lines 1-2"), "got: " + result);
 			assertTrue(result.contains("code1"), "got: " + result);
@@ -384,7 +385,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.readFileContext("proj", "a.js", 50, 30))
 				.thenReturn(new FileContextResult("/proj/a.js", 100, 50, 30, 20, 80, "ctx"));
-			String result = server.readFileContext("proj", "a.js", "50", null);
+			String result = McpToolResult.textOf(server.readFileContext("proj", "a.js", "50", null));
 			verify(workspaceService).readFileContext("proj", "a.js", 50, 30);
 			assertTrue(result.contains("Center line: 50"), "got: " + result);
 			assertTrue(result.contains("ctx"), "got: " + result);
@@ -396,7 +397,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.readFileContext("proj", "a.js", 10, 5))
 				.thenReturn(new FileContextResult("/proj/a.js", 100, 10, 5, 5, 15, "ctx"));
-			server.readFileContext("proj", "a.js", "10", "5");
+			McpToolResult.textOf(server.readFileContext("proj", "a.js", "10", "5"));
 			verify(workspaceService).readFileContext("proj", "a.js", 10, 5);
 		}
 
@@ -413,7 +414,7 @@ class ServoyIdeServerTest
 		void outlineEmpty()
 		{
 			when(workspaceService.getFileOutline("proj", "a.js")).thenReturn(List.of());
-			String result = server.getFileOutline("proj", "a.js");
+			String result = McpToolResult.textOf(server.getFileOutline("proj", "a.js"));
 			assertTrue(result.contains("No functions found"), "got: " + result);
 		}
 
@@ -423,7 +424,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.getFileOutline("proj", "a.js"))
 				.thenReturn(List.of(new OutlineEntry(5, "onLoad"), new OutlineEntry(20, "save")));
-			String result = server.getFileOutline("proj", "a.js");
+			String result = McpToolResult.textOf(server.getFileOutline("proj", "a.js"));
 			assertTrue(result.contains("Found 2 function(s)"), "got: " + result);
 			assertTrue(result.contains("Line 5: onLoad()"), "got: " + result);
 			assertTrue(result.contains("Line 20: save()"), "got: " + result);
@@ -455,7 +456,7 @@ class ServoyIdeServerTest
 		void defaults()
 		{
 			when(workspaceService.findFiles(new String[0], 200)).thenReturn(List.of("a.js", "b.js"));
-			String result = server.findFiles(null, null);
+			String result = McpToolResult.textOf(server.findFiles(null, null));
 			verify(workspaceService).findFiles(new String[0], 200);
 			assertTrue(result.contains("Found 2 file(s)"), "got: " + result);
 			assertTrue(result.contains("- a.js"), "got: " + result);
@@ -466,7 +467,7 @@ class ServoyIdeServerTest
 		void parsesPatternsAndLimit()
 		{
 			when(workspaceService.findFiles(new String[] { "*.java", "*.xml" }, 50)).thenReturn(List.of("x.java"));
-			server.findFiles(" *.java , *.xml ", "50");
+			McpToolResult.textOf(server.findFiles(" *.java , *.xml ", "50"));
 			verify(workspaceService).findFiles(new String[] { "*.java", "*.xml" }, 50);
 		}
 
@@ -475,7 +476,7 @@ class ServoyIdeServerTest
 		void empty()
 		{
 			when(workspaceService.findFiles(any(String[].class), anyInt())).thenReturn(List.of());
-			String result = server.findFiles("*.none", null);
+			String result = McpToolResult.textOf(server.findFiles("*.none", null));
 			assertTrue(result.contains("No files found"), "got: " + result);
 		}
 	}
@@ -494,7 +495,7 @@ class ServoyIdeServerTest
 			SearchResults results = new SearchResults(
 				List.of(new SearchResult("a.js", 3, "  var x = 1;  "), new SearchResult("b.js", 9, "foo")), false);
 			when(workspaceService.fileSearch("needle", 10, new String[] { "*.js" })).thenReturn(results);
-			String out = server.fileSearch("needle", "*.js", "10");
+			String out = McpToolResult.textOf(server.fileSearch("needle", "*.js", "10"));
 			verify(workspaceService).fileSearch("needle", 10, new String[] { "*.js" });
 			assertTrue(out.contains("# Search Results (2 match(es))"), "got: " + out);
 			assertTrue(out.contains("a.js:3 - var x = 1;"), "line content must be trimmed; got: " + out);
@@ -507,7 +508,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.fileSearch(eq("needle"), eq(WorkspaceService.SEARCH_MAX_RESULTS_DEFAULT), any(String[].class)))
 				.thenReturn(new SearchResults(List.of(), false));
-			server.fileSearch("needle", null, null);
+			McpToolResult.textOf(server.fileSearch("needle", null, null));
 			verify(workspaceService).fileSearch("needle", WorkspaceService.SEARCH_MAX_RESULTS_DEFAULT, new String[0]);
 		}
 
@@ -517,7 +518,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.fileSearch(eq("needle"), eq(WorkspaceService.SEARCH_MAX_RESULTS_DEFAULT), any(String[].class)))
 				.thenReturn(new SearchResults(List.of(), false));
-			server.fileSearch("needle", null, "lots");
+			McpToolResult.textOf(server.fileSearch("needle", null, "lots"));
 			verify(workspaceService).fileSearch("needle", WorkspaceService.SEARCH_MAX_RESULTS_DEFAULT, new String[0]);
 		}
 
@@ -527,7 +528,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.fileSearch(anyString(), anyInt(), any(String[].class)))
 				.thenReturn(new SearchResults(List.of(), false));
-			assertEquals("No matches found.", server.fileSearch("needle", null, null));
+			assertEquals("No matches found.", McpToolResult.textOf(server.fileSearch("needle", null, null)));
 		}
 
 		@Test
@@ -536,7 +537,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.fileSearch(anyString(), anyInt(), any(String[].class)))
 				.thenReturn(new SearchResults(List.of(new SearchResult("a.js", 1, "x")), true));
-			String out = server.fileSearch("needle", null, null);
+			String out = McpToolResult.textOf(server.fileSearch("needle", null, null));
 			assertTrue(out.contains("truncated"), "got: " + out);
 		}
 
@@ -546,7 +547,7 @@ class ServoyIdeServerTest
 		{
 			when(workspaceService.fileSearchRegExp("a.+b", 5, new String[] { "*.js" }))
 				.thenReturn(new SearchResults(List.of(new SearchResult("a.js", 1, "aXb")), false));
-			String out = server.fileSearchRegExp("a.+b", "*.js", "5");
+			String out = McpToolResult.textOf(server.fileSearchRegExp("a.+b", "*.js", "5"));
 			verify(workspaceService).fileSearchRegExp("a.+b", 5, new String[] { "*.js" });
 			assertTrue(out.contains("a.js:1 - aXb"), "got: " + out);
 		}
@@ -564,7 +565,7 @@ class ServoyIdeServerTest
 		void empty()
 		{
 			when(workspaceService.searchAndReplace(eq("old"), eq("new"), any(String[].class))).thenReturn(List.of());
-			String result = server.searchAndReplace("old", "new", null);
+			String result = McpToolResult.textOf(server.searchAndReplace("old", "new", null));
 			assertTrue(result.contains("No matches found for 'old'"), "got: " + result);
 		}
 
@@ -576,7 +577,7 @@ class ServoyIdeServerTest
 				.thenReturn(List.of(
 					new WorkspaceService.SearchAndReplaceResult("a.js", 2, 2),
 					new WorkspaceService.SearchAndReplaceResult("b.js", 3, 3)));
-			String result = server.searchAndReplace("old", "new", "*.js");
+			String result = McpToolResult.textOf(server.searchAndReplace("old", "new", "*.js"));
 			verify(workspaceService).searchAndReplace("old", "new", new String[] { "*.js" });
 			assertTrue(result.contains("a.js: 2 replacement(s)"), "got: " + result);
 			assertTrue(result.contains("b.js: 3 replacement(s)"), "got: " + result);
@@ -666,27 +667,27 @@ class ServoyIdeServerTest
 		@DisplayName("getCompilationErrors defaults maxResults=50 and waitForBuild=true when omitted")
 		void errorsDefaults()
 		{
-			when(ideStateService.getCompilationErrors("proj", "ERROR", 50, "*.js", true)).thenReturn("ERRORS");
-			assertEquals("ERRORS", server.getCompilationErrors("proj", "ERROR", null, "*.js", null));
-			verify(ideStateService).getCompilationErrors("proj", "ERROR", 50, "*.js", true);
+			when(ideStateService.getCompilationErrorsResult("proj", "ERROR", 50, "*.js", true)).thenReturn(McpToolResult.text("ERRORS"));
+			assertEquals("ERRORS", McpToolResult.textOf(server.getCompilationErrors("proj", "ERROR", null, "*.js", null)));
+			verify(ideStateService).getCompilationErrorsResult("proj", "ERROR", 50, "*.js", true);
 		}
 
 		@Test
 		@DisplayName("getCompilationErrors treats waitForBuild=\"false\" (case-insensitive) as not waiting")
 		void errorsNoWait()
 		{
-			when(ideStateService.getCompilationErrors(null, null, 50, null, false)).thenReturn("ERRORS");
-			assertEquals("ERRORS", server.getCompilationErrors(null, null, null, null, "FALSE"));
-			verify(ideStateService).getCompilationErrors(null, null, 50, null, false);
+			when(ideStateService.getCompilationErrorsResult(null, null, 50, null, false)).thenReturn(McpToolResult.text("ERRORS"));
+			assertEquals("ERRORS", McpToolResult.textOf(server.getCompilationErrors(null, null, null, null, "FALSE")));
+			verify(ideStateService).getCompilationErrorsResult(null, null, 50, null, false);
 		}
 
 		@Test
 		@DisplayName("getCompilationErrors parses a supplied maxResults")
 		void errorsParsesMax()
 		{
-			when(ideStateService.getCompilationErrors(null, null, 5, null, true)).thenReturn("ERRORS");
-			assertEquals("ERRORS", server.getCompilationErrors(null, null, "5", null, "true"));
-			verify(ideStateService).getCompilationErrors(null, null, 5, null, true);
+			when(ideStateService.getCompilationErrorsResult(null, null, 5, null, true)).thenReturn(McpToolResult.text("ERRORS"));
+			assertEquals("ERRORS", McpToolResult.textOf(server.getCompilationErrors(null, null, "5", null, "true")));
+			verify(ideStateService).getCompilationErrorsResult(null, null, 5, null, true);
 		}
 	}
 
@@ -749,7 +750,7 @@ class ServoyIdeServerTest
 		{
 			when(scriptResolver.resolveScript("ghost", null)).thenReturn(null);
 			when(scriptResolver.buildNotFoundMessage("ghost", null)).thenReturn("Not found: ghost");
-			assertEquals("Not found: ghost", server.getClassOutline("ghost", null));
+			assertEquals("Not found: ghost", McpToolResult.textOf(server.getClassOutline("ghost", null)));
 			verify(fileStructureService, never()).analyzeFile(any());
 		}
 
@@ -762,7 +763,7 @@ class ServoyIdeServerTest
 			FileStructure structure = new FileStructure("forms/customers.js",
 				List.of(new SymbolInfo("onLoad", org.eclipse.dltk.core.IModelElement.METHOD, 0, 0, 7, new String[] { "event" })));
 			when(fileStructureService.analyzeFile(file)).thenReturn(structure);
-			String result = server.getClassOutline("customers", null);
+			String result = McpToolResult.textOf(server.getClassOutline("customers", null));
 			verify(fileStructureService).analyzeFile(file);
 			assertTrue(result.contains("# File Structure: forms/customers.js"), "got: " + result);
 			assertTrue(result.contains("Line 7: onLoad(event)"), "got: " + result);
@@ -992,7 +993,7 @@ class ServoyIdeServerTest
 		void propagatesUnchanged()
 		{
 			RuntimeException boom = new RuntimeException("Project not found: X");
-			when(projectService.getProjectProperties("missing")).thenThrow(boom);
+			when(projectService.getProjectPropertiesResult("missing")).thenThrow(boom);
 			RuntimeException thrown = assertThrows(RuntimeException.class, () -> server.getProjectProperties("missing"));
 			assertSame(boom, thrown, "the server must not wrap or swallow the delegate's exception");
 		}
@@ -1017,7 +1018,7 @@ class ServoyIdeServerTest
 
 		private String formatSearchResults(SearchResults results) throws Exception
 		{
-			return ServoyIdeServer.formatSearchResults(results);
+			return McpToolResult.textOf(ServoyIdeServer.formatSearchResults(results));
 		}
 
 		@Test
@@ -1180,6 +1181,85 @@ class ServoyIdeServerTest
 				}
 			}
 			return false;
+		}
+	}
+	// =======================================================================
+	// SVY-21784 phase 2: structuredContent next to the unchanged text
+	// =======================================================================
+
+	@SuppressWarnings("unchecked")
+	private static java.util.Map<String, Object> structured(Object toolReturn)
+	{
+		assertTrue(toolReturn instanceof McpToolResult, "a structured tool returns an McpToolResult");
+		return (java.util.Map<String, Object>)((McpToolResult)toolReturn).structured();
+	}
+
+	@Nested
+	class StructuredResults
+	{
+		@Test
+		@DisplayName("getFileInfo carries path, project, fileName, sizeBytes and lineCount")
+		void fileInfo()
+		{
+			when(workspaceService.getFileInfo("proj", "a.js")).thenReturn(new FileInfo("/proj/a.js", "proj", "a.js", 1234, 42, true));
+			java.util.Map<String, Object> d = structured(server.getFileInfo("proj", "a.js"));
+			assertEquals("/proj/a.js", d.get("path"));
+			assertEquals("proj", d.get("project"));
+			assertEquals("a.js", d.get("fileName"));
+			assertEquals(1234L, d.get("sizeBytes"));
+			assertEquals(42, d.get("lineCount"));
+		}
+
+		@Test
+		@DisplayName("a missing file stays a plain Error: text, so the central error envelope applies")
+		void fileInfoMissingIsPlainError()
+		{
+			when(workspaceService.getFileInfo("proj", "x.js")).thenReturn(new FileInfo("/proj/x.js", "proj", "x.js", -1, -1, false));
+			Object result = server.getFileInfo("proj", "x.js");
+			assertTrue(result instanceof String && ((String)result).startsWith("Error:"), "got: " + result);
+		}
+
+		@Test
+		@DisplayName("readFileRanges carries each range with its lines and content")
+		void ranges()
+		{
+			when(workspaceService.readFileRanges("proj", "a.js", "1-2")).thenReturn(List.of(new RangeResult(1, 2, "code1")));
+			java.util.Map<String, Object> d = structured(server.readFileRanges("proj", "a.js", "1-2"));
+			assertEquals("a.js", d.get("path"));
+			assertEquals(List.of(java.util.Map.of("startLine", 1, "endLine", 2, "content", "code1")), d.get("ranges"));
+		}
+
+		@Test
+		@DisplayName("readFileContext carries the window and the content")
+		void context()
+		{
+			when(workspaceService.readFileContext("proj", "a.js", 50, 30)).thenReturn(new FileContextResult("/proj/a.js", 100, 50, 30, 20, 80, "ctx"));
+			java.util.Map<String, Object> d = structured(server.readFileContext("proj", "a.js", "50", null));
+			assertEquals(50, d.get("centerLine"));
+			assertEquals(20, d.get("startLine"));
+			assertEquals(80, d.get("endLine"));
+			assertEquals(100, d.get("totalLines"));
+			assertEquals("ctx", d.get("content"));
+		}
+
+		@Test
+		@DisplayName("getFileOutline lists the functions; an empty outline keeps its sentence and an empty list")
+		void outline()
+		{
+			when(workspaceService.getFileOutline("proj", "a.js")).thenReturn(List.of(new OutlineEntry(3, "onLoad")));
+			assertEquals(List.of(java.util.Map.of("name", "onLoad", "line", 3)), structured(server.getFileOutline("proj", "a.js")).get("functions"));
+			when(workspaceService.getFileOutline("proj", "b.js")).thenReturn(List.of());
+			Object empty = server.getFileOutline("proj", "b.js");
+			assertEquals("No functions found in 'b.js'.", McpToolResult.textOf(empty));
+			assertEquals(List.of(), structured(empty).get("functions"));
+		}
+
+		@Test
+		@DisplayName("findFiles lists the paths")
+		void files()
+		{
+			when(workspaceService.findFiles(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of("p/a.js", "p/b.js"));
+			assertEquals(List.of("p/a.js", "p/b.js"), structured(server.findFiles("*.js", null)).get("files"));
 		}
 	}
 }

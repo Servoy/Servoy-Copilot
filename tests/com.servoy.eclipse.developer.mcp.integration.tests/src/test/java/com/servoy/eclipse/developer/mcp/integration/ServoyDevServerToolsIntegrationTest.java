@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -265,7 +266,7 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testExecuteSQL_nullServerName_returnsError() {
-		String result = server.executeSQL(null, "SELECT 1");
+		String result = McpToolResult.textOf(server.executeSQL(null, "SELECT 1"));
 		assertNotNull(result);
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("serverName is required"));
@@ -273,7 +274,7 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testExecuteSQL_blankServerName_returnsError() {
-		String result = server.executeSQL("  ", "SELECT 1");
+		String result = McpToolResult.textOf(server.executeSQL("  ", "SELECT 1"));
 		assertNotNull(result);
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("serverName is required"));
@@ -281,7 +282,7 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testExecuteSQL_nullSql_returnsError() {
-		String result = server.executeSQL("myserver", null);
+		String result = McpToolResult.textOf(server.executeSQL("myserver", null));
 		assertNotNull(result);
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("sql is required"));
@@ -289,7 +290,7 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testExecuteSQL_blankSql_returnsError() {
-		String result = server.executeSQL("myserver", "");
+		String result = McpToolResult.textOf(server.executeSQL("myserver", ""));
 		assertNotNull(result);
 		assertTrue(result.contains("Error"));
 		assertTrue(result.contains("sql is required"));
@@ -298,7 +299,7 @@ public class ServoyDevServerToolsIntegrationTest {
 //	@Test
 //	public void testExecuteSQL_handlesNoWorkspace() {
 //		try {
-//			String result = server.executeSQL("nonexistent_server", "SELECT 1");
+//			String result = McpToolResult.textOf(server.executeSQL("nonexistent_server", "SELECT 1"));
 //			assertNotNull(result);
 //			assertTrue(result.contains("Error"));
 //		} catch (Throwable e) {
@@ -557,7 +558,7 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testGenerateUUID_noCount_returnsOneUUID() {
-		String result = server.generateUUID(null);
+		String result = McpToolResult.textOf(server.generateUUID(null));
 		assertNotNull(result);
 		assertTrue(result.matches("[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"),
 				"UUID must match standard format");
@@ -565,7 +566,7 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testGenerateUUID_countOne_returnsOneUUID() {
-		String result = server.generateUUID("1");
+		String result = McpToolResult.textOf(server.generateUUID("1"));
 		assertNotNull(result);
 		assertTrue(result.matches("[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"),
 				"UUID must match standard format");
@@ -573,7 +574,7 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testGenerateUUID_countThree_returnsThreeUUIDs() {
-		String result = server.generateUUID("3");
+		String result = McpToolResult.textOf(server.generateUUID("3"));
 		assertNotNull(result);
 		String[] lines = result.split("\n");
 		assertEquals(3, lines.length, "Should return exactly 3 UUIDs");
@@ -585,7 +586,7 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testGenerateUUID_countThree_allDistinct() {
-		String result = server.generateUUID("3");
+		String result = McpToolResult.textOf(server.generateUUID("3"));
 		String[] lines = result.split("\n");
 		assertEquals(3, lines.length);
 		assertTrue(lines[0] != null && !lines[0].equals(lines[1])
@@ -595,27 +596,27 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testGenerateUUID_uppercase() {
-		String result = server.generateUUID(null);
+		String result = McpToolResult.textOf(server.generateUUID(null));
 		assertEquals(result, result.toUpperCase(), "UUID must be uppercase");
 	}
 
 	@Test
 	public void testGenerateUUID_invalidCount_returnsError() {
-		String result = server.generateUUID("abc");
+		String result = McpToolResult.textOf(server.generateUUID("abc"));
 		assertNotNull(result);
 		assertTrue(result.startsWith("Error:"), "Should return error for invalid count");
 	}
 
 	@Test
 	public void testGenerateUUID_zeroCount_returnsError() {
-		String result = server.generateUUID("0");
+		String result = McpToolResult.textOf(server.generateUUID("0"));
 		assertNotNull(result);
 		assertTrue(result.startsWith("Error:"), "Should return error for count=0");
 	}
 
 	@Test
 	public void testGenerateUUID_overLimit_returnsError() {
-		String result = server.generateUUID("101");
+		String result = McpToolResult.textOf(server.generateUUID("101"));
 		assertNotNull(result);
 		assertTrue(result.startsWith("Error:"), "Should return error for count > 100");
 	}
@@ -786,7 +787,7 @@ public class ServoyDevServerToolsIntegrationTest {
 	@Test
 	public void testGetMenuStructure_rejectsNullName() {
 		try {
-			String result = server.getMenuStructure(null);
+			String result = McpToolResult.textOf(server.getMenuStructure(null));
 			assertNotNull(result);
 			assertTrue(result.contains("Error"));
 		} catch (Throwable e) {

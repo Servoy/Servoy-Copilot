@@ -1392,7 +1392,8 @@ public class FormLayoutInspectionService
 
 		static FormLayoutResult error(String message)
 		{
-			return new FormLayoutResult(null, null, null, null, message);
+			// every failure starts with "Error:" so the MCP layer can attach a structured diagnostic to it
+			return new FormLayoutResult(null, null, null, null, message.startsWith("Error:") ? message : "Error: " + message);
 		}
 	}
 }

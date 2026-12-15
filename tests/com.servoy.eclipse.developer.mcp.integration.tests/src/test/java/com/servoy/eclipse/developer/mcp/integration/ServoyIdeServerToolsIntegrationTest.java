@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -108,7 +109,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testGetProjectLayout_missingProject()
 	{
-		String result = server.getProjectLayout("NonExistentProject_XYZ", null, null);
+		String result = McpToolResult.textOf(server.getProjectLayout("NonExistentProject_XYZ", null, null));
 		assertNotNull(result);
 		assertTrue(result.contains("not found") || result.contains("NonExistentProject_XYZ"),
 			"Should report project not found");
@@ -117,7 +118,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testGetProjectProperties_missingProject()
 	{
-		String result = server.getProjectProperties("NonExistentProject_XYZ");
+		String result = McpToolResult.textOf(server.getProjectProperties("NonExistentProject_XYZ"));
 		assertNotNull(result);
 		assertTrue(result.contains("not found") || result.contains("Error"),
 			"Should report project not found");
@@ -143,7 +144,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.fileSearch(null, null, null);
+			McpToolResult.textOf(server.fileSearch(null, null, null));
 			fail("Should throw on null containingText");
 		}
 		catch (IllegalArgumentException e)
@@ -157,7 +158,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.fileSearch("   ", null, null);
+			McpToolResult.textOf(server.fileSearch("   ", null, null));
 			fail("Should throw on blank containingText");
 		}
 		catch (IllegalArgumentException e)
@@ -171,7 +172,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.fileSearchRegExp(null, null, null);
+			McpToolResult.textOf(server.fileSearchRegExp(null, null, null));
 			fail("Should throw on null pattern");
 		}
 		catch (IllegalArgumentException e)
@@ -185,7 +186,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.searchAndReplace(null, "replacement", null);
+			McpToolResult.textOf(server.searchAndReplace(null, "replacement", null));
 			fail("Should throw on null containingText");
 		}
 		catch (IllegalArgumentException e)
@@ -199,7 +200,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.searchAndReplace("text", null, null);
+			McpToolResult.textOf(server.searchAndReplace("text", null, null));
 			fail("Should throw on null replacementText");
 		}
 		catch (IllegalArgumentException e)
@@ -244,7 +245,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testGetCompilationErrors_allProjects()
 	{
-		String result = server.getCompilationErrors(null, null, null, null, "false");
+		String result = McpToolResult.textOf(server.getCompilationErrors(null, null, null, null, "false"));
 		assertNotNull(result);
 		assertTrue(result.contains("Compilation Problems"));
 	}
@@ -252,7 +253,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testGetCompilationErrors_missingProject()
 	{
-		String result = server.getCompilationErrors("NonExistentProject_XYZ", null, null, null, "false");
+		String result = McpToolResult.textOf(server.getCompilationErrors("NonExistentProject_XYZ", null, null, null, "false"));
 		assertNotNull(result);
 		assertTrue(result.contains("not found"));
 	}
@@ -264,7 +265,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.readFileContext("NonExistentProject_XYZ", "some/file.js", "10", null);
+			McpToolResult.textOf(server.readFileContext("NonExistentProject_XYZ", "some/file.js", "10", null));
 			fail("Should throw for missing project");
 		}
 		catch (RuntimeException e)
@@ -279,7 +280,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.readFileContext("SomeProject", "some/file.js", null, null);
+			McpToolResult.textOf(server.readFileContext("SomeProject", "some/file.js", null, null));
 			fail("Should throw NullPointerException for null centerLine");
 		}
 		catch (NullPointerException | NumberFormatException e)
@@ -293,7 +294,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.getFileOutline("NonExistentProject_XYZ", "some/file.js");
+			McpToolResult.textOf(server.getFileOutline("NonExistentProject_XYZ", "some/file.js"));
 			fail("Should throw for missing project");
 		}
 		catch (RuntimeException e)
@@ -323,7 +324,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testGetFileInfo_missingFile_returnsError()
 	{
-		String result = server.getFileInfo("NonExistentProject_XYZ", "some/file.js");
+		String result = McpToolResult.textOf(server.getFileInfo("NonExistentProject_XYZ", "some/file.js"));
 		assertNotNull(result);
 		assertTrue(result.contains("not found") || result.contains("Error") || result.contains("does not exist"),
 			"Should report file not found");
@@ -336,7 +337,7 @@ public class ServoyIdeServerToolsIntegrationTest
 	{
 		try
 		{
-			server.readFileRanges("NonExistentProject_XYZ", "some/file.js", "1-10");
+			McpToolResult.textOf(server.readFileRanges("NonExistentProject_XYZ", "some/file.js", "1-10"));
 			fail("Should throw for missing project");
 		}
 		catch (RuntimeException e)

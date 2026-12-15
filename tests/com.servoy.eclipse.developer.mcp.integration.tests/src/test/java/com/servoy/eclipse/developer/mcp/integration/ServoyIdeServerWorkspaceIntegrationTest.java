@@ -1,5 +1,6 @@
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -106,7 +107,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testGetProjectLayout_returnsStructure() {
-		String result = server.getProjectLayout(PROJECT_NAME, null, null);
+		String result = McpToolResult.textOf(server.getProjectLayout(PROJECT_NAME, null, null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("hello.txt"));
@@ -116,7 +117,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testGetProjectLayout_withScopePath() {
-		String result = server.getProjectLayout(PROJECT_NAME, "src", null);
+		String result = McpToolResult.textOf(server.getProjectLayout(PROJECT_NAME, "src", null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("Main.java"));
@@ -125,7 +126,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testGetProjectLayout_withMaxDepth() {
-		String result = server.getProjectLayout(PROJECT_NAME, null, "1");
+		String result = McpToolResult.textOf(server.getProjectLayout(PROJECT_NAME, null, "1"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("src"));
@@ -133,7 +134,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testGetProjectProperties_returnsInfo() {
-		String result = server.getProjectProperties(PROJECT_NAME);
+		String result = McpToolResult.textOf(server.getProjectProperties(PROJECT_NAME));
 
 		assertNotNull(result);
 		assertTrue(result.contains(PROJECT_NAME));
@@ -141,7 +142,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testFindFiles_byPattern() {
-		String result = server.findFiles("*.java", null);
+		String result = McpToolResult.textOf(server.findFiles("*.java", null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("Main.java"));
@@ -149,7 +150,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testFindFiles_xmlPattern() {
-		String result = server.findFiles("*.xml", null);
+		String result = McpToolResult.textOf(server.findFiles("*.xml", null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("config.xml"));
@@ -157,7 +158,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testFileSearch_findsTextInFile() {
-		String result = server.fileSearch("Hello World", null, null);
+		String result = McpToolResult.textOf(server.fileSearch("Hello World", null, null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("hello.txt"));
@@ -165,7 +166,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testFileSearch_noMatch() {
-		String result = server.fileSearch("nonexistent_string_xyz_12345", null, null);
+		String result = McpToolResult.textOf(server.fileSearch("nonexistent_string_xyz_12345", null, null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("No") || result.isEmpty() || !result.contains("hello.txt"));
@@ -173,7 +174,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testFileSearchRegExp_findsPattern() {
-		String result = server.fileSearchRegExp("Hello\\s+World", null, null);
+		String result = McpToolResult.textOf(server.fileSearchRegExp("Hello\\s+World", null, null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("hello.txt"));
@@ -181,7 +182,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testFileSearchRegExp_withFilePattern() {
-		String result = server.fileSearchRegExp("public", "*.java", null);
+		String result = McpToolResult.textOf(server.fileSearchRegExp("public", "*.java", null));
 
 		assertNotNull(result);
 		assertTrue(result.contains("Main.java"));
@@ -189,14 +190,14 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testGetCompilationErrors_forProject() {
-		String result = server.getCompilationErrors(PROJECT_NAME, null, null, null, "false");
+		String result = McpToolResult.textOf(server.getCompilationErrors(PROJECT_NAME, null, null, null, "false"));
 
 		assertNotNull(result);
 	}
 
 	@Test
 	public void testGetCompilationErrors_allProjects() {
-		String result = server.getCompilationErrors(null, null, null, null, "false");
+		String result = McpToolResult.textOf(server.getCompilationErrors(null, null, null, null, "false"));
 
 		assertNotNull(result);
 	}
@@ -210,7 +211,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 		marker.setAttribute(IMarker.MESSAGE, "Syntax error: missing ) after formal parameters");
 		marker.setAttribute(IMarker.LINE_NUMBER, 1);
 
-		String result = server.getCompilationErrors(PROJECT_NAME, "ERROR", null, null, "true");
+		String result = McpToolResult.textOf(server.getCompilationErrors(PROJECT_NAME, "ERROR", null, null, "true"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("ERROR"));
@@ -249,7 +250,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testGetFileInfo_existingFile() {
-		String result = server.getFileInfo(PROJECT_NAME, "hello.txt");
+		String result = McpToolResult.textOf(server.getFileInfo(PROJECT_NAME, "hello.txt"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("hello.txt"));
@@ -258,7 +259,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testGetFileInfo_nonExistentFile() {
-		String result = server.getFileInfo(PROJECT_NAME, "nonexistent.txt");
+		String result = McpToolResult.textOf(server.getFileInfo(PROJECT_NAME, "nonexistent.txt"));
 
 		assertNotNull(result);
 		assertTrue(result.contains("Error"));
@@ -266,7 +267,7 @@ public class ServoyIdeServerWorkspaceIntegrationTest extends DialogGuardBaseCopy
 
 	@Test
 	public void testListProjects_containsTestProject() {
-		String result = server.listProjects();
+		String result = McpToolResult.textOf(server.listProjects());
 
 		assertNotNull(result);
 		assertTrue(result.contains(PROJECT_NAME));

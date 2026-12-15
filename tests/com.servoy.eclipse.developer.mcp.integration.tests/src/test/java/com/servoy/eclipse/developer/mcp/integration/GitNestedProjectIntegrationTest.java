@@ -16,6 +16,7 @@
 */
 package com.servoy.eclipse.developer.mcp.integration;
 
+import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -172,14 +173,14 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 		Files.writeString(projectDir.resolve("src/Foo.java"), "class Foo { int x; }\n");
 		project.refreshLocal(IProject.DEPTH_INFINITE, new NullProgressMonitor());
 
-		String status = gitServer.gitStatus(PROJECT_NAME, null);
+		String status = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertTrue(status.contains(PREFIX + "/src/Foo.java"),
 			"gitStatus prints repository-relative paths, which is the premise of this test: " + status);
 
 		// Exactly what a caller would paste out of that output.
 		String added = gitServer.gitAdd(PROJECT_NAME, null, PREFIX + "/src/Foo.java");
 
-		String afterStatus = gitServer.gitStatus(PROJECT_NAME, null);
+		String afterStatus = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertAll(
 			() -> assertTrue(added.contains("Added"), "Should report the staging: " + added),
 			() -> assertTrue(afterStatus.contains("Changes to be committed"),
@@ -197,7 +198,7 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 
 		gitServer.gitAdd(PROJECT_NAME, null, "src/Foo.java");
 
-		String status = gitServer.gitStatus(PROJECT_NAME, null);
+		String status = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertTrue(status.contains("Changes to be committed") && status.contains(PREFIX + "/src/Foo.java"),
 			"A project-relative path must stage the same file: " + status);
 	}
@@ -209,11 +210,11 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 		Files.writeString(projectDir.resolve("src/Foo.java"), "class Foo { int z; }\n");
 		project.refreshLocal(IProject.DEPTH_INFINITE, new NullProgressMonitor());
 		gitServer.gitAdd(PROJECT_NAME, null, "src/Foo.java");
-		assertTrue(gitServer.gitStatus(PROJECT_NAME, null).contains("Changes to be committed"), "staged first");
+		assertTrue(McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null)).contains("Changes to be committed"), "staged first");
 
 		gitServer.gitReset(PROJECT_NAME, null, PREFIX + "/src/Foo.java");
 
-		String status = gitServer.gitStatus(PROJECT_NAME, null);
+		String status = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertFalse(status.contains("Changes to be committed"),
 			"The file must be unstaged by a path copied from gitStatus: " + status);
 	}
@@ -264,8 +265,8 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 			git.commit().setMessage("a commit outside the project").call();
 		}
 
-		String all = gitServer.gitLog(PROJECT_NAME, null, "10", null, null);
-		String narrowed = gitServer.gitLog(PROJECT_NAME, null, "10", null, ".");
+		String all = McpToolResult.textOf(gitServer.gitLog(PROJECT_NAME, null, "10", null, null));
+		String narrowed = McpToolResult.textOf(gitServer.gitLog(PROJECT_NAME, null, "10", null, "."));
 
 		assertAll(
 			() -> assertTrue(all.contains("a commit outside the project"),
@@ -401,7 +402,7 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 
 		String added = gitServer.gitAdd(PROJECT_NAME, null, "docs/inner.md");
 
-		String status = gitServer.gitStatus(PROJECT_NAME, null);
+		String status = McpToolResult.textOf(gitServer.gitStatus(PROJECT_NAME, null));
 		assertAll(
 			() -> assertTrue(added.startsWith("Added"), "Should stage it: " + added),
 			() -> assertTrue(status.contains(PREFIX + "/docs/inner.md"),
@@ -432,7 +433,7 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 
 		String added = gitServer.gitAdd(null, repoName, "docs/notes.md");
 
-		String status = gitServer.gitStatus(null, repoName);
+		String status = McpToolResult.textOf(gitServer.gitStatus(null, repoName));
 		assertAll(
 			() -> assertTrue(added.startsWith("Added"), "Should stage it: " + added),
 			() -> assertTrue(status.contains("docs/notes.md"),
@@ -450,7 +451,7 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 
 		gitServer.gitAdd(null, repoName, "root-level.txt");
 
-		String status = gitServer.gitStatus(null, repoName);
+		String status = McpToolResult.textOf(gitServer.gitStatus(null, repoName));
 		assertTrue(status.contains("Changes to be committed") && status.contains("root-level.txt"),
 			"A repo-targeted call takes repository-relative paths as given: " + status);
 	}
