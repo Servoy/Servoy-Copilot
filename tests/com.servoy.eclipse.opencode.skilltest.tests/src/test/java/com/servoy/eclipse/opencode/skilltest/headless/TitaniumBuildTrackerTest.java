@@ -18,8 +18,9 @@
 package com.servoy.eclipse.opencode.skilltest.headless;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.eclipse.core.runtime.IProgressMonitor;
@@ -52,17 +53,12 @@ class TitaniumBuildTrackerTest {
 		};
 	}
 
-	/**
-	 * A job event. A dynamic proxy because IJobChangeEvent is an interface and only
-	 * getJob/getResult are read (Mockito is not on this fragment's classpath).
-	 */
+	/** A job event; only getJob/getResult are read by the tracker. */
 	private static IJobChangeEvent event(Job job, IStatus result) {
-		return (IJobChangeEvent) Proxy.newProxyInstance(TitaniumBuildTrackerTest.class.getClassLoader(),
-				new Class<?>[] { IJobChangeEvent.class }, (proxy, method, args) -> switch (method.getName()) {
-					case "getJob" -> job; //$NON-NLS-1$
-					case "getResult" -> result; //$NON-NLS-1$
-					default -> throw new UnsupportedOperationException(method.getName());
-				});
+		IJobChangeEvent event = mock(IJobChangeEvent.class);
+		when(event.getJob()).thenReturn(job);
+		when(event.getResult()).thenReturn(result);
+		return event;
 	}
 
 	private void run(Job job, long seconds, IStatus result) {

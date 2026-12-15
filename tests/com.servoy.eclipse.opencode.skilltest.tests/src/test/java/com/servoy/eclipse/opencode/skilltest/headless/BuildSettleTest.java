@@ -20,8 +20,11 @@ package com.servoy.eclipse.opencode.skilltest.headless;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -58,38 +61,31 @@ class BuildSettleTest {
 	 * A fake job manager. {@code join} returns at once for a settled family; for
 	 * the "stuck" family it behaves like the real one when a job is queued but
 	 * never runs: it polls the monitor and throws
-	 * {@link OperationCanceledException} once it reports cancelled. A dynamic
-	 * proxy is used because {@code IJobManager} is a large interface and only
-	 * {@code join}/{@code find} matter here (Mockito is not on this fragment's
-	 * classpath).
+	 * {@link OperationCanceledException} once it reports cancelled. Only
+	 * {@code join}/{@code find} matter here.
 	 */
-	private static IJobManager fakeJobManager(Object stuckFamily, Job[] pending, List<Object> joined) {
-		return (IJobManager) Proxy.newProxyInstance(BuildSettleTest.class.getClassLoader(),
-				new Class<?>[] { IJobManager.class }, (proxy, method, args) -> {
-					switch (method.getName()) {
-						case "join" -> { //$NON-NLS-1$
-							Object family = args[0];
-							IProgressMonitor monitor = (IProgressMonitor) args[1];
-							joined.add(family);
-							if (family == stuckFamily) {
-								while (!monitor.isCanceled()) {
-									Thread.sleep(5);
-								}
-								throw new OperationCanceledException();
-							}
-							return null;
-						}
-						case "find" -> { //$NON-NLS-1$
-							return args[0] == stuckFamily ? pending : new Job[0];
-						}
-						default -> throw new UnsupportedOperationException(method.getName());
-					}
-				});
+	private static IJobManager fakeJobManager(Object stuckFamily, Job[] pending, List<Object> joined)
+			throws InterruptedException {
+		IJobManager jobManager = mock(IJobManager.class);
+		doAnswer(invocation -> {
+			Object family = invocation.getArgument(0);
+			IProgressMonitor monitor = invocation.getArgument(1);
+			joined.add(family);
+			if (family == stuckFamily) {
+				while (!monitor.isCanceled()) {
+					Thread.sleep(5);
+				}
+				throw new OperationCanceledException();
+			}
+			return null;
+		}).when(jobManager).join(any(), any(IProgressMonitor.class));
+		when(jobManager.find(any())).thenAnswer(invocation -> invocation.getArgument(0) == stuckFamily ? pending : new Job[0]);
+		return jobManager;
 	}
 
 	@Test
 	@DisplayName("both families settle: SETTLED, joined in order, nothing logged")
-	void settles() {
+	void settles() throws InterruptedException {
 		List<Object> joined = new ArrayList<>();
 		List<String> log = new ArrayList<>();
 
@@ -103,7 +99,7 @@ class BuildSettleTest {
 
 	@Test
 	@DisplayName("a job that never runs: TIMED_OUT after the cap, the pending job is logged by name and state")
-	void timesOutAndLogsPending() {
+	void timesOutAndLogsPending() throws InterruptedException {
 		List<Object> joined = new ArrayList<>();
 		List<String> log = new ArrayList<>();
 		IJobManager jm = fakeJobManager(FAMILY_A, new Job[] { job("Building workspace") }, joined); //$NON-NLS-1$
@@ -122,7 +118,7 @@ class BuildSettleTest {
 
 	@Test
 	@DisplayName("a cancel ends the wait at once: CANCELLED, no timeout warning")
-	void cancelEndsWait() {
+	void cancelEndsWait() throws InterruptedException {
 		List<Object> joined = new ArrayList<>();
 		List<String> log = new ArrayList<>();
 		AtomicBoolean cancelled = new AtomicBoolean();

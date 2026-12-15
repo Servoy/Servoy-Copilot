@@ -16,5 +16,8 @@ Import-Package: com.fasterxml.jackson.core;version="[2.20.0,3.0.0)",
  org.junit.jupiter.api.function,
  org.junit.jupiter.api.io;version="[6.1.0,7.0.0)",
  org.junit.jupiter.params,
- org.junit.jupiter.params.provider
+ org.junit.jupiter.params.provider,
+ org.mockito,
+ org.mockito.invocation,
+ org.mockito.stubbing
 Automatic-Module-Name: com.servoy.eclipse.opencode.skilltest.tests
