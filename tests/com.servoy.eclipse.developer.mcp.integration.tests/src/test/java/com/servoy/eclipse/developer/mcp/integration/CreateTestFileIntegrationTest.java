@@ -390,6 +390,43 @@ public class CreateTestFileIntegrationTest extends DialogGuardBaseCopy
 			"No file should be created for a non-.js name");
 	}
 
+	@Test
+	@DisplayName("tool accepts forms/<formName>_test.js and creates it, and a missing forms folder, in the forms folder (SVY-21893)")
+	public void testCreateTestFile_tool_formPath_createsFileInFormsFolder() throws Exception
+	{
+		String formTestPath = "forms/orders_test.js";
+		try
+		{
+			org.eclipse.core.resources.IFolder forms = servoyProject.getProject().getFolder("forms");
+			if (forms.exists()) forms.delete(true, new NullProgressMonitor());
+
+			ServoyTestingServer server = new ServoyTestingServer();
+			String result = server.createTestFile(formTestPath, SOLUTION_NAME);
+
+			assertFalse(result.startsWith("Error"), "forms/<formName>_test.js should be accepted but returned: " + result);
+			assertTrue(servoyProject.getProject().getFile(formTestPath).exists(),
+				"File should physically exist in the forms folder");
+			assertFalse(servoyProject.getProject().getFile("orders_test.js").exists(),
+				"No root-level scope should be created for a form test");
+		}
+		finally
+		{
+			deleteFileIfExists(formTestPath);
+		}
+	}
+
+	@Test
+	@DisplayName("tool checks the convention on the file name, not on the folder prefix")
+	public void testCreateTestFile_tool_formPathWithoutConvention_returnsError() throws Exception
+	{
+		ServoyTestingServer server = new ServoyTestingServer();
+		String result = server.createTestFile("forms/orders.js", SOLUTION_NAME);
+
+		assertTrue(result.startsWith("Error"), "forms/<name>.js without the _test suffix should be rejected: " + result);
+		assertFalse(servoyProject.getProject().getFile("forms/orders.js").exists(),
+			"No file should be created for a rejected name");
+	}
+
 	// -----------------------------------------------------------------------
 	// Helpers
 	// -----------------------------------------------------------------------

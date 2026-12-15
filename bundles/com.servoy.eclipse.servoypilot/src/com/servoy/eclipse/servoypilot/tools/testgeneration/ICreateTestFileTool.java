@@ -26,23 +26,25 @@ import dev.langchain4j.agent.tool.Tool;
 
 public interface ICreateTestFileTool
 {
-	@Tool("Creates a new test file (JavaScript scope) in the solution root directory. " +
-		"File name must follow convention: test_functionName.js or test_fileName.js")
+	@Tool("Creates a new test file at the path given relative to the solution root. " +
+		"A root-level name creates a global scope; for a form test, pass forms/<formName>_test.js. " +
+		"File name must follow convention: test_*.js or *_test.js")
 	default String createTestFile(
-		@P("Test file name (e.g., 'test_utils.js' or 'test_calculateTotal.js')") String testFileName,
+		@P("Test file path (e.g., 'utils_test.js', 'test_utils.js' or 'forms/orders_test.js')") String testFileName,
 		@P("Solution name (use TARGET to get current target, or provide specific solution name)") String solutionName)
 	{
 		return UIThreadHelper.syncExec("createTestFile", () -> {
 			try
 			{
-				if (!testFileName.startsWith("test_"))
+				if (testFileName == null || !testFileName.endsWith(".js"))
 				{
-					return "Error: Test file name must start with 'test_' (e.g., 'test_utils.js')";
+					return "Error: Test file name must end with '.js' (e.g., 'utils_test.js')";
 				}
 
-				if (!testFileName.endsWith(".js"))
+				String baseName = testFileName.substring(testFileName.lastIndexOf('/') + 1, testFileName.length() - ".js".length());
+				if (!baseName.startsWith("test_") && !baseName.endsWith("_test"))
 				{
-					return "Error: Test file name must end with '.js' (e.g., 'test_utils.js')";
+					return "Error: Test file name must follow the convention 'test_*.js' or '*_test.js' (e.g., 'utils_test.js' or 'forms/orders_test.js')";
 				}
 
 				String actualSolutionName = solutionName;

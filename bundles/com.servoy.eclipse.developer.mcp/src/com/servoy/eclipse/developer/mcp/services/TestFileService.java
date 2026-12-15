@@ -18,9 +18,12 @@ package com.servoy.eclipse.developer.mcp.services;
 
 import java.util.UUID;
 
+import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.NullProgressMonitor;
 
 import com.servoy.eclipse.core.ServoyModelManager;
@@ -67,9 +70,9 @@ public class TestFileService
 	}
 
 	/**
-	 * Creates a new test file (JavaScript scope) in the solution root directory.
+	 * Creates a new test file at the given path relative to the solution root, creating missing parent folders.
 	 * 
-	 * @param testFileName Name of test file (e.g., "test_utils.js")
+	 * @param testFileName Path of test file (e.g., "utils_test.js" or "forms/orders_test.js")
 	 * @param solutionName Name of target solution
 	 * @return Path to created file, or error message
 	 */
@@ -91,6 +94,8 @@ public class TestFileService
 				return "Error: Test file '" + testFileName + "' already exists";
 			}
 
+			createParentFolders(testFile.getParent());
+
 			// Create basic JavaScript file content
 			String fileContent = generateTestFileHeader();
 
@@ -104,6 +109,15 @@ public class TestFileService
 		{
 			ServoyLog.logError("[TestFileService] Error creating test file: " + testFileName, e);
 			return "Error creating test file: " + e.getMessage();
+		}
+	}
+
+	private static void createParentFolders(IContainer container) throws CoreException
+	{
+		if (container instanceof IFolder folder && !folder.exists())
+		{
+			createParentFolders(folder.getParent());
+			folder.create(true, true, new NullProgressMonitor());
 		}
 	}
 

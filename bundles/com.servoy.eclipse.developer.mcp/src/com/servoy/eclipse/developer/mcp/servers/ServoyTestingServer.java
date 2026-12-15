@@ -778,11 +778,12 @@ public class ServoyTestingServer
 		return specRunner.executeTestTeardown(serverName, tableName, whereColumn, whereValue);
 	}
 
-	@Tool(name = "createTestFile", description = "Creates a new JSUnit test file (JavaScript scope) in the active solution's root directory. " +
-		"File name must follow convention: `test_*.js` or `*_test.js` (e.g. 'test_utils.js' or 'utils_test.js'). " +
+	@Tool(name = "createTestFile", description = "Creates a new JSUnit test file in the active solution, at the path given relative to the solution root. " +
+		"A root-level name creates a global scope; for a form test, pass forms/<formName>_test.js. " +
+		"File name must follow convention: `test_*.js` or `*_test.js` (e.g. 'test_utils.js', 'utils_test.js' or 'forms/orders_test.js'). " +
 		"The file is created with a standard JSUnit header comment.", type = "object")
 	public String createTestFile(
-		@ToolParam(name = "testFileName", description = "Test file name (e.g., 'test_utils.js' or 'utils_test.js'). Must end with '.js' and either start with 'test_' or end with '_test' (e.g. 'test_utils.js' or 'utils_test.js').") String testFileName,
+		@ToolParam(name = "testFileName", description = "Test file path relative to the solution root (e.g., 'utils_test.js' for a scope test, 'forms/orders_test.js' for a form test). Must end with '.js' and the file name must either start with 'test_' or end with '_test'.") String testFileName,
 		@ToolParam(name = "solutionName", description = "Solution name to create the file in. Use 'TARGET' to use the current active solution.") String solutionName)
 	{
 		try
@@ -791,7 +792,7 @@ public class ServoyTestingServer
 			{
 				return "Error: Test file name must end with '.js' (e.g., 'test_utils.js' or 'utils_test.js')";
 			}
-			String baseName = testFileName.substring(0, testFileName.length() - ".js".length());
+			String baseName = testFileName.substring(testFileName.lastIndexOf('/') + 1, testFileName.length() - ".js".length());
 			if (!baseName.startsWith("test_") && !baseName.endsWith("_test"))
 			{
 				return "Error: Test file name must follow the convention 'test_*.js' or '*_test.js' (e.g., 'test_utils.js' or 'utils_test.js')";
@@ -824,7 +825,7 @@ public class ServoyTestingServer
 	@Tool(name = "addTestMethod", description = "Adds or replaces a test method in an existing JSUnit test file. " +
 		"If a method with the same name already exists it is replaced (duplicates are also removed). " +
 		"Generates proper @properties annotation with UUID automatically.", type = "object")
-	public String addTestMethod(@ToolParam(name = "testFileName", description = "Test file name (e.g., 'test_utils.js')") String testFileName,
+	public String addTestMethod(@ToolParam(name = "testFileName", description = "Test file path relative to the solution root, as passed to createTestFile (e.g., 'utils_test.js' or 'forms/orders_test.js')") String testFileName,
 		@ToolParam(name = "testMethodName", description = "Test method name (must start with 'test_', e.g., 'test_calculateTotal_withDiscount')") String testMethodName,
 		@ToolParam(name = "testCode", description = "Complete test function body (without function declaration or @properties)") String testCode)
 	{
