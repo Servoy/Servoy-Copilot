@@ -56,8 +56,6 @@
 					     (SkillTestCiRunnerTest in the skilltest Jenkins job through the 'integration' profile below). -->
 					<excludes>
 						<exclude>**/SkillTestCiRunnerTest.java</exclude>
-						<exclude>**/SkillScenarioIntegrationTest.java</exclude>
-						<exclude>**/AbstractSkillScenarioTest.java</exclude>
 					</excludes>
 					<!-- Test against the host bundle's compiled CLASSES, not its packaged jar.
 					     The parent pom signs every module's jar (maven-jarsigner-plugin), and a test class that
