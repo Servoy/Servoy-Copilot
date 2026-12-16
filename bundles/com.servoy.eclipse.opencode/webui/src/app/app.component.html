@@ -102,9 +102,17 @@
         [child]="store.activeChildSignals()"
         [parentTitle]="store.activeParent()?.title || null"
         [parentId]="store.activeParent()?.id ?? null"
-        [trailingKey]="store.pendingForm()?.id ?? null"
+        [trailingKey]="store.pendingForm()?.id ?? store.pendingPermission()?.id ?? null"
         (openSession)="onSelectSession($event)"
       >
+        @if (store.pendingPermission(); as req) {
+          <svy-permission-card
+            [request]="req"
+            [busy]="store.replyingPermissions().has(req.id)"
+            [sourceLabel]="store.pendingPermissionSource()"
+            (decide)="onPermissionDecide($event)"
+          ></svy-permission-card>
+        }
         @if (store.pendingForm(); as form) {
           <svy-form-card
             [form]="form"
@@ -122,12 +130,20 @@
         [turnBusy]="store.streaming()"
         [restoreScroll]="restoreScroll()"
         [showWelcome]="store.welcomeReady()"
-        [trailingKey]="store.pendingForm()?.id ?? null"
+        [trailingKey]="store.pendingForm()?.id ?? store.pendingPermission()?.id ?? null"
         (starter)="onStarter($event)"
         (openSession)="onSelectSession($event)"
         (loadOlder)="onLoadOlder()"
       >
         <!-- Inside the list so one scrollbar covers transcript + question. -->
+        @if (store.pendingPermission(); as req) {
+          <svy-permission-card
+            [request]="req"
+            [busy]="store.replyingPermissions().has(req.id)"
+            [sourceLabel]="store.pendingPermissionSource()"
+            (decide)="onPermissionDecide($event)"
+          ></svy-permission-card>
+        }
         @if (store.pendingForm(); as form) {
           <svy-form-card
             [form]="form"
@@ -146,8 +162,8 @@
       <svy-composer
         [streaming]="store.streaming()"
         [draft]="store.activeDraft()"
-        [disabled]="!!store.pendingForm()"
-        [disabledHint]="'Answer the question above to continue.'"
+        [disabled]="!!store.pendingForm() || !!store.pendingPermission()"
+        [disabledHint]="store.pendingPermission() ? 'Approve or reject the request above to continue.' : 'Answer the question above to continue.'"
         [contextPercent]="usage.context().percent"
         (contextClick)="toggleStatus()"
         (sendMessage)="onSend($event)"

@@ -7,7 +7,7 @@ import { ChatStore } from './chat-store.service';
 import { LoadedMessagesService } from './loaded-messages.service';
 import { EventStreamService, OpencodeEvent } from './event-stream.service';
 import { OpencodeApiService } from './opencode-api.service';
-import { FormInfo, MessageWithParts, Part, SendPart, Session } from '../models/opencode.models';
+import { FormInfo, MessageWithParts, Part, PermissionRequest, SendPart, Session } from '../models/opencode.models';
 
 class FakeEventStream {
   readonly subject = new Subject<OpencodeEvent>();
@@ -43,7 +43,10 @@ function apiMock() {
     listAllPendingForms: vi.fn(),
     getActiveSessions: vi.fn(),
     replyToForm: vi.fn(),
-    cancelForm: vi.fn()
+    cancelForm: vi.fn(),
+    listPendingPermissions: vi.fn(),
+    listAllPendingPermissions: vi.fn(),
+    replyPermission: vi.fn()
   };
 }
 
@@ -69,6 +72,8 @@ describe('ChatStore', () => {
     // existing session-focused tests are unaffected.
     api.listPendingForms.mockReturnValue(of<FormInfo[]>([]));
     api.listAllPendingForms.mockReturnValue(of<FormInfo[]>([]));
+    api.listPendingPermissions.mockReturnValue(of<PermissionRequest[]>([]));
+    api.listAllPendingPermissions.mockReturnValue(of<PermissionRequest[]>([]));
     // openSession pages the transcript (listMessagePage) and export walks the
     // whole history (listAllMessages); default both to empty so the many
     // session-focused tests that only need an empty transcript keep working.
@@ -1337,6 +1342,482 @@ describe('ChatStore', () => {
 
     expect(store.pendingForm()).toBeNull();
     expect(store.error()).toBeNull();
+  });
+
+  describe('permission approval (SVY-21973)', () => {
+    const perm = (sessionID = 's1', id = 'per_1'): PermissionRequest => ({
+      id,
+      sessionID,
+      action: 'servoy-git_gitCommit',
+      resources: ['repo']
+    });
+    const fire = (type: string, data: Record<string, unknown>) => events.fire({ type, data });
+    const ask = (sessionID = 's1', id = 'per_1') => fire('permission.asked', { ...perm(sessionID, id) });
+    const sessionsOf = (...s: Session[]) => {
+      api.listSessions.mockReturnValue(of<Session[]>(s));
+      store.refreshSessions();
+    };
+    const busy = (...ids: string[]) =>
+      api.getActiveSessions.mockReturnValue(of(new Set(ids) as ReadonlySet<string>));
+    const ids = () => store.pendingPermissions().map((r) => r.id);
+    const sidebar = () => [...store.pendingFormSessions()].sort();
+
+    describe('events', () => {
+      it('permission.asked for the active session sets pendingPermission', () => {
+        store.openSession('s1');
+        ask();
+        expect(store.pendingPermission()?.id).toBe('per_1');
+        expect(store.pendingPermission()?.action).toBe('servoy-git_gitCommit');
+        expect(store.pendingPermission()?.resources).toEqual(['repo']);
+      });
+
+      it('permission.asked for an unrelated session is not shown but is marked in the sidebar', () => {
+        store.openSession('s1');
+        ask('other');
+        expect(store.pendingPermission()).toBeNull();
+        expect(sidebar()).toEqual(['other']);
+      });
+
+      it('permission.asked is idempotent on a repeated id', () => {
+        store.openSession('s1');
+        ask();
+        const before = store.pendingPermissions();
+        ask();
+        expect(ids()).toEqual(['per_1']);
+        expect(store.pendingPermissions()).toBe(before);
+      });
+
+      it.each([
+        ['no id', { sessionID: 's1', action: 'a', resources: [] }],
+        ['no sessionID', { id: 'p', action: 'a', resources: [] }],
+        ['empty id', { id: '', sessionID: 's1' }],
+        ['non-string id', { id: 5, sessionID: 's1' }]
+      ])('ignores a malformed permission.asked (%s)', (_name, payload) => {
+        store.openSession('s1');
+        fire('permission.asked', payload as Record<string, unknown>);
+        expect(store.pendingPermission()).toBeNull();
+        expect(sidebar()).toEqual([]);
+      });
+
+      it('normalizes missing action and resources', () => {
+        store.openSession('s1');
+        fire('permission.asked', { id: 'p', sessionID: 's1' });
+        expect(store.pendingPermission()?.action).toBe('');
+        expect(store.pendingPermission()?.resources).toEqual([]);
+      });
+
+      it('permission.replied removes the request by requestID', () => {
+        store.openSession('s1');
+        ask();
+        fire('permission.replied', { sessionID: 's1', requestID: 'per_1', reply: 'once' });
+        expect(store.pendingPermission()).toBeNull();
+      });
+
+      it('permission.replied keyed by id (not requestID) does not remove', () => {
+        store.openSession('s1');
+        ask();
+        fire('permission.replied', { sessionID: 's1', id: 'per_1' });
+        expect(store.pendingPermission()?.id).toBe('per_1');
+      });
+
+      it('permission.replied is idempotent and ignores unknown ids', () => {
+        store.openSession('s1');
+        ask();
+        fire('permission.replied', { requestID: 'nope' });
+        fire('permission.replied', {});
+        expect(ids()).toEqual(['per_1']);
+        fire('permission.replied', { requestID: 'per_1' });
+        fire('permission.replied', { requestID: 'per_1' });
+        expect(ids()).toEqual([]);
+      });
+
+      it('queues requests in arrival order and shows the next after the first is settled', () => {
+        store.openSession('s1');
+        ask('s1', 'a');
+        ask('s1', 'b');
+        expect(store.pendingPermission()?.id).toBe('a');
+        fire('permission.replied', { requestID: 'a' });
+        expect(store.pendingPermission()?.id).toBe('b');
+      });
+    });
+
+    describe('subagent sessions', () => {
+      beforeEach(() => {
+        sessionsOf(
+          { id: 's1', title: 'Parent' },
+          { id: 'c1', title: 'Child task', parentID: 's1' },
+          { id: 'g1', title: 'Grandchild', parentID: 'c1' },
+          { id: 'x1', title: 'Unrelated' }
+        );
+      });
+
+      it('a child request surfaces in the parent view with the child title as source', () => {
+        store.openSession('s1');
+        ask('c1');
+        expect(store.pendingPermission()?.sessionID).toBe('c1');
+        expect(store.pendingPermissionSource()).toBe('Child task');
+      });
+
+      it('a grandchild request surfaces in the root view', () => {
+        store.openSession('s1');
+        ask('g1');
+        expect(ids()).toEqual(['per_1']);
+        expect(store.pendingPermissionSource()).toBe('Grandchild');
+      });
+
+      it('the source is null for the active session itself', () => {
+        store.openSession('s1');
+        ask('s1');
+        expect(store.pendingPermissionSource()).toBeNull();
+      });
+
+      it('falls back to a generic source label when the child has no title', () => {
+        sessionsOf({ id: 's1' }, { id: 'c1', parentID: 's1' } as Session);
+        store.openSession('s1');
+        ask('c1');
+        expect(store.pendingPermissionSource()).toBe('a subagent');
+      });
+
+      it('the same request is shown in the child own view', () => {
+        store.openSession('c1');
+        ask('c1');
+        expect(store.pendingPermission()?.id).toBe('per_1');
+        expect(store.pendingPermissionSource()).toBeNull();
+      });
+
+      it('a request of the parent is not shown while viewing the child', () => {
+        store.openSession('c1');
+        ask('s1');
+        expect(store.pendingPermission()).toBeNull();
+      });
+
+      it('an unrelated session request is not shown in the parent view', () => {
+        store.openSession('s1');
+        ask('x1');
+        expect(store.pendingPermission()).toBeNull();
+      });
+
+      it('a request of a child unknown to the session list is not shown, then appears once the list knows it', () => {
+        sessionsOf({ id: 's1', title: 'Parent' });
+        store.openSession('s1');
+        ask('late');
+        expect(store.pendingPermission()).toBeNull();
+        sessionsOf({ id: 's1', title: 'Parent' }, { id: 'late', title: 'Late', parentID: 's1' });
+        expect(store.pendingPermission()?.sessionID).toBe('late');
+      });
+
+      it('the sidebar marks the request session and every ancestor up to the root', () => {
+        store.openSession('x1');
+        ask('g1');
+        expect(sidebar()).toEqual(['c1', 'g1', 's1']);
+      });
+
+      it('the sidebar set keeps the form sessions too', () => {
+        events.fire({ type: 'form.created', data: { form: sampleForm('x1', 'f1') } });
+        ask('c1');
+        expect(sidebar()).toEqual(['c1', 's1', 'x1']);
+      });
+    });
+
+    describe('replyPermission', () => {
+      it('replies to the request own session id with the decision', () => {
+        sessionsOf({ id: 's1' }, { id: 'c1', parentID: 's1' });
+        api.replyPermission.mockReturnValue(of<void>(undefined));
+        store.openSession('s1');
+        ask('c1');
+
+        store.replyPermission('once');
+
+        expect(api.replyPermission).toHaveBeenCalledWith('c1', 'per_1', 'once', undefined);
+        expect(store.pendingPermission()).toBeNull();
+        expect(store.replyingPermissions().size).toBe(0);
+      });
+
+      it.each(['once', 'always', 'reject'] as const)('passes the %s decision and reject reason through', (decision) => {
+        api.replyPermission.mockReturnValue(of<void>(undefined));
+        store.openSession('s1');
+        ask();
+        store.replyPermission(decision, 'because');
+        expect(api.replyPermission).toHaveBeenCalledWith('s1', 'per_1', decision, 'because');
+      });
+
+      it('is a no-op when nothing is pending', () => {
+        store.openSession('s1');
+        store.replyPermission('once');
+        expect(api.replyPermission).not.toHaveBeenCalled();
+      });
+
+      it('clears a previous error before replying', () => {
+        api.replyPermission.mockReturnValue(of<void>(undefined));
+        store.openSession('s1');
+        ask();
+        store.error.set('old');
+        store.replyPermission('once');
+        expect(store.error()).toBeNull();
+      });
+
+      it('a 404 removes the request silently', () => {
+        api.replyPermission.mockReturnValue(throwError(() => ({ status: 404 })));
+        store.openSession('s1');
+        ask();
+        store.replyPermission('once');
+        expect(store.pendingPermission()).toBeNull();
+        expect(store.error()).toBeNull();
+        expect(store.replyingPermissions().size).toBe(0);
+      });
+
+      it('another error shows the error, keeps the card and allows a retry', () => {
+        api.replyPermission.mockReturnValue(throwError(() => ({ status: 500 })));
+        store.openSession('s1');
+        ask();
+        store.replyPermission('once');
+        expect(store.error()).not.toBeNull();
+        expect(store.pendingPermission()?.id).toBe('per_1');
+        expect(store.replyingPermissions().size).toBe(0);
+
+        api.replyPermission.mockReturnValue(of<void>(undefined));
+        store.replyPermission('once');
+        expect(api.replyPermission).toHaveBeenCalledTimes(2);
+        expect(store.pendingPermission()).toBeNull();
+      });
+
+      it('guards against a double submit while a reply is in flight', () => {
+        const inflight = new Subject<void>();
+        api.replyPermission.mockReturnValue(inflight.asObservable());
+        store.openSession('s1');
+        ask();
+
+        store.replyPermission('once');
+        store.replyPermission('always');
+
+        expect(api.replyPermission).toHaveBeenCalledTimes(1);
+        expect(store.replyingPermissions().has('per_1')).toBe(true);
+        inflight.next();
+        inflight.complete();
+        expect(store.replyingPermissions().has('per_1')).toBe(false);
+        expect(store.pendingPermission()).toBeNull();
+      });
+
+      it('answers the queue one request at a time', () => {
+        api.replyPermission.mockReturnValue(of<void>(undefined));
+        store.openSession('s1');
+        ask('s1', 'a');
+        ask('s1', 'b');
+        store.replyPermission('once');
+        expect(api.replyPermission).toHaveBeenLastCalledWith('s1', 'a', 'once', undefined);
+        store.replyPermission('reject', 'no');
+        expect(api.replyPermission).toHaveBeenLastCalledWith('s1', 'b', 'reject', 'no');
+        expect(store.pendingPermission()).toBeNull();
+      });
+    });
+
+    describe('cleanup', () => {
+      it.each([
+        ['session.idle', { sessionID: 's2' }],
+        ['session.status', { sessionID: 's2', status: { type: 'idle' } }],
+        ['session.execution.interrupted', { sessionID: 's2' }],
+        ['session.execution.succeeded', { sessionID: 's2' }],
+        ['session.execution.failed', { sessionID: 's2' }],
+        ['session.error', { sessionID: 's2' }],
+        ['session.deleted', { sessionID: 's2' }]
+      ])('%s drops the requests of that session only', (type, payload) => {
+        ask('s2', 'p2');
+        ask('s3', 'p3');
+
+        fire(type, payload);
+
+        expect(sidebar()).toEqual(['s3']);
+      });
+
+      it('a busy status keeps the request', () => {
+        ask('s2', 'p2');
+        fire('session.status', { sessionID: 's2', status: { type: 'busy' } });
+        expect(sidebar()).toEqual(['s2']);
+      });
+
+      it('location.shutdown clears every request', () => {
+        store.openSession('s1');
+        ask('s1', 'a');
+        ask('s2', 'b');
+        fire('location.shutdown', {});
+        expect(store.pendingPermission()).toBeNull();
+        expect(sidebar()).toEqual([]);
+      });
+
+      it('abort drops the pending requests of the active session tree after the interrupt succeeds', () => {
+        sessionsOf({ id: 's1' }, { id: 'c1', parentID: 's1' }, { id: 'x1' });
+        api.interrupt.mockReturnValue(of<void>(undefined));
+        store.openSession('s1');
+        ask('s1', 'a');
+        ask('c1', 'b');
+        ask('x1', 'c');
+
+        store.abort();
+
+        expect(api.interrupt).toHaveBeenCalledWith('s1');
+        expect(store.pendingPermission()).toBeNull();
+        expect(sidebar()).toEqual(['x1']);
+      });
+
+      it('abort keeps the requests when the interrupt fails', () => {
+        api.interrupt.mockReturnValue(throwError(() => ({ status: 500 })));
+        store.openSession('s1');
+        ask();
+        store.abort();
+        expect(store.pendingPermission()?.id).toBe('per_1');
+      });
+    });
+
+    describe('recovery and seeding', () => {
+      it('openSession recovers a pending request via listPendingPermissions', () => {
+        api.listPendingPermissions.mockImplementation((id: string) => of(id === 's1' ? [perm('s1')] : []));
+        store.openSession('s1');
+        expect(api.listPendingPermissions).toHaveBeenCalledWith('s1');
+        expect(store.pendingPermission()?.id).toBe('per_1');
+      });
+
+      it('openSession also queries the known children and recovers a subagent request', () => {
+        sessionsOf({ id: 's1' }, { id: 'c1', parentID: 's1' });
+        api.listPendingPermissions.mockImplementation((id: string) => of(id === 'c1' ? [perm('c1', 'pc')] : []));
+        store.openSession('s1');
+        expect(api.listPendingPermissions).toHaveBeenCalledWith('c1');
+        expect(store.pendingPermission()?.id).toBe('pc');
+        expect(store.pendingPermissionSource()).toBe('a subagent');
+      });
+
+      it('fills in a missing sessionID of a recovered request from the queried session', () => {
+        api.listPendingPermissions.mockReturnValue(
+          of([{ id: 'p', action: 'a', resources: [] } as unknown as PermissionRequest])
+        );
+        store.openSession('s1');
+        expect(store.pendingPermission()?.sessionID).toBe('s1');
+      });
+
+      it('a recovery failure is non-fatal', () => {
+        api.listPendingPermissions.mockReturnValue(throwError(() => ({ status: 500 })));
+        store.openSession('s1');
+        expect(store.error()).toBeNull();
+        expect(store.pendingPermission()).toBeNull();
+      });
+
+      it('a recovery response arriving after switching sessions is ignored', () => {
+        const slow = new Subject<PermissionRequest[]>();
+        api.listPendingPermissions.mockReturnValue(slow.asObservable());
+        store.openSession('s1');
+        api.listPendingPermissions.mockReturnValue(of<PermissionRequest[]>([]));
+        store.openSession('s2');
+        slow.next([perm('s1')]);
+        expect(store.pendingPermission()).toBeNull();
+        expect(sidebar()).toEqual([]);
+      });
+
+      it('a recovered request that is already settled is not resurrected during a seed', () => {
+        const snapshot = new Subject<PermissionRequest[]>();
+        api.listAllPendingPermissions.mockReturnValue(snapshot.asObservable());
+        events.fireReconnect();
+        fire('permission.replied', { requestID: 'per_1' });
+        store.openSession('s1');
+        api.listPendingPermissions.mockReturnValue(of([perm('s1')]));
+        store.openSession('s1');
+        expect(store.pendingPermission()).toBeNull();
+      });
+
+      it('primary seed: requests of two sessions are loaded and the per-session list is not called', () => {
+        api.listSessions.mockReturnValue(of<Session[]>([]));
+        api.listAllPendingPermissions.mockReturnValue(of([perm('a', 'pa'), perm('b', 'pb')]));
+
+        store.bootstrap();
+
+        expect(sidebar()).toEqual(['a', 'b']);
+        expect(api.listPendingPermissions).not.toHaveBeenCalledWith('a');
+      });
+
+      it('the seed skips entries without id or sessionID', () => {
+        api.listAllPendingPermissions.mockReturnValue(
+          of([perm('a', 'pa'), { id: '', sessionID: 'z' } as PermissionRequest, { id: 'q' } as PermissionRequest])
+        );
+        events.fireReconnect();
+        expect(sidebar()).toEqual(['a']);
+      });
+
+      it('fallback seed queries busy top-level sessions and their children', () => {
+        sessionsOf({ id: 'a' }, { id: 'b' }, { id: 'c', parentID: 'a' });
+        busy('a');
+        api.listPendingPermissions.mockImplementation((id: string) =>
+          of(id === 'c' ? [perm('c', 'pc')] : [])
+        );
+
+        events.fireReconnect();
+
+        expect(api.listPendingPermissions).toHaveBeenCalledWith('a');
+        expect(api.listPendingPermissions).toHaveBeenCalledWith('c');
+        expect(api.listPendingPermissions).not.toHaveBeenCalledWith('b');
+        expect(sidebar()).toEqual(['a', 'c']);
+      });
+
+      it('the fallback seed survives a per-session failure', () => {
+        sessionsOf({ id: 'a' }, { id: 'b' });
+        busy('a', 'b');
+        api.listPendingPermissions.mockImplementation((id: string) =>
+          id === 'a' ? throwError(() => ({ status: 500 })) : of([perm('b', 'pb')])
+        );
+        events.fireReconnect();
+        expect(sidebar()).toEqual(['b']);
+        expect(store.error()).toBeNull();
+      });
+
+      it('makes no per-session requests when nothing is busy', () => {
+        sessionsOf({ id: 'a' });
+        busy();
+        events.fireReconnect();
+        expect(api.listPendingPermissions).not.toHaveBeenCalled();
+        expect(sidebar()).toEqual([]);
+      });
+
+      it('a permission.asked arriving while the snapshot is pending survives it', () => {
+        const snapshot = new Subject<PermissionRequest[]>();
+        api.listAllPendingPermissions.mockReturnValue(snapshot.asObservable());
+        events.fireReconnect();
+
+        ask('s9', 'p9');
+        snapshot.next([perm('s1', 'p1')]);
+
+        expect(sidebar()).toEqual(['s1', 's9']);
+      });
+
+      it('a permission.replied arriving while the snapshot is pending removes a request the snapshot lists', () => {
+        const snapshot = new Subject<PermissionRequest[]>();
+        api.listAllPendingPermissions.mockReturnValue(snapshot.asObservable());
+        events.fireReconnect();
+
+        fire('permission.replied', { requestID: 'p1' });
+        snapshot.next([perm('s1', 'p1'), perm('s2', 'p2')]);
+
+        expect(sidebar()).toEqual(['s2']);
+      });
+
+      it('a session going idle while the snapshot is pending drops that session from the snapshot result', () => {
+        const snapshot = new Subject<PermissionRequest[]>();
+        api.listAllPendingPermissions.mockReturnValue(snapshot.asObservable());
+        events.fireReconnect();
+        ask('s1', 'p1');
+
+        fire('session.idle', { sessionID: 's1' });
+        snapshot.next([perm('s2', 'p2')]);
+
+        expect(sidebar()).toEqual(['s2']);
+      });
+
+      it('reconnect re-seeds and clears stale entries', () => {
+        ask('stale', 'ps');
+        expect(sidebar()).toEqual(['stale']);
+        api.listAllPendingPermissions.mockReturnValue(of([perm('fresh', 'pf')]));
+
+        events.fireReconnect();
+
+        expect(sidebar()).toEqual(['fresh']);
+      });
+    });
   });
 
   describe('sidebar pending forms and report loading (SVY-21846)', () => {

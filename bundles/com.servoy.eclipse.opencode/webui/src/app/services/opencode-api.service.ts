@@ -7,6 +7,8 @@ import {
   FormAnswer,
   FormInfo,
   MessageWithParts,
+  PermissionDecision,
+  PermissionRequest,
   SendPart,
   Session,
   WorkspaceFile
@@ -268,6 +270,39 @@ export class OpencodeApiService {
   cancelForm(sessionID: string, formID: string): Observable<void> {
     return this.http.delete<void>(
       `${this.base}/session/${encodeURIComponent(sessionID)}/form/${encodeURIComponent(formID)}`
+    );
+  }
+
+  listPendingPermissions(sessionID: string): Observable<PermissionRequest[]> {
+    return this.http
+      .get<{ data?: PermissionRequest[] }>(
+        `${this.base}/session/${encodeURIComponent(sessionID)}/permission`
+      )
+      .pipe(map((r) => r?.data ?? []));
+  }
+
+  listAllPendingPermissions(): Observable<PermissionRequest[]> {
+    return this.http
+      .get<{ data?: PermissionRequest[] } | PermissionRequest[]>(`${this.base}/permission/request`)
+      .pipe(
+        map((r) => (Array.isArray(r) ? r : (r?.data ?? []))),
+        catchError(() => of([] as PermissionRequest[]))
+      );
+  }
+
+  replyPermission(
+    sessionID: string,
+    requestID: string,
+    decision: PermissionDecision,
+    message?: string
+  ): Observable<void> {
+    const body: { decision: PermissionDecision; message?: string } = { decision };
+    if (message) {
+      body.message = message;
+    }
+    return this.http.post<void>(
+      `${this.base}/session/${encodeURIComponent(sessionID)}/permission/${encodeURIComponent(requestID)}/reply`,
+      body
     );
   }
 }

@@ -8,7 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 
 import { OpencodeApiService } from './opencode-api.service';
-import { CommandInfo, FormInfo, MessageWithParts, SendPart, Session } from '../models/opencode.models';
+import { CommandInfo, FormInfo, MessageWithParts, PermissionRequest, SendPart, Session } from '../models/opencode.models';
 
 /**
  * Tests for the V2 ({@code @opencode/cli} 2.x) API wrappers: the front-end keeps
@@ -413,6 +413,110 @@ describe('OpencodeApiService', () => {
     const req = httpMock.expectOne('rest_api/session/s1/form/frm_1');
     expect(req.request.method).toBe('DELETE');
     req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  describe('permissions', () => {
+    const request = { id: 'per_1', sessionID: 's1', action: 'bash', resources: ['ls'] } as unknown as PermissionRequest;
+
+    it('listPendingPermissions GETs the session permission endpoint and unwraps { data }', () => {
+      let result: PermissionRequest[] | undefined;
+      service.listPendingPermissions('s1').subscribe((r) => (result = r));
+      const req = httpMock.expectOne('rest_api/session/s1/permission');
+      expect(req.request.method).toBe('GET');
+      req.flush({ data: [request] });
+      expect(result).toEqual([request]);
+    });
+
+    it('listPendingPermissions tolerates a missing data field (returns [])', () => {
+      let result: PermissionRequest[] | undefined;
+      service.listPendingPermissions('s1').subscribe((r) => (result = r));
+      httpMock.expectOne('rest_api/session/s1/permission').flush({});
+      expect(result).toEqual([]);
+    });
+
+    it('listPendingPermissions URL-encodes the session id', () => {
+      service.listPendingPermissions('a/b').subscribe();
+      httpMock.expectOne('rest_api/session/a%2Fb/permission').flush({ data: [] });
+    });
+
+    it('listPendingPermissions propagates an error', () => {
+      let status: number | undefined;
+      service.listPendingPermissions('s1').subscribe({ error: (e: HttpErrorResponse) => (status = e.status) });
+      httpMock.expectOne('rest_api/session/s1/permission').flush('x', { status: 500, statusText: 'err' });
+      expect(status).toBe(500);
+    });
+
+    describe('listAllPendingPermissions', () => {
+      it('GETs rest_api/permission/request and unwraps the { data } envelope', () => {
+        let result: PermissionRequest[] | undefined;
+        service.listAllPendingPermissions().subscribe((r) => (result = r));
+        const req = httpMock.expectOne('rest_api/permission/request');
+        expect(req.request.method).toBe('GET');
+        req.flush({ data: [request] });
+        expect(result).toEqual([request]);
+      });
+
+      it('accepts a bare array', () => {
+        let result: PermissionRequest[] | undefined;
+        service.listAllPendingPermissions().subscribe((r) => (result = r));
+        httpMock.expectOne('rest_api/permission/request').flush([request]);
+        expect(result).toEqual([request]);
+      });
+
+      it('returns [] when data is missing', () => {
+        let result: PermissionRequest[] | undefined;
+        service.listAllPendingPermissions().subscribe((r) => (result = r));
+        httpMock.expectOne('rest_api/permission/request').flush({});
+        expect(result).toEqual([]);
+      });
+
+      it.each([404, 500])('maps HTTP %i to [] without an error', (status) => {
+        let result: PermissionRequest[] | undefined;
+        let failed = false;
+        service.listAllPendingPermissions().subscribe({ next: (r) => (result = r), error: () => (failed = true) });
+        httpMock.expectOne('rest_api/permission/request').flush('nope', { status, statusText: 'err' });
+        expect(failed).toBe(false);
+        expect(result).toEqual([]);
+      });
+    });
+
+    it.each(['once', 'always', 'reject'] as const)('replyPermission POSTs { decision: %s } without a message', (decision) => {
+      service.replyPermission('s1', 'per_1', decision).subscribe();
+      const req = httpMock.expectOne('rest_api/session/s1/permission/per_1/reply');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ decision });
+      expect('message' in req.request.body).toBe(false);
+      req.flush(null, { status: 204, statusText: 'No Content' });
+    });
+
+    it('replyPermission includes the message when given', () => {
+      service.replyPermission('s1', 'per_1', 'reject', 'too risky').subscribe();
+      const req = httpMock.expectOne('rest_api/session/s1/permission/per_1/reply');
+      expect(req.request.body).toEqual({ decision: 'reject', message: 'too risky' });
+      req.flush(null, { status: 204, statusText: 'No Content' });
+    });
+
+    it('replyPermission omits an empty message', () => {
+      service.replyPermission('s1', 'per_1', 'reject', '').subscribe();
+      const req = httpMock.expectOne('rest_api/session/s1/permission/per_1/reply');
+      expect('message' in req.request.body).toBe(false);
+      req.flush(null, { status: 204, statusText: 'No Content' });
+    });
+
+    it('replyPermission URL-encodes the session and request ids and resolves on 204', () => {
+      let done = false;
+      service.replyPermission('a/b', 'p/c', 'once').subscribe(() => (done = true));
+      const req = httpMock.expectOne('rest_api/session/a%2Fb/permission/p%2Fc/reply');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      expect(done).toBe(true);
+    });
+
+    it('replyPermission propagates a 404 to the subscriber', () => {
+      let status: number | undefined;
+      service.replyPermission('s1', 'per_1', 'once').subscribe({ error: (e: HttpErrorResponse) => (status = e.status) });
+      httpMock.expectOne('rest_api/session/s1/permission/per_1/reply').flush('gone', { status: 404, statusText: 'Not Found' });
+      expect(status).toBe(404);
+    });
   });
 
   it('propagates a 503 error to the subscriber (upstream restarting)', () => {

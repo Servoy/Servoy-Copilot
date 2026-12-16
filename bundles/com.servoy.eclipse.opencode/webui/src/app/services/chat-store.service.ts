@@ -8,6 +8,8 @@ import {
   MessageInfo,
   MessageWithParts,
   Part,
+  PermissionDecision,
+  PermissionRequest,
   SendPart,
   Session,
   ToolState
@@ -222,9 +224,73 @@ export class ChatStore implements OnDestroy {
   private readonly pendingForms = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingFormSeeds = new Set<{ created: Map<string, string>; settled: Set<string> }>();
   private readonly reportsRequested = new Set<string>();
-  /** Sessions that currently wait for the user (distinct sessionIDs of the pending forms). */
+  /** Pending permission requests of every session, keyed by request id. */
+  private readonly pendingPermissionsSig = signal<ReadonlyMap<string, PermissionRequest>>(new Map());
+  private readonly pendingPermissionSeeds = new Set<{
+    created: Map<string, PermissionRequest>;
+    settled: Set<string>;
+  }>();
+  private readonly replyingPermissionsSig = signal<ReadonlySet<string>>(new Set());
+  readonly replyingPermissions = this.replyingPermissionsSig.asReadonly();
+
+  /** Permission requests shown in the active view: the active session and its descendants. */
+  readonly pendingPermissions = computed<PermissionRequest[]>(
+    () => {
+      const active = this.activeSessionId();
+      if (!active) {
+        return [];
+      }
+      const sessions = this.allSessions();
+      const parents = new Map(sessions.map((s) => [s.id, s.parentID]));
+      const inTree = (sessionID: string): boolean => {
+        let current: string | undefined = sessionID;
+        const seen = new Set<string>();
+        while (current && !seen.has(current)) {
+          if (current === active) {
+            return true;
+          }
+          seen.add(current);
+          current = parents.get(current) ?? undefined;
+        }
+        return false;
+      };
+      return [...this.pendingPermissionsSig().values()].filter((r) => inTree(r.sessionID));
+    },
+    {
+      equal: (a, b) => a.length === b.length && a.every((r, i) => r.id === b[i].id)
+    }
+  );
+
+  readonly pendingPermission = computed<PermissionRequest | null>(
+    () => this.pendingPermissions()[0] ?? null
+  );
+
+  /** Title of the subagent session that raised the pending request, or null when it is the active session. */
+  readonly pendingPermissionSource = computed<string | null>(() => {
+    const req = this.pendingPermission();
+    if (!req || req.sessionID === this.activeSessionId()) {
+      return null;
+    }
+    const session = this.allSessions().find((s) => s.id === req.sessionID);
+    return session?.title?.trim() || 'a subagent';
+  });
+
+  /** Sessions that currently wait for the user (pending forms and permission requests, incl. root ancestors). */
   readonly pendingFormSessions = computed<ReadonlySet<string>>(
-    () => new Set(this.pendingForms().values()),
+    () => {
+      const ids = new Set(this.pendingForms().values());
+      const parents = new Map(this.allSessions().map((s) => [s.id, s.parentID]));
+      for (const request of this.pendingPermissionsSig().values()) {
+        const walked = new Set<string>();
+        let current: string | undefined = request.sessionID;
+        while (current && !walked.has(current)) {
+          walked.add(current);
+          ids.add(current);
+          current = parents.get(current) ?? undefined;
+        }
+      }
+      return ids;
+    },
     {
       equal: (a, b) => a.size === b.size && [...a].every((id) => b.has(id))
     }
@@ -284,7 +350,137 @@ export class ChatStore implements OnDestroy {
 
   /** Seed the sidebar state: running sessions first, then pending forms of every session. */
   private seedSidebarState(): void {
-    this.seedActiveSessions(() => this.seedPendingForms());
+    this.seedActiveSessions(() => {
+      this.seedPendingForms();
+      this.seedPendingPermissions();
+    });
+  }
+
+  private seedPendingPermissions(): void {
+    const tracker = {
+      created: new Map<string, PermissionRequest>(),
+      settled: new Set<string>()
+    };
+    this.pendingPermissionSeeds.add(tracker);
+    const finish = (snapshot: Map<string, PermissionRequest>): void => {
+      this.pendingPermissionSeeds.delete(tracker);
+      for (const id of tracker.settled) {
+        snapshot.delete(id);
+      }
+      for (const [id, request] of tracker.created) {
+        snapshot.set(id, request);
+      }
+      this.pendingPermissionsSig.set(snapshot);
+    };
+    this.api.listAllPendingPermissions().subscribe((requests) => {
+      if (requests.length > 0) {
+        finish(new Map(requests.filter((r) => r.id && r.sessionID).map((r) => [r.id, r])));
+        return;
+      }
+      const sessions = this.allSessions();
+      const busyIds = sessions
+        .filter((s) => !s.parentID && this.busySessionIds().has(s.id))
+        .flatMap((root) => [
+          root.id,
+          ...sessions.filter((c) => c.parentID === root.id).map((c) => c.id)
+        ]);
+      if (busyIds.length === 0) {
+        finish(new Map());
+        return;
+      }
+      forkJoin(
+        busyIds.map((id) =>
+          this.api.listPendingPermissions(id).pipe(
+            catchError((err) => {
+              dbg('error', `listPendingPermissions ${this.errorDetail(err)}`);
+              return of([] as PermissionRequest[]);
+            })
+          )
+        )
+      ).subscribe((lists) => {
+        const snapshot = new Map<string, PermissionRequest>();
+        busyIds.forEach((sessionID, i) => {
+          for (const r of lists[i]) {
+            if (r.id) {
+              snapshot.set(r.id, { ...r, sessionID: r.sessionID ?? sessionID });
+            }
+          }
+        });
+        finish(snapshot);
+      });
+    });
+  }
+
+  private addPendingPermission(request: PermissionRequest): void {
+    for (const tracker of this.pendingPermissionSeeds) {
+      tracker.settled.delete(request.id);
+      tracker.created.set(request.id, request);
+    }
+    this.pendingPermissionsSig.update((m) => {
+      if (m.has(request.id)) {
+        return m;
+      }
+      const next = new Map(m);
+      next.set(request.id, request);
+      return next;
+    });
+  }
+
+  private removePendingPermission(id: string): void {
+    for (const tracker of this.pendingPermissionSeeds) {
+      tracker.created.delete(id);
+      tracker.settled.add(id);
+    }
+    if (!this.pendingPermissionsSig().has(id)) {
+      return;
+    }
+    this.pendingPermissionsSig.update((m) => {
+      const next = new Map(m);
+      next.delete(id);
+      return next;
+    });
+  }
+
+  private dropPendingPermissionsOf(sessionID: string): void {
+    for (const tracker of this.pendingPermissionSeeds) {
+      for (const [id, r] of tracker.created) {
+        if (r.sessionID === sessionID) {
+          tracker.created.delete(id);
+        }
+      }
+    }
+    if (![...this.pendingPermissionsSig().values()].some((r) => r.sessionID === sessionID)) {
+      return;
+    }
+    this.pendingPermissionsSig.update(
+      (m) => new Map([...m].filter(([, r]) => r.sessionID !== sessionID))
+    );
+  }
+
+  private dropAllPendingPermissions(): void {
+    for (const tracker of this.pendingPermissionSeeds) {
+      tracker.created.clear();
+    }
+    if (this.pendingPermissionsSig().size > 0) {
+      this.pendingPermissionsSig.set(new Map());
+    }
+  }
+
+  private mergePendingPermissions(requests: PermissionRequest[], sessionID: string): void {
+    for (const r of requests) {
+      if (r.id && !this.isPermissionSettledDuringSeed(r.id)) {
+        this.addPendingPermission({ ...r, sessionID: r.sessionID ?? sessionID });
+      }
+    }
+  }
+
+  private isPermissionSettledDuringSeed(id: string): boolean {
+    for (const tracker of this.pendingPermissionSeeds) {
+      if (tracker.settled.has(id)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private seedPendingForms(): void {
@@ -420,6 +616,7 @@ export class ChatStore implements OnDestroy {
 
   private pruneSessionState(id: string): void {
     this.dropPendingFormsOf(id);
+    this.dropPendingPermissionsOf(id);
     this.removeActive(id);
     this.setSessionStreaming(id, false);
     this.setMapEntry(this.liveOutcomes, id, null);
@@ -748,6 +945,22 @@ export class ChatStore implements OnDestroy {
         dbg('error', `listPendingForms ${this.errorDetail(err)}`);
       }
     });
+    const recoverIds = [
+      id,
+      ...this.allSessions()
+        .filter((s) => s.parentID === id)
+        .map((s) => s.id)
+    ];
+    for (const sid of recoverIds) {
+      this.api.listPendingPermissions(sid).subscribe({
+        next: (requests) => {
+          if (this.activeSessionId() === id) {
+            this.mergePendingPermissions(requests, sid);
+          }
+        },
+        error: (err) => dbg('error', `listPendingPermissions ${this.errorDetail(err)}`)
+      });
+    }
   }
 
   /**
@@ -908,7 +1121,12 @@ export class ChatStore implements OnDestroy {
       return;
     }
     this.api.interrupt(id).subscribe({
-      next: () => this.setSessionStreaming(id, false),
+      next: () => {
+        this.setSessionStreaming(id, false);
+        for (const r of this.pendingPermissions()) {
+          this.removePendingPermission(r.id);
+        }
+      },
       error: (err) => this.error.set(this.describe('interrupt', err))
     });
   }
@@ -935,6 +1153,52 @@ export class ChatStore implements OnDestroy {
         this.error.set(this.describe('replyToForm', err));
       }
     });
+  }
+
+  /**
+   * Answer the first pending permission request. The reply goes to the request's
+   * own session (the child's for a subagent). A 404 means it is already settled.
+   */
+  replyPermission(decision: PermissionDecision, message?: string): void {
+    const req = this.pendingPermission();
+    if (!req || this.replyingPermissionsSig().has(req.id)) {
+      return;
+    }
+    this.error.set(null);
+    this.setReplyingPermission(req.id, true);
+    this.api.replyPermission(req.sessionID, req.id, decision, message).subscribe({
+      next: () => {
+        this.setReplyingPermission(req.id, false);
+        this.removePendingPermission(req.id);
+      },
+      error: (err) => {
+        this.setReplyingPermission(req.id, false);
+        if (this.isNotFound(err)) {
+          this.removePendingPermission(req.id);
+          return;
+        }
+        this.error.set(this.describe('replyPermission', err));
+      }
+    });
+  }
+
+  private setReplyingPermission(id: string, replying: boolean): void {
+    this.replyingPermissionsSig.update((s) => {
+      if (s.has(id) === replying) {
+        return s;
+      }
+      const next = new Set(s);
+      if (replying) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  private isNotFound(err: unknown): boolean {
+    return !!err && typeof err === 'object' && (err as { status?: number }).status === 404;
   }
 
   /** Cancel the pending form (aborts the waiting turn) and clear it. */
@@ -1097,6 +1361,7 @@ export class ChatStore implements OnDestroy {
         if (id) {
           this.setSessionStreaming(id, false);
           this.removeActive(id);
+          this.dropPendingPermissionsOf(id);
           this.setMapEntry<ChildOutcome>(this.liveOutcomes, id, 'interrupted');
           const reason = props['reason'];
           if (reason === 'user' || reason === 'shutdown' || reason === 'superseded' || reason === 'inactivity') {
@@ -1115,6 +1380,7 @@ export class ChatStore implements OnDestroy {
           this.setSessionStreaming(id, false);
           this.removeActive(id);
           this.dropPendingFormsOf(id);
+          this.dropPendingPermissionsOf(id);
         }
         break;
       }
@@ -1137,6 +1403,7 @@ export class ChatStore implements OnDestroy {
           this.setSessionStreaming(id, false);
           this.removeActive(id);
           this.dropPendingFormsOf(id);
+          this.dropPendingPermissionsOf(id);
           if (evt.type === 'session.execution.succeeded') {
             this.setMapEntry<ChildOutcome>(this.liveOutcomes, id, 'succeeded');
           } else if (evt.type === 'session.execution.failed') {
@@ -1199,6 +1466,17 @@ export class ChatStore implements OnDestroy {
       case 'form.replied':
       case 'form.cancelled':
         this.onFormSettled(props);
+        break;
+
+      // --- permission approval (ask rules) ---
+      case 'permission.asked':
+        this.onPermissionAsked(props);
+        break;
+      case 'permission.replied':
+        this.onPermissionReplied(props);
+        break;
+      case 'location.shutdown':
+        this.dropAllPendingPermissions();
         break;
 
       // --- V1-style fallbacks (kept so an older/proxy build still renders) ---
@@ -1727,6 +2005,30 @@ export class ChatStore implements OnDestroy {
     this.removePendingForm(id, props['sessionID'] as string | undefined);
     if (id) {
       this.clearForm(id);
+    }
+  }
+
+  private onPermissionAsked(props: Record<string, unknown>): void {
+    const id = props['id'];
+    const sessionID = props['sessionID'];
+    if (typeof id !== 'string' || !id || typeof sessionID !== 'string' || !sessionID) {
+      return;
+    }
+    const request = {
+      ...props,
+      id,
+      sessionID,
+      action: typeof props['action'] === 'string' ? props['action'] : '',
+      resources: Array.isArray(props['resources']) ? (props['resources'] as string[]) : []
+    } as PermissionRequest;
+    dbg('store', `permission.asked id=${id} action=${request.action}`);
+    this.addPendingPermission(request);
+  }
+
+  private onPermissionReplied(props: Record<string, unknown>): void {
+    const requestID = props['requestID'];
+    if (typeof requestID === 'string' && requestID) {
+      this.removePendingPermission(requestID);
     }
   }
 

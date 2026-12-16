@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppComponent } from './app.component';
 import { MessageListComponent } from './components/message-list.component';
 import { SessionListComponent } from './components/session-list.component';
-import { Part, Session } from './models/opencode.models';
+import { Part, PermissionRequest, Session } from './models/opencode.models';
 import { ChildSignals } from './services/agent-status';
 import { ChatMessage, ChatStore, ComposerDraft } from './services/chat-store.service';
 import { CommandCatalogService } from './services/command-catalog.service';
@@ -56,6 +56,11 @@ describe('AppComponent', () => {
       loadSessionReports: vi.fn(),
       error: signal<string | null>(null),
       pendingForm: signal(null),
+      pendingPermission: signal<PermissionRequest | null>(null),
+      pendingPermissions: signal<PermissionRequest[]>([]),
+      pendingPermissionSource: signal<string | null>(null),
+      replyingPermissions: signal(new Set<string>()),
+      replyPermission: vi.fn(),
       streaming: signal(false),
       activeDraft: draft,
       activeIsSubagent: signal(false),
@@ -775,6 +780,114 @@ describe('AppComponent', () => {
       set('welcomeReady', true);
       expect(() => fixture.detectChanges()).not.toThrow();
       set('sessions', [{ id: 's1', title: 'One' }]);
+      expect(() => fixture.detectChanges()).not.toThrow();
+    });
+  });
+
+  describe('permission approval wiring', () => {
+    beforeEach(async () => setup());
+
+    const set = <T>(key: string, value: T) => (store[key] as ReturnType<typeof signal<T>>).set(value);
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const req = (id = 'per_1'): PermissionRequest => ({
+      id,
+      sessionID: 's1',
+      action: 'servoy-git_gitCommit',
+      resources: ['repo']
+    });
+    const hint = () =>
+      (fixture.debugElement.query(By.css('svy-composer')).componentInstance as { disabledHint(): string }).disabledHint();
+    const composerDisabled = () =>
+      (fixture.debugElement.query(By.css('svy-composer')).componentInstance as { disabled(): boolean }).disabled();
+
+    it('renders no permission card by default and leaves the composer enabled', () => {
+      expect(q('svy-permission-card')).toBeNull();
+      expect(composerDisabled()).toBe(false);
+    });
+
+    it('projects the card into the message list and disables the composer with the permission hint', async () => {
+      set('pendingPermission', req());
+      await settle();
+      expect(q('svy-message-list svy-permission-card')).not.toBeNull();
+      expect(q('svy-permission-card')!.textContent).toContain('servoy-git_gitCommit');
+      expect(composerDisabled()).toBe(true);
+      expect(hint()).toBe('Approve or reject the request above to continue.');
+    });
+
+    it('keeps the form hint when only a form is pending', async () => {
+      set('pendingForm', { id: 'f1', sessionID: 's1', title: 'Q', fields: [] });
+      await settle();
+      expect(composerDisabled()).toBe(true);
+      expect(hint()).toBe('Answer the question above to continue.');
+    });
+
+    it('shows both cards, the permission card first, and uses the permission hint', async () => {
+      set('pendingForm', { id: 'f1', sessionID: 's1', title: 'Q', fields: [] });
+      set('pendingPermission', req());
+      await settle();
+      const card = q('svy-permission-card')!;
+      const form = q('svy-form-card')!;
+      expect(card).not.toBeNull();
+      expect(form).not.toBeNull();
+      expect(card.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(hint()).toBe('Approve or reject the request above to continue.');
+    });
+
+    it('binds the combined trailing key: form id first, else permission id', async () => {
+      const list = () =>
+        fixture.debugElement.query(By.directive(MessageListComponent)).componentInstance as MessageListComponent;
+      set('pendingPermission', req('per_7'));
+      await settle();
+      expect(list().trailingKey()).toBe('per_7');
+      set('pendingForm', { id: 'f1', sessionID: 's1', title: 'Q', fields: [] });
+      await settle();
+      expect(list().trailingKey()).toBe('f1');
+    });
+
+    it('passes the busy flag and source label to the card', async () => {
+      set('pendingPermission', req());
+      set('pendingPermissionSource', 'Reviewer');
+      set('replyingPermissions', new Set(['per_1']));
+      await settle();
+      expect(q('svy-permission-card .perm-source')!.textContent).toContain('Requested by Reviewer');
+      expect(q<HTMLButtonElement>('svy-permission-card button.once')!.disabled).toBe(true);
+    });
+
+    it('a card decision calls store.replyPermission with decision and message', async () => {
+      set('pendingPermission', req());
+      await settle();
+      q<HTMLButtonElement>('svy-permission-card button.always')!.click();
+      expect(store['replyPermission']).toHaveBeenLastCalledWith('always', undefined);
+      component.onPermissionDecide({ decision: 'reject', message: 'no' });
+      expect(store['replyPermission']).toHaveBeenLastCalledWith('reject', 'no');
+    });
+
+    it('projects the card into the agent view in a subagent session', async () => {
+      set('activeIsSubagent', true);
+      set('activeParent', { id: 's1', title: 'Main' });
+      set('pendingPermission', req());
+      await settle();
+      expect(q('svy-agent-view svy-permission-card')).not.toBeNull();
+      expect(q('svy-message-list')).toBeNull();
+    });
+
+    it('removes the card and re-enables the composer when the request settles', async () => {
+      set('pendingPermission', req());
+      await settle();
+      set('pendingPermission', null);
+      await settle();
+      expect(q('svy-permission-card')).toBeNull();
+      expect(composerDisabled()).toBe(false);
+    });
+
+    it('does not throw NG0600 when a permission appears and disappears', async () => {
+      set('pendingPermission', req());
+      expect(() => fixture.detectChanges()).not.toThrow();
+      set('pendingPermission', null);
       expect(() => fixture.detectChanges()).not.toThrow();
     });
   });

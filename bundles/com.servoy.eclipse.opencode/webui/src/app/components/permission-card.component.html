@@ -1,0 +1,64 @@
+<div
+  class="perm-card"
+  role="alertdialog"
+  [attr.aria-labelledby]="titleId()"
+  [attr.aria-describedby]="descId()"
+  [attr.aria-busy]="busy()"
+>
+  <div class="perm-title" [id]="titleId()">Permission required</div>
+  <div class="perm-body" [id]="descId()">
+    <div class="perm-action">
+      <span class="perm-label">Action</span>
+      <code class="perm-code">{{ request().action }}</code>
+    </div>
+    @if (sourceLabel(); as label) {
+      <div class="perm-source">Requested by {{ label }}</div>
+    }
+    @if (request().message; as msg) {
+      <div class="perm-message">{{ msg }}</div>
+    }
+    @if (resources().length > 0) {
+      <ul class="perm-resources">
+        @for (resource of visibleResources(); track resourceKey($index, resource)) {
+          <li><code class="perm-code">{{ resource }}</code></li>
+        }
+      </ul>
+      @if (hiddenCount() > 0) {
+        <button type="button" class="link-btn" [attr.aria-expanded]="showAll()" (click)="toggleShowAll()">
+          {{ showAll() ? 'Show fewer' : 'Show all (' + resources().length + ')' }}
+        </button>
+      }
+    }
+  </div>
+
+  @if (reasonOpen()) {
+    <textarea
+      class="perm-reason"
+      rows="2"
+      aria-label="Reason for rejecting"
+      placeholder="Reason (optional)"
+      [ngModel]="reason()"
+      (ngModelChange)="onReasonInput($event)"
+    ></textarea>
+  }
+
+  <div class="actions">
+    <button type="button" class="link-btn" [attr.aria-expanded]="reasonOpen()" (click)="toggleReason()">
+      {{ reasonOpen() ? 'Hide reason' : 'Add a reason' }}
+    </button>
+    <button type="button" class="btn reject" [disabled]="busy()" (click)="choose('reject')">Reject</button>
+    <button
+      type="button"
+      class="btn always"
+      [disabled]="busy()"
+      [attr.title]="saveHint()"
+      [attr.aria-description]="saveHint()"
+      (click)="choose('always')"
+    >
+      Always allow
+    </button>
+    <button #primary type="button" class="btn once" [disabled]="busy()" (click)="choose('once')">
+      Allow once
+    </button>
+  </div>
+</div>

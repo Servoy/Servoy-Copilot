@@ -25,6 +25,7 @@ import { DebugOverlayComponent } from './components/debug-overlay.component';
 import { FileReaderComponent } from './components/file-reader.component';
 import { FormCardComponent } from './components/form-card.component';
 import { MessageListComponent } from './components/message-list.component';
+import { PermissionCardComponent, PermissionDecideEvent } from './components/permission-card.component';
 import { SelectionCopyComponent } from './components/selection-copy.component';
 import { SessionListComponent } from './components/session-list.component';
 import { StatusPanelComponent } from './components/status-panel.component';
@@ -43,6 +44,7 @@ import { StatusPanelComponent } from './components/status-panel.component';
     MessageListComponent,
     ComposerComponent,
     FormCardComponent,
+    PermissionCardComponent,
     AgentViewComponent,
     AgentHeaderComponent,
     AgentFooterComponent,
@@ -190,5 +192,9 @@ export class AppComponent implements OnInit {
 
   onFormCancel(): void {
     this.store.cancelPendingForm();
+  }
+
+  onPermissionDecide(e: PermissionDecideEvent): void {
+    this.store.replyPermission(e.decision, e.message);
   }
 }

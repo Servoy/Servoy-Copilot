@@ -271,6 +271,33 @@ export interface FormReply {
   answer: FormAnswer;
 }
 
+export type PermissionDecision = 'once' | 'always' | 'reject';
+
+export interface PermissionSource {
+  type: string;
+  messageID?: string;
+  id?: string;
+  [key: string]: unknown;
+}
+
+export interface PermissionRequest {
+  id: string;
+  sessionID: string;
+  action: string;
+  resources: string[];
+  save?: string[];
+  metadata?: Record<string, unknown>;
+  source?: PermissionSource;
+  message?: string;
+  [key: string]: unknown;
+}
+
+export interface PermissionRepliedEvent {
+  sessionID: string;
+  requestID: string;
+  reply: PermissionDecision;
+}
+
 // ---------------------------------------------------------------------------
 // Status / health
 // ---------------------------------------------------------------------------
