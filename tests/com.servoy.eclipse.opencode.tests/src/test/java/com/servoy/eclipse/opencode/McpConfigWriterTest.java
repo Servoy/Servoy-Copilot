@@ -17,6 +17,7 @@
 
 package com.servoy.eclipse.opencode;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -33,9 +34,11 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -73,6 +76,29 @@ public class McpConfigWriterTest {
 				return token;
 			}
 		};
+	}
+
+	/** Contributed url of the eclipse-ide server and its template form as written to opencode.json. */
+	private static final String IDE_URL = "http://localhost:8085/mcp/eclipse-ide";
+	private static final String IDE_TMPL = "http://localhost:{env:MCP_PORT}/mcp/eclipse-ide";
+	private static final String CODER_URL = "http://localhost:8085/mcp/eclipse-coder";
+	private static final String CODER_TMPL = "http://localhost:{env:MCP_PORT}/mcp/eclipse-coder";
+
+	/** Writes {@code json} (single quotes stand for double quotes) as opencode.json and returns its path. */
+	private Path writeConfig(String json) throws IOException {
+		Path configFile = tmp.resolve("opencode.json");
+		Files.writeString(configFile, json.replace('\'', '"'), StandardCharsets.UTF_8);
+		return configFile;
+	}
+
+	/** Parses the written opencode.json, as {@link McpConfigWriter#mergeConfig} reads it. */
+	private static ObjectNode readRoot(Path configFile) throws IOException {
+		return (ObjectNode)new ObjectMapper().readTree(configFile.toFile());
+	}
+
+	/** The {@code mcp} block of the written opencode.json. */
+	private static ObjectNode readMcp(Path configFile) throws IOException {
+		return (ObjectNode)readRoot(configFile).get("mcp");
 	}
 
 	// -----------------------------------------------------------------------
@@ -383,6 +409,9 @@ public class McpConfigWriterTest {
 		String content = Files.readString(configFile, StandardCharsets.UTF_8);
 		assertTrue(content.contains("\"eclipse-ide\""), "Missing 'eclipse-ide' must be added to empty mcp block");
 		assertTrue(content.contains("{env:" + McpConfigWriter.ENV_PORT + "}"), "URL must use env template");
+		ObjectNode mcp = readMcp(configFile);
+		assertFalse(mcp.has("eclipse-ide"), "an empty mcp block gets the V2 shape, nothing directly under mcp");
+		assertEquals(IDE_TMPL, mcp.path("servers").path("eclipse-ide").path("url").asText(), "entry under mcp.servers");
 	}
 
 	@Test
@@ -415,6 +444,9 @@ public class McpConfigWriterTest {
 		String content = Files.readString(configFile, StandardCharsets.UTF_8);
 		assertTrue(
 				content.contains("\"eclipse-ide\""), "eclipse-ide must be added even if mcp block was absent");
+		ObjectNode mcp = readMcp(configFile);
+		assertFalse(mcp.has("eclipse-ide"), "an absent mcp block gets the V2 shape, nothing directly under mcp");
+		assertEquals(IDE_TMPL, mcp.path("servers").path("eclipse-ide").path("url").asText(), "entry under mcp.servers");
 	}
 
 	@Test
@@ -457,6 +489,210 @@ public class McpConfigWriterTest {
 		assertTrue(mcp.has("eclipse-coder"), "New server 'eclipse-coder' must be added");
 		assertFalse(mcp.has("eclipse-ide"),
 				"'eclipse-ide' key must not appear — its URL was already present under a different name");
+	}
+
+	// -----------------------------------------------------------------------
+	// mergeConfig - V1 / V2 shape of the mcp block (SVY-21840)
+	// -----------------------------------------------------------------------
+
+	@Test
+	@DisplayName("V2 block: contributed servers go under mcp.servers, user server kept")
+	void mergeConfig_v2Block_serversWrittenUnderMcpServers() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':{'atlassian':{'type':'remote','url':'https://mcp.atlassian.com/v1/mcp'}}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), "tok")), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		JsonNode ide = mcp.path("servers").path("eclipse-ide");
+		assertAll(
+			() -> assertEquals("remote", ide.path("type").asText()),
+			() -> assertEquals(IDE_TMPL, ide.path("url").asText()),
+			() -> assertEquals("Bearer {env:" + McpConfigWriter.ENV_TOKEN + "}", ide.path("headers").path("Authorization").asText()),
+			() -> assertEquals("https://mcp.atlassian.com/v1/mcp", mcp.path("servers").path("atlassian").path("url").asText(),
+				"user server must be preserved"),
+			() -> assertFalse(mcp.has("eclipse-ide"), "nothing contributed directly under mcp"));
+	}
+
+	@Test
+	@DisplayName("V1 block: contributed servers go directly under mcp, no mcp.servers created")
+	void mergeConfig_v1Block_serversWrittenDirectlyUnderMcp() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'atlassian':{'type':'remote','url':'https://mcp.atlassian.com/v1/mcp'}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals(IDE_TMPL, mcp.path("eclipse-ide").path("url").asText()),
+			() -> assertEquals("https://mcp.atlassian.com/v1/mcp", mcp.path("atlassian").path("url").asText()),
+			() -> assertFalse(mcp.has("servers"), "a V1 block must not get a mcp.servers map"));
+	}
+
+	@Test
+	@DisplayName("V1 block with only a local server: still V1, servers go directly under mcp")
+	void mergeConfig_v1BlockWithLocalServer_serversWrittenDirectlyUnderMcp() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'my-tool':{'type':'local','command':['node','tool.js']}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals(IDE_TMPL, mcp.path("eclipse-ide").path("url").asText()),
+			() -> assertEquals("local", mcp.path("my-tool").path("type").asText(), "local server untouched"),
+			() -> assertFalse(mcp.has("servers"), "a V1 block with a local server must not get a mcp.servers map"));
+	}
+
+	@Test
+	@DisplayName("Fresh file: servers written under mcp.servers")
+	void mergeConfig_freshFile_serversWrittenUnderMcpServers() throws IOException {
+		Path configFile = tmp.resolve("opencode.json");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL, CODER_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals(IDE_TMPL, mcp.path("servers").path("eclipse-ide").path("url").asText()),
+			() -> assertEquals(CODER_TMPL, mcp.path("servers").path("eclipse-coder").path("url").asText()),
+			() -> assertFalse(mcp.has("eclipse-ide")),
+			() -> assertFalse(mcp.has("eclipse-coder")));
+	}
+
+	@Test
+	@DisplayName("Only mcp.timeout: mcp.servers created, timeout unchanged")
+	void mergeConfig_timeoutOnlyBlock_serversCreatedAndTimeoutPreserved() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'timeout':{'startup':5000,'execution':60000}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		ObjectNode expectedTimeout = (ObjectNode)new ObjectMapper().readTree("{\"startup\":5000,\"execution\":60000}");
+		assertAll(
+			() -> assertEquals(IDE_TMPL, mcp.path("servers").path("eclipse-ide").path("url").asText()),
+			() -> assertEquals(expectedTimeout, mcp.get("timeout"), "mcp.timeout must be unchanged"),
+			() -> assertFalse(mcp.has("eclipse-ide")));
+	}
+
+	@Test
+	@DisplayName("V1 server literally named 'servers': block treated as V1")
+	void mergeConfig_v1ServerNamedServers_treatedAsV1() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':{'type':'remote','url':'https://example.com/mcp'}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals(IDE_TMPL, mcp.path("eclipse-ide").path("url").asText(), "contributed server directly under mcp"),
+			() -> assertEquals("https://example.com/mcp", mcp.path("servers").path("url").asText(), "'servers' entry untouched"),
+			() -> assertFalse(mcp.path("servers").has("eclipse-ide"), "nothing written into the V1 server named 'servers'"));
+	}
+
+	@Test
+	@DisplayName("V2 block: same url under another name in mcp.servers is not added again")
+	void mergeConfig_v2BlockSameUrlOtherName_notAddedAgain() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':{'my-ide':{'type':'remote','url':'" + IDE_TMPL + "'}}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL, CODER_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals(IDE_TMPL, mcp.path("servers").path("my-ide").path("url").asText()),
+			() -> assertFalse(mcp.path("servers").has("eclipse-ide"), "url already present under 'my-ide'"),
+			() -> assertFalse(mcp.has("eclipse-ide"), "url already present under 'my-ide'"),
+			() -> assertEquals(CODER_TMPL, mcp.path("servers").path("eclipse-coder").path("url").asText()));
+	}
+
+	@Test
+	@DisplayName("Mixed block: new servers under mcp.servers, flat entries untouched, flat url not duplicated")
+	void mergeConfig_mixedBlock_newServersUnderServersFlatUntouched() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':{}," +
+			"'atlassian':{'type':'remote','url':'https://mcp.atlassian.com/v1/mcp'}," +
+			"'my-ide':{'type':'remote','url':'" + IDE_TMPL + "'}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL, CODER_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals(CODER_TMPL, mcp.path("servers").path("eclipse-coder").path("url").asText()),
+			() -> assertFalse(mcp.has("eclipse-coder"), "new server not written flat in a mixed block"),
+			() -> assertEquals(new ObjectMapper().readTree("{\"type\":\"remote\",\"url\":\"https://mcp.atlassian.com/v1/mcp\"}"),
+				mcp.get("atlassian"), "flat entry must be unchanged, not only its url"),
+			() -> assertEquals(new ObjectMapper().readTree("{\"type\":\"remote\",\"url\":\"" + IDE_TMPL + "\"}"),
+				mcp.get("my-ide"), "flat entry must be unchanged, not only its url"),
+			() -> assertFalse(mcp.path("servers").has("eclipse-ide"), "flat url must not be duplicated in mcp.servers"),
+			() -> assertFalse(mcp.has("eclipse-ide"), "flat url must not be duplicated under its own name"));
+	}
+
+	@Test
+	@DisplayName("Mixed block with a stale same-name flat entry: replaced in place, not added to mcp.servers")
+	void mergeConfig_mixedBlockStaleFlatSameName_replacedInPlace() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':{'atlassian':{'type':'remote','url':'https://mcp.atlassian.com/v1/mcp'}}," +
+			"'eclipse-ide':{'type':'remote','url':'" + IDE_URL + "'}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals(IDE_TMPL, mcp.path("eclipse-ide").path("url").asText(), "flat stale entry updated in place"),
+			() -> assertFalse(mcp.path("servers").has("eclipse-ide"), "no second copy under mcp.servers"),
+			() -> assertTrue(mcp.path("servers").has("atlassian")));
+	}
+
+	@Test
+	@DisplayName("Name in both positions: both copies get the same new entry")
+	void mergeConfig_nameInBothPositions_bothGetEqualEntry() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':{'eclipse-ide':{'type':'remote','url':'http://localhost:9000/mcp/eclipse-ide'}}," +
+			"'eclipse-ide':{'type':'remote','url':'" + IDE_URL + "'}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), "tok")), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		JsonNode v2 = mcp.path("servers").path("eclipse-ide");
+		assertAll(
+			() -> assertEquals(IDE_TMPL, v2.path("url").asText()),
+			() -> assertEquals(v2, mcp.get("eclipse-ide"), "both positions must hold deep-equal entries (no opencode conflict)"));
+	}
+
+	@Test
+	@DisplayName("V2 block with a hard-coded port: mcp.servers.<name> url becomes the template")
+	void mergeConfig_v2BlockHardcodedPort_urlUpdatedToTemplate() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':{'eclipse-ide':{'type':'remote','url':'" + IDE_URL + "'}}}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals(IDE_TMPL, mcp.path("servers").path("eclipse-ide").path("url").asText()),
+			() -> assertFalse(mcp.has("eclipse-ide"), "no flat copy added"));
+	}
+
+	@Test
+	@DisplayName("Non-object mcp.servers: value kept, servers written directly under mcp")
+	void mergeConfig_nonObjectServers_valueKeptAndServersWrittenFlat() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':'not-a-map'}}");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), null)), configFile);
+
+		ObjectNode mcp = readMcp(configFile);
+		assertAll(
+			() -> assertEquals("not-a-map", mcp.path("servers").asText(), "user value must not be overwritten"),
+			() -> assertEquals(IDE_TMPL, mcp.path("eclipse-ide").path("url").asText()));
+	}
+
+	@Test
+	@DisplayName("Idempotence: a second run on a V2 file gives the same content")
+	void mergeConfig_v2FileTwice_sameContent() throws IOException {
+		Path configFile = writeConfig("{'mcp':{'servers':{'atlassian':{'type':'remote','url':'https://mcp.atlassian.com/v1/mcp'}}}}");
+		List<IMcpEndpointProvider> providers = List.of(provider(List.of(IDE_URL, CODER_URL), "tok"));
+		McpConfigWriter.mergeConfig(providers, configFile);
+		String first = Files.readString(configFile, StandardCharsets.UTF_8);
+		McpConfigWriter.mergeConfig(providers, configFile);
+
+		assertEquals(first, Files.readString(configFile, StandardCharsets.UTF_8));
+		assertTrue(readMcp(configFile).path("servers").has("eclipse-coder"), "first run must have written the servers");
+	}
+
+	@Test
+	@DisplayName("Entry shape: type remote, url, Authorization header only with a token, nothing else")
+	void mergeConfig_entryShape_onlyTypeUrlAndOptionalHeaders() throws IOException {
+		Path withToken = tmp.resolve("a/opencode.json");
+		Path withoutToken = tmp.resolve("b/opencode.json");
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), "tok")), withToken);
+		McpConfigWriter.mergeConfig(List.of(provider(List.of(IDE_URL), null)), withoutToken);
+
+		ObjectMapper mapper = new ObjectMapper();
+		JsonNode expectedWith = mapper.readTree("{\"type\":\"remote\",\"url\":\"" + IDE_TMPL +
+			"\",\"headers\":{\"Authorization\":\"Bearer {env:" + McpConfigWriter.ENV_TOKEN + "}\"}}");
+		JsonNode expectedWithout = mapper.readTree("{\"type\":\"remote\",\"url\":\"" + IDE_TMPL + "\"}");
+		assertAll(
+			() -> assertEquals(expectedWith, readMcp(withToken).path("servers").get("eclipse-ide"), "no timeout/enabled/oauth"),
+			() -> assertEquals(expectedWithout, readMcp(withoutToken).path("servers").get("eclipse-ide"), "no headers without a token"));
 	}
 
 	// -----------------------------------------------------------------------
