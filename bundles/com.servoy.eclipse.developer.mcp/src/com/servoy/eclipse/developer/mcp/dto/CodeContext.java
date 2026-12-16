@@ -15,9 +15,6 @@ import java.util.List;
 /**
  * Immutable data class representing complete code context for a selection.
  * Contains selection info and all extracted identifier contexts.
- * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.dto.CodeContext}.
- * </p>
  */
 public final class CodeContext
 {

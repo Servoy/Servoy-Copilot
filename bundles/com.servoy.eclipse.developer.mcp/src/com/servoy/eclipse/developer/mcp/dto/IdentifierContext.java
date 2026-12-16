@@ -11,9 +11,6 @@ package com.servoy.eclipse.developer.mcp.dto;
 /**
  * Immutable data class representing a single identifier's context.
  * Contains type information and documentation for one identifier in the code.
- * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.dto.IdentifierContext}.
- * </p>
  */
 public final class IdentifierContext
 {

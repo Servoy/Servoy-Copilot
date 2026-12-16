@@ -35,7 +35,6 @@ import com.servoy.eclipse.model.util.ServoyLog;
 /**
  * Analyzes JavaScript file structure using DLTK APIs.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.services.FileStructureService}.
  * Extracts symbols (functions, variables) with line numbers and parameter names.
  * Uses DLTK's {@code ISourceModule.getChildren()} for symbol extraction - fast,
  * cached by DLTK's model infrastructure.

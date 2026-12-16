@@ -25,7 +25,6 @@ import org.eclipse.e4.core.di.annotations.Creatable;
 /**
  * Provides Servoy API documentation lookup utilities.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.tools.documentation.DocumentationToolsHelper}.
  * Includes signature formatting, full member documentation formatting, and class-name to
  * scriptingName mapping for Servoy global types.
  * </p>

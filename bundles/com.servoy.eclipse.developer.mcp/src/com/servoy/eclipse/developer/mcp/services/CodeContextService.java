@@ -66,7 +66,6 @@ import com.servoy.j2db.util.Pair;
 /**
  * Service for extracting code context from JavaScript selections.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.services.CodeContextService}.
  * Orchestrates AST parsing, type inference, and Servoy API documentation extraction.
  * </p>
  * <p>

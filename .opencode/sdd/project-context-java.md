@@ -24,12 +24,13 @@ frontend uses `sdd-angular` via `/sdd-angular`.)
 
 | Bundle | Purpose |
 |--------|---------|
-| `com.servoy.eclipse.servoypilot` | Servoy AI assistant (Pilot) UI |
-| `com.servoy.eclipse.servoypilot.langchain4j` | LangChain4j integration for the assistant |
-| `com.servoy.eclipse.servoypilot.knowledgebase` | Knowledge base / retrieval support |
 | `com.servoy.eclipse.opencode` | Embedded OpenCode integration (Java side; its `webui/` Angular frontend uses /sdd-angular) |
 | `com.servoy.eclipse.developer.mcp` | MCP server exposing Eclipse/Servoy tools |
+| `com.servoy.eclipse.opencode.skilltest` | Skill-test runner: runs the skill scenarios against a real LLM (own Jenkins job) |
 | `org.eclipse.jface` | Patched/repackaged JFace bundle |
+
+Not used: the `com.servoy.eclipse.servoypilot*` bundles and `tests/com.servoy.eclipse.servoypilot.assistenttests`
+(not built, not shipped, not tested). Never change them and never keep them in sync with the bundles above.
 
 Tests live under `tests/` (e.g. `com.servoy.eclipse.developer.mcp.tests`).
 

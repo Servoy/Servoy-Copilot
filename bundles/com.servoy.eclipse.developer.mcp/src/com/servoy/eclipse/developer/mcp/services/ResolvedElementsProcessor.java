@@ -66,7 +66,6 @@ import com.servoy.j2db.util.Utils;
 /**
  * Processes {@link SelectionResult} (model + foreign elements) into structured JSON.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.tools.codecontext.ResolvedElementsProcessor}.
  * Includes Emera's enhancements from SVY-21047: IField support and richer persist context
  * (Form, ValueList, Relation, WebComponent, FormElement).
  * </p>

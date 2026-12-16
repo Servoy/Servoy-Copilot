@@ -11,9 +11,6 @@ package com.servoy.eclipse.developer.mcp.dto;
 /**
  * Represents a single documentation item for line-based JSDoc generation.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.dto.DocumentationItem}.
- * </p>
- * <p>
  * Semantics:
  * <ul>
  *   <li>INSERT: {@code startLine == endLine && startSentence.isEmpty() && endSentence.isEmpty()}</li>

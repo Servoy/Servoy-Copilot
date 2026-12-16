@@ -122,40 +122,19 @@ is set, so it can safely stay in the production build.
 
 ---
 
-> The following bundles are **no longer actively developed**. They are kept in the repository for reference only. Do not make changes to them unless explicitly instructed.
+> **Not used: the `servoypilot` bundles.** `bundles/com.servoy.eclipse.servoypilot`, `bundles/com.servoy.eclipse.servoypilot.langchain4j`, `bundles/com.servoy.eclipse.servoypilot.knowledgebase` and `tests/com.servoy.eclipse.servoypilot.assistenttests` are no longer used: they are not Maven modules, not in the feature and not tested. Never change them, and never keep them in sync with the active bundles: several classes of `com.servoy.eclipse.developer.mcp` started as copies of servoypilot classes, but a change goes into the active bundle only. The name `servoypilot` that is still in the feature, the target and the parent pom (below) is a historical name of those active artifacts.
 
-### 3. `com.servoy.eclipse.servoypilot` _(reference only — not active)_
-- **Type:** Eclipse Plugin / OSGi Bundle (`eclipse-plugin`)
-- **Main Role:** Main plugin — AI assistant UI, tools, chat, and completion.
-- **Key Focus:** Entry point for all AI-assisted developer features. Integrates the chat UI, code completion hooks, and orchestrates calls to the LLM and knowledge base bundles.
+The following are the build and distribution artifacts:
 
-### 4. `com.servoy.eclipse.servoypilot.langchain4j` _(reference only — not active)_
-- **Type:** Eclipse Plugin / OSGi Bundle (`eclipse-plugin`)
-- **Main Role:** LangChain4j wrapper bundle — AI/LLM integration library.
-- **Key Focus:** Wraps the LangChain4j library for use inside OSGi. Provides the LLM client abstraction used by the main plugin.
-- **Crucial Detail:** Acts as a library bundle. Do not add UI or Eclipse-specific logic here.
-
-### 5. `com.servoy.eclipse.servoypilot.knowledgebase` _(reference only — not active)_
-- **Type:** Eclipse Plugin / OSGi Bundle (`eclipse-plugin`)
-- **Main Role:** Knowledge base indexing, ONNX embeddings, and RAG (Retrieval-Augmented Generation).
-- **Key Focus:** Indexes Servoy project sources and documentation into a vector store using ONNX-based embeddings. Provides retrieval APIs consumed by the main plugin.
-- **Crucial Detail:** Heavy dependency on ONNX runtime and PDFBox/Tika for document parsing.
-
-### 6. `com.servoy.eclipse.servoypilot.assistenttests` _(reference only — not active)_
-- **Type:** Eclipse Plugin / OSGi Bundle (`eclipse-plugin`)
-- **Main Role:** Servoy Developer tools for AI-assisted test generation and execution.
-
-> The following are **active** build and distribution artifacts.
-
-### 7. `com.servoy.eclipse.servoypilot.feature`
+### 3. `com.servoy.eclipse.servoypilot.feature`
 - **Type:** Eclipse Feature (`eclipse-feature`)
-- **Main Role:** Feature packaging — bundles all plugins and platform-specific fragments for distribution.
+- **Main Role:** Feature packaging — contains the plugins `com.servoy.eclipse.developer.mcp` and `com.servoy.eclipse.opencode` for distribution (the name is historical: it contains no servoypilot bundle).
 
-### 8. `repository.site_aiplugin`
+### 4. `repository.site_aiplugin`
 - **Type:** Eclipse Repository (`eclipse-repository`)
 - **Main Role:** P2 update site for distribution of the Servoy Copilot feature.
 
-### 9. `launch_target_aiplugin`
+### 5. `launch_target_aiplugin`
 - **Type:** Target Definition
 - **Main Role:** Target platform definition for building and running the plugin.
 - **Crucial Detail:** Resolves against `https://build.servoy.com/latest/servoy_release/update_site/` plus Maven Central and the Servoy Maven repo. Dependencies already provided by the Servoy target must NOT be duplicated here.
@@ -176,7 +155,7 @@ The projects (`tests/`):
 - `com.servoy.eclipse.opencode.tests` and `com.servoy.eclipse.opencode.integration.tests`;
 - `com.servoy.eclipse.developer.mcp.tests` and `com.servoy.eclipse.developer.mcp.integration.tests`;
 - `com.servoy.eclipse.opencode.skilltest.tests` (the skill-test logic: no workbench, no LLM) and `com.servoy.eclipse.opencode.skilltest.integration.tests` (the real skill-test scenarios: a running workbench and a real LLM; run only by `Jenkinsfile.skilltest`, never by the main build);
-- `com.servoy.eclipse.servoypilot.assistenttests`: reference only (it needs the deleted servoypilot bundle); it still selects by package (`unit` / `integration`) and is not part of the build.
+- `com.servoy.eclipse.servoypilot.assistenttests` is not used (see the servoypilot note in section 1): it is not built and not run; do not add tests there.
 
 - e.g. `com.servoy.eclipse.opencode.ShutdownDiagnostics` is tested by `com.servoy.eclipse.opencode.ShutdownDiagnosticsTest` in `com.servoy.eclipse.opencode.tests`; the integration tests of the opencode bundle are in `com.servoy.eclipse.opencode.integration.tests`, e.g. package `com.servoy.eclipse.opencode.integration`.
 - A unit test sits in the fragment of the bundle that **contains the class under test**, so it reaches package-private members without reflection (a fragment shares the classloader of its own host only).

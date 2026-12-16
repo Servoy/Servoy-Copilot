@@ -4,8 +4,8 @@ agent: build
 ---
 
 Run the full Spec-Driven Development pipeline for the **Java / Eclipse-OSGi bundles** of this
-repository (`bundles/com.servoy.eclipse.servoypilot*`, `com.servoy.eclipse.opencode` Java side,
-`com.servoy.eclipse.developer.mcp`, etc.).
+repository (`com.servoy.eclipse.opencode` Java side, `com.servoy.eclipse.developer.mcp`,
+`com.servoy.eclipse.opencode.skilltest`).
 
 These are **Eclipse-OSGi/Tycho plugin** bundles whose Java tests follow the current Java test
 rules (unit tests in the plugin's `.tests` fragment, integration tests in its

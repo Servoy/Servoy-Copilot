@@ -46,7 +46,6 @@ import com.servoy.j2db.util.DataSourceUtils;
 /**
  * Service for creating Servoy solution artifacts (forms, relations, valuelists).
  * <p>
- * Ported from servoypilot's {@code FormService}, {@code RelationService}, {@code ValueListService}.
  * No UI operations (no EditorUtil calls). No AiBridge dependency - event/extends logic inlined.
  * </p>
  */

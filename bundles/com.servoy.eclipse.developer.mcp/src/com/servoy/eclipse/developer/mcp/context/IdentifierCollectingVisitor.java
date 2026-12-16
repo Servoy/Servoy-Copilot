@@ -27,7 +27,6 @@ import com.servoy.j2db.util.Pair;
 /**
  * AST visitor that collects identifiers and their types within a specific code range.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.context.IdentifierCollectingVisitor}.
  * Extends DLTK's {@code TypeInferencerVisitor} to leverage type inference during AST traversal.
  * </p>
  * <p>

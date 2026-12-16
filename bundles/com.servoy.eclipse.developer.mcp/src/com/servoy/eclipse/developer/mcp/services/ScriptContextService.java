@@ -48,10 +48,6 @@ import com.servoy.eclipse.model.util.ServoyLog;
  * Resolves the type of an identifier in a Servoy JavaScript file using DLTK's
  * {@code JavaScriptSelectionEngine2}.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.services.CodeContextService#resolveIdentifierType}.
- * Does not depend on servoypilot.
- * </p>
- * <p>
  * Note: {@code JavaScriptSelectionEngine2} is in an {@code x-friends} package restricted to
  * {@code org.eclipse.dltk.javascript.ui}. This works in Eclipse development mode (PDE workspace builds
  * do not enforce x-friends). For production Tycho builds, add

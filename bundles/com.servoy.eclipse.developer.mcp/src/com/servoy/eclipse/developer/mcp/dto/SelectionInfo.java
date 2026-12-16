@@ -15,7 +15,6 @@ import org.eclipse.dltk.core.ISourceModule;
 /**
  * Immutable data class representing a code selection or full file in the editor.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.dto.SelectionInfo}.
  * Contains selection metadata: file path, offset, length, and selected text.
  * When length > 0, represents a text selection. When length equals file length, represents entire file.
  * </p>

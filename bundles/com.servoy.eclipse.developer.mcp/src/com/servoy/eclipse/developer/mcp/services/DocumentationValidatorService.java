@@ -18,9 +18,6 @@ import org.eclipse.e4.core.di.annotations.Creatable;
 /**
  * Validator for documentation application.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.services.DocumentationValidatorService}.
- * </p>
- * <p>
  * Validates:
  * <ul>
  *   <li>UUID preservation (CRITICAL - UUIDs must never change)</li>

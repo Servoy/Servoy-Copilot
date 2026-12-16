@@ -19,7 +19,6 @@ import org.eclipse.e4.core.di.annotations.Creatable;
 /**
  * Validates JavaScript code snippets via DLTK's parser.
  * <p>
- * Ported from {@code com.servoy.eclipse.servoypilot.services.ParserService#isValidStatement}.
  * Used by AI agents to verify generated code is syntactically correct before applying it.
  * </p>
  */

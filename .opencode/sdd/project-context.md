@@ -28,12 +28,15 @@ The **Servoy AI Copilot** plugin for the Servoy Developer IDE. An Eclipse PDE
    `/servoy_ai/rest_api/**`. Requires two system properties to activate: `GENAI_API_KEY`
    and `SERVOY_SKILLS_ZIP`.
 
-**Reference-only bundles — DO NOT modify unless explicitly instructed:**
-`com.servoy.eclipse.servoypilot`, `com.servoy.eclipse.servoypilot.langchain4j`,
-`com.servoy.eclipse.servoypilot.knowledgebase`, `com.servoy.eclipse.servoypilot.assistenttests`.
+**Not used — never change, never keep in sync:** `com.servoy.eclipse.servoypilot`,
+`com.servoy.eclipse.servoypilot.langchain4j`, `com.servoy.eclipse.servoypilot.knowledgebase` and
+`com.servoy.eclipse.servoypilot.assistenttests`. They are not Maven modules, not in the feature and
+not tested. Some classes of `com.servoy.eclipse.developer.mcp` started as copies of servoypilot
+classes; a change goes into the active bundle only.
 
 **Build/distribution artifacts (active):** `com.servoy.eclipse.servoypilot.feature`
-(feature packaging), `repository.site_aiplugin` (P2 update site), `launch_target_aiplugin`
+(feature packaging of `developer.mcp` and `opencode`; `servoypilot` in its name, the target's and the
+parent pom's is historical), `repository.site_aiplugin` (P2 update site), `launch_target_aiplugin`
 (target platform — resolves against build.servoy.com + Maven Central + Servoy Maven repo;
 do NOT duplicate dependencies already provided by the Servoy target).
 
@@ -155,8 +158,8 @@ by package or by name, there are no `@Suite`/`AllXxxTests` classes, and nothing 
   (`SkillTestCiRunnerTest`): a running workbench and a real LLM. Run only by `Jenkinsfile.skilltest`
   (`-Pintegration -Dservoy.skilltest.run=true`), never by the main build. Not listed in
   `integration.test.projects`, but in `integration.test.projects.own.job`.
-- `com.servoy.eclipse.servoypilot.assistenttests` is reference-only (it needs the deleted servoypilot
-  bundle) and still selects by package (`unit` / `integration`); it is not part of the build described here.
+- `com.servoy.eclipse.servoypilot.assistenttests` is not used: it is not built and not run; do not add
+  tests there.
 - **Shared infrastructure** of the integration tests: this repo has no support project. The
   `*Copy` classes (`TestUtilitiesClassCopy`, `DialogGuardBaseCopy`, ...) are in
   `com.servoy.eclipse.developer.mcp.integration.utils`, mirror servoy-eclipse's originals and are kept
