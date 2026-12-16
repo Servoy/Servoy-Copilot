@@ -51,7 +51,7 @@ it is recorded under "Known divergences" as a conscious decision.
 > Before that, a bootstrap had set it to `65e4aec` (2026-10-09), which skipped
 > all the history the case asked to reconcile.
 
-## Last contribute baseline: 14afbef (2026-05-18)
+## Last contribute baseline: 3b310599 (2026-12-16)
 
 > The Servoy commit from which `/assistai-contribute` looks for fixes to propose
 > upstream — the commit that first added the ported files, so the first run
@@ -191,5 +191,6 @@ case). Normally empty: a sync resolves everything.
 
 ## Contribute log (Servoy → upstream)
 
+- 2026-12-16 — **reviewed `14afbef..3b310599`: ~50 Servoy commits touching the mapped files, no PRs opened.** The candidate list was presented (applyPatch hardening SVY-21472, replaceString edge cases SVY-21786, fileSearch cap SVY-21523, getCompilationErrors build wait SVY-21281, gitDiff missing blob SVY-21211, gitReset "." / empty-commit guard) and the user chose to contribute none this run. These were not triaged in detail, so they are **not** recorded as servoy-specific and can be proposed in a later run. The upstream build gate was not run. Contribute baseline advanced to `3b310599`; because the candidates were not triaged, a later run that wants them must pass an older SHA (e.g. `14afbef`) as the baseline override. Open upstream PR #201 and merged #194 (the applyPatch window change, already ours) were noted for context.
 - 2026-11-09 — contribute baseline corrected to `14afbef` (2026-05-18, the port commit); the previous value `5866134` had been orphaned by a rebase. No PRs opened yet.
 - 2026-10-09 — contribute baseline bootstrapped at `5866134` (Copilot `master` HEAD at the time); no PRs. **Superseded** — orphaned by rebase.
