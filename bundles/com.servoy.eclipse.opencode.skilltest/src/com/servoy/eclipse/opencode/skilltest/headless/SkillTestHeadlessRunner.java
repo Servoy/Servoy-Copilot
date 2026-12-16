@@ -390,6 +390,8 @@ public class SkillTestHeadlessRunner implements IApplication {
 		long budgetLeftMs = Math.max(0L, RUN_BUDGET_MS - ManagementFactory.getRuntimeMXBean().getUptime());
 		long runDeadlineNanos = System.nanoTime() + budgetLeftMs * 1_000_000L;
 		String stopReason = null;
+		// Reads the shared Kiro account (kiro-usage.json) before and after each baseline.
+		com.servoy.eclipse.opencode.skilltest.KiroCreditReader creditReader = new com.servoy.eclipse.opencode.skilltest.KiroCreditReader();
 		// SVY-21659: log per baseline whether a Titanium NG build ran (its output goes to
 		// an Eclipse console CI does not capture).
 		TitaniumBuildTracker titaniumTracker = new TitaniumBuildTracker(
@@ -402,6 +404,13 @@ public class SkillTestHeadlessRunner implements IApplication {
 			if (stopReason == null && remainingMs < MIN_BASELINE_MS) {
 				stopReason = "not reached: the run time budget (" + (RUN_BUDGET_MS / 1000) //$NON-NLS-1$
 						+ "s) was used up before this baseline"; //$NON-NLS-1$
+			}
+			// Out of Kiro credits is not a test result (build 107: every scenario FAILED
+			// with 0 tool calls on an exhausted account). Once the account cannot pay for
+			// another scenario, this one and every later one is SKIPPED with the reason.
+			if (stopReason == null) {
+				stopReason = CreditGuard.exhaustedBefore(creditReader.accountUsed(), creditReader.accountLimit(),
+						CreditGuard.DEFAULT_MIN_CREDITS);
 			}
 			if (stopReason != null) {
 				output("[skilltest] " + baseline.id() + " skipped - " + stopReason); //$NON-NLS-1$ //$NON-NLS-2$
@@ -458,6 +467,17 @@ public class SkillTestHeadlessRunner implements IApplication {
 				stopReason = "not reached: baseline '" + baseline.id() //$NON-NLS-1$
 						+ "' hung and could not be stopped, so the workbench is not safe to reuse"; //$NON-NLS-1$
 			}
+			}
+			// A scenario that ran into the credit limit during its own run FAILS with no
+			// tool call; record it as SKIPPED instead, and skip the rest of the run.
+			SkillTestResult outOfCredits = CreditGuard.ranOutDuring(result, creditReader.accountUsed(),
+					creditReader.accountLimit());
+			if (outOfCredits != null) {
+				output("[skilltest] " + baseline.id() + " skipped - " + outOfCredits.getErrorMessage()); //$NON-NLS-1$ //$NON-NLS-2$
+				result = outOfCredits;
+				if (stopReason == null) {
+					stopReason = "not run: the Kiro account ran out of credits during an earlier baseline"; //$NON-NLS-1$
+				}
 			}
 			results.add(result);
 			output("[skilltest] " + baseline.id() + " " + titaniumTracker.describeSince(titaniumBefore, //$NON-NLS-1$ //$NON-NLS-2$
