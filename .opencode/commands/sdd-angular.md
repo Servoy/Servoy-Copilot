@@ -6,8 +6,7 @@ agent: build
 Run the full Spec-Driven Development pipeline for the **Angular web UI** of this repository —
 the OpenCode chat front end at `bundles/com.servoy.eclipse.opencode/webui` (`servoy-ai-chat`).
 
-This is an **Angular** project, so load and follow the **sdd-angular** skill (call the `skill`
-tool with id `sdd-angular`). That skill is the orchestrator; it defines every phase and the
+This is an **Angular** project, so load and follow the **sdd-angular** skill (do NOT use the `skill` tool, this skill is hidden from the model: read `<skills-dir>/sdd-angular/SKILL.md` with the `read` tool, where `<skills-dir>` is the entry of `skills` in `~/.config/opencode/opencode.json` that contains `sdd-angular/SKILL.md`; relative paths inside the skill resolve against that file's directory). That skill is the orchestrator; it defines every phase and the
 human approval gates. Frontend commands run from the `webui/` directory.
 
 As the skill's `PROJECT_CONTEXT`, read the repository-local file

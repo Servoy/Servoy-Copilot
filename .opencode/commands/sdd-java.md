@@ -9,8 +9,7 @@ repository (`bundles/com.servoy.eclipse.servoypilot*`, `com.servoy.eclipse.openc
 
 These are **Eclipse-OSGi/Tycho plugin** bundles whose Java tests follow the current Java test
 rules (unit tests in the plugin's `.tests` fragment, integration tests in its
-`.integration.tests` project), so load and follow the **sdd-java-eclipse-next** skill (call the
-`skill` tool with id `sdd-java-eclipse-next`). That skill is the orchestrator; it defines every
+`.integration.tests` project), so load and follow the **sdd-java-eclipse-next** skill (do NOT use the `skill` tool, this skill is hidden from the model: read `<skills-dir>/sdd-java-eclipse-next/SKILL.md` with the `read` tool, where `<skills-dir>` is the entry of `skills` in `~/.config/opencode/opencode.json` that contains `sdd-java-eclipse-next/SKILL.md`; relative paths inside the skill resolve against that file's directory). That skill is the orchestrator; it defines every
 phase and the human approval gates.
 
 As the skill's `PROJECT_CONTEXT`, read the repository-local file
