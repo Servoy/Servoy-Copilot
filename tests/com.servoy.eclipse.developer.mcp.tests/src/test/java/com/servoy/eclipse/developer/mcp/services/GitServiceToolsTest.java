@@ -963,6 +963,52 @@ public class GitServiceToolsTest
 					"A pathspec matching nothing must say so: " + nothing));
 		}
 
+		/**
+		 * Resolving a merge conflict with one side's content makes the new stage-0 blob equal to that
+		 * side's old conflict-stage blob. An index snapshot keyed by path alone collapsed the three
+		 * conflict stages into one entry and so saw "no change" (SVY-21303, round-4 review, F5).
+		 */
+		@Test
+		@DisplayName("resolving a conflict with the incoming side still counts as staged")
+		void resolvingAConflictWithTheIncomingSideIsReported() throws Exception
+		{
+			conflictOnSharedTxt();
+			Files.writeString(tempDir.resolve("shared.txt"), "feature\n");
+
+			String result = GitService.stageIn(repository, List.of("shared.txt"), "shared.txt");
+
+			assertAll(
+				() -> assertTrue(result.startsWith("Added 1 file(s)"),
+					"A resolved conflict is a staged change, not 'Nothing to add': " + result),
+				() -> assertTrue(result.contains("shared.txt"), "and it names the file: " + result),
+				() -> assertTrue(git.status().call().getConflicting().isEmpty(), "the conflict is resolved"));
+		}
+
+		@Test
+		@DisplayName("resolving a conflict with our own side still counts as staged")
+		void resolvingAConflictWithOurSideIsReported() throws Exception
+		{
+			conflictOnSharedTxt();
+			Files.writeString(tempDir.resolve("shared.txt"), "main\n");
+
+			String result = GitService.stageIn(repository, List.of("shared.txt"), "shared.txt");
+
+			assertTrue(result.startsWith("Added 1 file(s)"), "Should report the resolution: " + result);
+		}
+
+		/** Leaves {@code shared.txt} conflicting between {@code main} ("main") and {@code feature}. */
+		private void conflictOnSharedTxt() throws Exception
+		{
+			commitFile("shared.txt", "base\n", "base commit");
+			String main = repository.getBranch();
+			git.checkout().setCreateBranch(true).setName("feature").call();
+			commitFile("shared.txt", "feature\n", "feature edits shared.txt");
+			git.checkout().setName(main).call();
+			commitFile("shared.txt", "main\n", "main edits shared.txt");
+			git.merge().include(repository.resolve("feature")).call();
+			assertTrue(git.status().call().getConflicting().contains("shared.txt"), "setup: the merge must conflict");
+		}
+
 		@Test
 		@DisplayName("a modification is reported, not only a new file")
 		void modificationIsReported() throws Exception

@@ -178,6 +178,57 @@ public class GitServiceStagePatchTest
 				() -> assertFalse(Files.exists(lockFile()), "the rollback must not leave index.lock behind"));
 		}
 
+		/** The failure paths log; the log is passed in, so no OSGi framework is needed. */
+		private void restoreWithLogMocked(java.io.File index, byte[] saved)
+		{
+			org.eclipse.core.runtime.ILog log = org.mockito.Mockito.mock(org.eclipse.core.runtime.ILog.class);
+			GitService.restoreIndexThroughLock(index, saved, () -> log);
+		}
+
+		@Test
+		@DisplayName("restoreIndexThroughLock writes the saved bytes into place and leaves no lock")
+		void restoreWritesSavedBytesAndRemovesTheLock() throws Exception
+		{
+			byte[] saved = "saved index bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+			restoreWithLogMocked(indexFile().toFile(), saved);
+
+			assertAll(
+				() -> assertArrayEquals(saved, Files.readAllBytes(indexFile()), "the saved bytes are the index now"),
+				() -> assertFalse(Files.exists(lockFile()), "the lock was moved into place, not left behind"));
+		}
+
+		@Test
+		@DisplayName("restoreIndexThroughLock skips the rollback when another writer holds the lock")
+		void restoreSkipsWhenTheLockIsHeld() throws Exception
+		{
+			byte[] before = Files.readAllBytes(indexFile());
+			byte[] foreign = "held by another writer".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+			Files.write(lockFile(), foreign);
+
+			restoreWithLogMocked(indexFile().toFile(), "saved".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+			assertAll(
+				() -> assertArrayEquals(foreign, Files.readAllBytes(lockFile()), "the foreign lock is untouched"),
+				() -> assertArrayEquals(before, Files.readAllBytes(indexFile()), "and the index was not overwritten"));
+		}
+
+		@Test
+		@DisplayName("restoreIndexThroughLock cleans up its own lock when the move fails")
+		void restoreRemovesItsOwnLockWhenTheMoveFails() throws Exception
+		{
+			// The target is a non-empty directory, so moving the lock over it fails after the lock was
+			// created by this call - the one case where the lock is ours to delete.
+			Path target = tempDir.resolve("not-a-file");
+			Files.createDirectories(target);
+			Files.writeString(target.resolve("child"), "x");
+			Path ourLock = tempDir.resolve("not-a-file.lock");
+
+			restoreWithLogMocked(target.toFile(), "saved".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+			assertFalse(Files.exists(ourLock), "a lock this call created must not be left behind after a failure");
+		}
+
 		@Test
 		@DisplayName("an index.lock held by another writer is never deleted by the rollback")
 		void foreignLockIsLeftAlone() throws Exception

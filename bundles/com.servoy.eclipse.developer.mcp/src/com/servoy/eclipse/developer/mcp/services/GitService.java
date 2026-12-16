@@ -41,6 +41,7 @@ import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.egit.core.credentials.CredentialsStore;
 import org.eclipse.egit.core.credentials.UserPasswordCredentials;
@@ -730,22 +731,40 @@ public class GitService
 		for (int i = 0; i < dirCache.getEntryCount(); i++)
 		{
 			DirCacheEntry entry = dirCache.getEntry(i);
-			entries.put(entry.getPathString(), entry.getObjectId().getName());
+			// A conflicted path has up to three entries (stages 1-3). Keyed by path alone they
+			// collapse into one, and resolving the conflict with one side's content then looks like
+			// "no change" - the new stage-0 blob equals that side's old stage blob - so the tool
+			// answered "Nothing to add" for a file it had just staged (SVY-21303, round-4 review).
+			String key = entry.getStage() == 0 ? entry.getPathString()
+				: entry.getPathString() + STAGE_KEY_SEPARATOR + entry.getStage();
+			entries.put(key, entry.getObjectId().getName());
 		}
 		return entries;
 	}
 
-	/** Every path whose index entry appeared, vanished or changed blob between the two snapshots. */
+	/** Cannot occur in a git path, so a stage suffix never collides with a real file name. */
+	private static final char STAGE_KEY_SEPARATOR = '\0';
+
+	private static String pathOfSnapshotKey(String key)
+	{
+		int separator = key.indexOf(STAGE_KEY_SEPARATOR);
+		return separator < 0 ? key : key.substring(0, separator);
+	}
+
+	/**
+	 * Every path whose index entry appeared, vanished or changed blob between the two snapshots, at
+	 * any stage. Returns plain paths, so a conflict resolved into stage 0 is reported once.
+	 */
 	private static Set<String> changedIndexPaths(Map<String, String> before, Map<String, String> after)
 	{
 		Set<String> changed = new TreeSet<>();
 		for (var entry : after.entrySet())
 		{
-			if (!entry.getValue().equals(before.get(entry.getKey()))) changed.add(entry.getKey());
+			if (!entry.getValue().equals(before.get(entry.getKey()))) changed.add(pathOfSnapshotKey(entry.getKey()));
 		}
-		for (String path : before.keySet())
+		for (String key : before.keySet())
 		{
-			if (!after.containsKey(path)) changed.add(path);
+			if (!after.containsKey(key)) changed.add(pathOfSnapshotKey(key));
 		}
 		return changed;
 	}
@@ -2241,7 +2260,8 @@ public class GitService
 				else
 				{
 					// No commit yet, so there is no HEAD to reset to; unstage each entry by path.
-					for (String path : before.keySet())
+					for (String path : new java.util.LinkedHashSet<>(
+						before.keySet().stream().map(GitService::pathOfSnapshotKey).toList()))
 					{
 						reset.addPath(path);
 					}
@@ -3684,6 +3704,17 @@ public class GitService
 	 */
 	private static void restoreIndexThroughLock(java.io.File indexFile, byte[] savedIndex)
 	{
+		restoreIndexThroughLock(indexFile, savedIndex, () -> Platform.getLog(GitService.class));
+	}
+
+	/**
+	 * The rollback itself, with the log passed in so a plain test can supply one. It is a supplier and
+	 * is only asked on the two failure branches: {@code Platform.getLog} needs a running OSGi framework,
+	 * and resolving it up front would throw before the rollback ran.
+	 */
+	static void restoreIndexThroughLock(java.io.File indexFile, byte[] savedIndex,
+		java.util.function.Supplier<ILog> log)
+	{
 		java.io.File lockFile = new java.io.File(indexFile.getParentFile(), indexFile.getName() + ".lock");
 		// True only once THIS call has created the lock file. Whatever happens afterwards, only a lock
 		// we created may be deleted: a lock that already existed belongs to another writer, and
@@ -3702,7 +3733,7 @@ public class GitService
 			}
 			catch (java.nio.file.FileAlreadyExistsException held)
 			{
-				Platform.getLog(GitService.class).warn(
+				log.get().warn(
 					"Could not roll the git index back: " + lockFile + " is held by another writer.");
 				return;
 			}
@@ -3723,7 +3754,7 @@ public class GitService
 		}
 		catch (IOException indexProblem)
 		{
-			Platform.getLog(GitService.class).warn(
+			log.get().warn(
 				"Could not roll the git index back after a failed patch: " + indexProblem.getMessage());
 			if (createdLock)
 			{
