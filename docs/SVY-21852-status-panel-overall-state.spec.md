@@ -75,7 +75,7 @@ Sources: the pinned `@opencode/cli` 2.2.0 protocol sources (`packages/schema/src
 ### 3.1 Decisions
 
 1. Solution = the real active solution name, exposed by a new read-only BFF endpoint (3.5). No directory basename.
-2. Model = model id from the viewed session's latest message that carries a model (3.4), `-` when none.
+2. Model = model id from the viewed session's latest message that carries a model (3.4); before the first message, the default agent's model (3.4a); `-` for a subagent session without a message, or when no model is known.
 3. MCP has three states: connected = online, `disabled` = disabled (does not count as offline, never turns the dot orange), anything else = offline (3.3).
 4. The version and the per-provider list are dropped from the panel.
 5. The Refresh button is kept.
@@ -142,7 +142,7 @@ Header dot and summary: orange only when `mcpOffline > 0` (a disabled server nev
 Rows in `.facts`, in this order, each: dot, label, value (monospace, muted, right-aligned, ellipsis with `title`):
 
 - **Solution**: `solutionName()` or `-` (3.5). Global, not session-specific. Dot `--svy-ok` when known, `--svy-idle` when `-`.
-- **Model**: `currentModel()` or `-`. Follows the viewed session. Dot `--svy-ok` when known, else `--svy-idle`.
+- **Model**: `currentModel()` or `-`. Follows the viewed session; before its first message it shows the default agent's model (3.4a). Dot `--svy-ok` when known, else `--svy-idle`.
 - **Agents**: spinner and `working` when `store.streaming()`, else `idle`. Follows the viewed session. Dot `--svy-accent` when working, `--svy-idle` when idle. Spinner is a CSS-only 12 px ring, `aria-hidden`, honouring `prefers-reduced-motion`.
 
 What "the session the user is looking at" is in `ChatStore` (verified in `chat-store.service.ts`):
@@ -151,14 +151,15 @@ What "the session the user is looking at" is in `ChatStore` (verified in `chat-s
 - `streamingSessions` is a per-session set; entries are added/removed for ANY session from the event bus ("mark that session streaming regardless of whether it is the active one"), so a child session's own turn is tracked under the child's id.
 - `streaming = computed(() => id !== null && streamingSessions().has(id))` with `id = activeSessionId()` is therefore exactly "the viewed session has a turn running", for parents and for subagent children alike. It is NOT "any session is running": another session's activity never shows. When the viewer is on a parent session while its subagent runs, the parent's own turn is also streaming (it waits on the subagent tool), so Agents correctly shows `working`.
 
-Decision: Agents = `store.streaming()` unchanged (no store change). Model = computed over `store.messages()` only:
+Decision: Agents = `store.streaming()` unchanged (no store change). Model = computed over `store.messages()` first, with the default agent's model as the fallback before the first message (see 3.4a and the lookup order below):
 
 ```
 currentModel: scan store.messages() from newest to oldest;
   return the first message whose info.model.id is a non-empty string
   (assistant messages and 'model-switched' messages both carry model: { id, providerID, variant });
   user and idle messages have none and are skipped;
-  none found, or no active session: null (rendered as '-').
+  none found: the default agent's model for a non-subagent session (3.4a), else null (rendered as '-');
+  no active session: null (rendered as '-').
 ```
 
 Lookup order and fallback are therefore: (1) latest message in the viewed session with `info.model.id` (what really ran, always wins), (2) for a non-subagent session without such a message, the model of the default agent (what the next turn will use, see 3.4a), (3) `-`. The session object's own `model` is deliberately not used: it exists only on child sessions (which always have assistant messages with the same model), and `ChatStore` does not expose the active session object (`allSessions` is private), so using it would need a store change for no gain. Only `id` is shown (no provider, no variant).
@@ -275,7 +276,7 @@ Panel summary
 
 Facts (viewed session)
 - [ ] Solution shows the name returned by `GET /servoy_ai/solution`; `-` when `null`, when the call fails, or before it returns. Changing the returned name is reflected on the next `refresh()`.
-- [ ] Model shows `info.model.id` of the newest message in `store.messages()` that has one (assistant and `model-switched` shapes); user/idle messages without `model` are skipped; `-` when none or no active session. It updates when a newer message with another model arrives and when `messages` is replaced by another session's messages.
+- [ ] Model shows `info.model.id` of the newest message in `store.messages()` that has one (assistant and `model-switched` shapes); user/idle messages without `model` are skipped; when none, the default agent's model for a non-subagent session (3.4a), else `-` (a subagent session without a message, no known default model, or no active session). It updates when a newer message with another model arrives and when `messages` is replaced by another session's messages.
 - [ ] Agents shows a spinner and `working` while `store.streaming()` is true and `idle` (no spinner) otherwise; when the viewed session changes (including to a subagent child session) the row reflects the new session's streaming state only.
 - [ ] Rows appear in the order Solution, Model, Agents, directly below the summary.
 
