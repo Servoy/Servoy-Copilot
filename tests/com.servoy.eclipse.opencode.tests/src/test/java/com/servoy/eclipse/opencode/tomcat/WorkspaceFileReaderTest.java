@@ -418,6 +418,29 @@ class WorkspaceFileReaderTest {
 				() -> assertEquals(existing.headers, missing.headers));
 	}
 
+	// ----- .metadata --------------------------------------------------------
+
+	@ParameterizedTest
+	@ValueSource(strings = { ".metadata/.log", ".METADATA/x", ".Metadata/.plugins/org.eclipse.core.resources/x", ".metadata",
+			"src/.metadata/.log", "METADA~1/x", "metada~2/.log" })
+	@DisplayName("the Eclipse workspace .metadata folder (and its 8.3 alias) is FORBIDDEN anywhere, existing or not")
+	void metadataForbidden(String input) throws Exception {
+		write(ws.resolve(".metadata/.log"), "!ENTRY\n");
+		expect(Status.FORBIDDEN, input);
+	}
+
+	@Test
+	@DisplayName("names that only resemble .metadata are still served")
+	void metadataLookAlikesServed() throws Exception {
+		write(ws.resolve(".metadata/.log"), "!ENTRY\n");
+		write(ws.resolve("metadata.txt"), "plain\n");
+		write(ws.resolve(".metadata-old/notes.md"), "old\n");
+		write(ws.resolve("src/metadata/info.md"), "info\n");
+		assertAll(() -> assertEquals("plain\n", read("metadata.txt").getContent()),
+				() -> assertEquals("old\n", read(".metadata-old/notes.md").getContent()),
+				() -> assertEquals("info\n", read("src/metadata/info.md").getContent()));
+	}
+
 	@Test
 	@DisplayName("every FORBIDDEN cause maps to the identical 403 body")
 	void allForbiddenCausesIdentical() throws Exception {
@@ -508,6 +531,16 @@ class WorkspaceFileReaderTest {
 		expect(Status.FORBIDDEN, "gitlink/config");
 		expect(Status.FORBIDDEN, "gitlink/missing");
 		expect(Status.FORBIDDEN, "gitlink");
+	}
+
+	@Test
+	@DisplayName("link to the .metadata directory: the denylist applies to the REAL path")
+	void linkToMetadata() throws Exception {
+		write(ws.resolve(".metadata/.log"), "!ENTRY\n");
+		link(ws.resolve("metalink"), ws.resolve(".metadata"));
+		expect(Status.FORBIDDEN, "metalink/.log");
+		expect(Status.FORBIDDEN, "metalink/missing");
+		expect(Status.FORBIDDEN, "metalink");
 	}
 
 	@Test

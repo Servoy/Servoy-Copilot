@@ -24,6 +24,8 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import com.servoy.eclipse.opencode.tomcat.OpencodeChatServlet;
 
@@ -38,7 +40,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * Calls {@link OpencodeChatServlet#service} the way the chat UI's HTTP requests
  * reach it, without Tomcat: dynamic-proxy fakes of the request and response
  * (the pattern of {@code OpencodeChatServletGuardTest}), carrying a JSON body
- * and capturing status and body. Only for the plain request/response API paths;
+ * and capturing status and body. Headers and query parameters can be passed
+ * too, for the {@code /file} route. Only for the plain request/response paths;
  * the {@code /rest_api/event} SSE stream needs an async container and is not
  * covered.
  *
@@ -65,13 +68,25 @@ final class ServletCall {
 	 * @param body     the JSON request body, or {@code null} for none
 	 */
 	static Reply call(OpencodeChatServlet servlet, String method, String pathInfo, String body) throws Exception {
+		return call(servlet, method, pathInfo, body, Map.of("Content-Type", "application/json"), Map.of());
+	}
+
+	/**
+	 * @param headers    the request headers (case-insensitive lookup)
+	 * @param parameters the query parameters, one value each
+	 */
+	static Reply call(OpencodeChatServlet servlet, String method, String pathInfo, String body,
+			Map<String, String> headers, Map<String, String> parameters) throws Exception {
 		byte[] bodyBytes = body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
+		Map<String, String> h = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+		h.putAll(headers);
 		Reply reply = new Reply();
-		servlet.service(fakeRequest(method, pathInfo, bodyBytes), fakeResponse(reply));
+		servlet.service(fakeRequest(method, pathInfo, bodyBytes, h, parameters), fakeResponse(reply));
 		return reply;
 	}
 
-	private static HttpServletRequest fakeRequest(String method, String pathInfo, byte[] body) {
+	private static HttpServletRequest fakeRequest(String method, String pathInfo, byte[] body,
+			Map<String, String> headers, Map<String, String> parameters) {
 		InvocationHandler h = (proxy, m, args) -> {
 			switch (m.getName()) {
 			case "getPathInfo":
@@ -80,10 +95,18 @@ final class ServletCall {
 				return method;
 			case "getInputStream":
 				return new BytesInputStream(body);
+			case "getHeader":
+				return headers.get(args[0]);
 			case "getHeaderNames":
-				return Collections.enumeration(List.of("Content-Type"));
+				return Collections.enumeration(List.copyOf(headers.keySet()));
 			case "getHeaders":
-				return Collections.enumeration(List.of("application/json"));
+				String value = headers.get(args[0]);
+				return Collections.enumeration(value == null ? List.of() : List.of(value));
+			case "getParameter":
+				return parameters.get(args[0]);
+			case "getParameterValues":
+				String param = parameters.get(args[0]);
+				return param == null ? null : new String[] { param };
 			default:
 				return defaultValue(m.getReturnType());
 			}

@@ -190,3 +190,9 @@ Delete `bundles/com.servoy.eclipse.opencode/resources/opencode-no-solution.html`
 | Should the AGENTS.MD update on switch honour `SERVOY_SKILL_OVERWRITE=false` exactly as the setup job does? | Developer | Assumed yes; confirm against `shouldSkipExtraction()` usage |
 | Does opencode behave correctly with a non-git directory as its working directory? | Developer | Untested; manual test 1 and 5 |
 | Rename `projectPathSupplier` to `workingDirectorySupplier` in the servlet (touches several tests' helpers)? | Developer | Open; default: keep the name and fix the Javadoc |
+
+## 8. Follow-up (review)
+
+- `/servoy_ai/file` denies the Eclipse workspace metadata folder `.metadata` like `.git` (lexical, 8.3 alias `METADA~n`, real path and link/junction aliases; 403). Needed because without a solution the root is the workspace root. Unit-tested in `WorkspaceFileReaderTest`.
+- The no-arg `OpenCodeUtil.resolveWorkingDirectory()` and the `ServicesProvider` wiring are covered by the integration test `NoActiveSolutionWorkingDirectoryTest` (real workspace and Servoy model, solution deactivated and restored).
+- The same test proves `/file` works with no active solution: a probe file in the workspace root is served (200) and `.metadata/.log` is refused (403). `/file` is not behind the opencode readiness gate, so no opencode is needed.

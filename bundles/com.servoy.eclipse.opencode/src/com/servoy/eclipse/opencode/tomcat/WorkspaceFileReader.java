@@ -43,8 +43,9 @@ import com.servoy.eclipse.model.util.ServoyLog;
  * This class IS the security boundary of {@code GET /servoy_ai/file}: it only
  * ever returns the content of a regular file whose real path (symlinks,
  * junctions and 8.3 names resolved) lies below the real path of the supplied
- * root, minus the denylist ({@code .git} anywhere, and the Servoy config
- * directory {@code ~/.servoy}). All lexical rules run before any disk access
+ * root, minus the denylist ({@code .git} and the Eclipse workspace metadata
+ * folder {@code .metadata} anywhere, and the Servoy config directory
+ * {@code ~/.servoy}). All lexical rules run before any disk access
  * and are platform independent, so their outcome never depends on whether the
  * target exists. The requested path is never percent-decoded here (the servlet
  * container already decoded the query once).
@@ -68,6 +69,8 @@ public final class WorkspaceFileReader
 	private static final Pattern RESERVED_DEVICE_NAME = Pattern
 		.compile("(?i)^(CON|PRN|AUX|NUL|COM[0-9\u00B9\u00B2\u00B3]|LPT[0-9\u00B9\u00B2\u00B3]|CONIN\\$|CONOUT\\$)$");
 	private static final Pattern GIT_SHORT_NAME = Pattern.compile("(?i)^git~\\d+$");
+	private static final Pattern METADATA_SHORT_NAME = Pattern.compile("(?i)^metada~\\d+$");
+	private static final String METADATA = ".metadata";
 
 	/** Outcome of a read. */
 	public enum Status
@@ -389,23 +392,30 @@ public final class WorkspaceFileReader
 			end--;
 		}
 		if (RESERVED_DEVICE_NAME.matcher(base.substring(0, end)).matches()) return false;
+		if (segment.equalsIgnoreCase(METADATA) || METADATA_SHORT_NAME.matcher(segment).matches()) return false;
 		return !segment.equalsIgnoreCase(".git") && !GIT_SHORT_NAME.matcher(segment).matches();
 	}
 
-	/** Denylist on the real path: {@code .git}, the Servoy config dir, and any alias of them. */
+	/**
+	 * Denylist on the real path: {@code .git}, the Eclipse workspace metadata folder {@code .metadata}, the Servoy
+	 * config dir, and any alias of them.
+	 */
 	private static boolean isDenied(Path rootReal, Path real, Path servoyReal) throws IOException
 	{
 		for (Path name : rootReal.relativize(real))
 		{
-			if (name.toString().equalsIgnoreCase(".git")) return true;
+			if (name.toString().equalsIgnoreCase(".git") || name.toString().equalsIgnoreCase(METADATA)) return true;
 		}
 		if (real.startsWith(servoyReal)) return true;
 		Path gitDir = rootReal.resolve(".git");
 		boolean gitExists = Files.exists(gitDir);
+		Path metadataDir = rootReal.resolve(METADATA);
+		boolean metadataExists = Files.exists(metadataDir);
 		boolean servoyExists = Files.exists(servoyReal);
 		for (Path a = real; a != null && a.startsWith(rootReal) && !a.equals(rootReal); a = a.getParent())
 		{
 			if (gitExists && Files.isSameFile(a, gitDir)) return true;
+			if (metadataExists && Files.isSameFile(a, metadataDir)) return true;
 			if (servoyExists && Files.isSameFile(a, servoyReal)) return true;
 		}
 		return false;
