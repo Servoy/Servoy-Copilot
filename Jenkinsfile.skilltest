@@ -308,7 +308,11 @@ bundles/com.servoy.eclipse.opencode.skilltest/.*''',
                         # *.log files under target/work (npm/turbo/karma/browser) are build noise and
                         # are deliberately NOT collected. Copy the dot-named .log to a plain name so
                         # Jenkins' Ant default-excludes (which skip .* paths) still archive it.
-                        find "$WORKSPACE" -path '*/target/work/data/.metadata/.log' -exec cp {} "$WORKSPACE/skilltest-logs/workbench.log" \\; 2>/dev/null
+                        # Only the project the scenarios run in: the workspace is not cleaned, so an
+                        # older skilltest project's target/work (the scenarios ran from
+                        # skilltest.tests until SVY-21819) would otherwise be copied last and
+                        # replace the current log (builds 112 and 113 archived build 111's log).
+                        find "$WORKSPACE/tests/com.servoy.eclipse.opencode.skilltest.integration.tests" -path '*/target/work/data/.metadata/.log' -exec cp {} "$WORKSPACE/skilltest-logs/workbench.log" \\; 2>/dev/null
                         # The opencode server's stdout/stderr streams through the Maven run, which
                         # is tee'd to skilltest-reports/opencode-server.log by the run step above;
                         # that file carries the model-call result and is archived below.
