@@ -1,5 +1,15 @@
 # Spec: SVY-21643 — Servoy AI: graceful opencode shutdown on Windows (serve --stdio) and POSIX (SIGTERM process group)
 
+> **Revision (2026-12):** the POSIX process-group design below is superseded. A group signal
+> through the external `kill` binary without `--` became `kill(-1, SIGTERM)` and took down the
+> Jenkins controller (builds #80/#81/#83); shutdown now SIGTERMs exact pids through
+> `ProcessHandle` (`525b209`). The `setsid` launch was then dropped (review finding): when the
+> JVM leads its own process group, `setsid` forks, so the tracked pid was the exiting wrapper
+> and opencode never got its SIGTERM. opencode is now launched directly. `stopServer()` takes
+> a snapshot of opencode and its descendants before any signal and force-kills the snapshot
+> members still alive after the grace window, so a child that outlives the root is no longer
+> left to the install-dir sweep. Sections 3.1-3.3 and 4 keep the original design for history.
+
 ## 1. Goal
 
 Replace the brute-force process kill the `com.servoy.eclipse.opencode` bundle does when
@@ -303,6 +313,6 @@ All Java changes are in `com.servoy.eclipse.opencode`. Use the Eclipse MCP tools
 
 | Question | Owner | Status |
 |----------|-------|--------|
-| Expose the graceful hooks on `IRunNPMCommand` as `default` no-op methods (touches the `com.servoy.eclipse.ngclient.ui` bundle) vs. keep them on `RunExecutableCommand` and call via `instanceof` in `Activator`? | implementer | open |
-| POSIX new-process-group mechanism: `setsid`-wrapped launch (recommended, deterministic pgid=pid) vs. `kill -- -<pgid>` on the launched pid? | implementer | open |
+| Expose the graceful hooks on `IRunNPMCommand` as `default` no-op methods (touches the `com.servoy.eclipse.ngclient.ui` bundle) vs. keep them on `RunExecutableCommand` and call via `instanceof` in `Activator`? | implementer | closed: `instanceof` in `Activator`, `IRunNPMCommand` unchanged |
+| POSIX new-process-group mechanism: `setsid`-wrapped launch (recommended, deterministic pgid=pid) vs. `kill -- -<pgid>` on the launched pid? | implementer | closed: neither; direct launch + per-pid SIGTERM via `ProcessHandle` (see revision note) |
 | Exact grace-window durations — adopt OpenChamber's ~5 s (Windows) / ~2.5 s (POSIX), or tune? | implementer / reviewer | open |

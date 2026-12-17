@@ -257,10 +257,10 @@ public class Activator extends Plugin {
 	 * wait up to {@link #WINDOWS_GRACE_MS} / {@link #POSIX_GRACE_MS} for a clean
 	 * exit using a bounded {@code waitFor(timeout)}.</li>
 	 * <li><b>Fallback phase (demoted):</b> only if the process is still alive after
-	 * the grace window do we run {@link #killProcessTree} ({@code taskkill /F /T} on
-	 * Windows, {@code ProcessHandle.destroyForcibly()} on POSIX, + the orphan sweep +
-	 * the async stream-closer) - 6d66456's safety net, kept but no longer exercised
-	 * on the happy path.</li>
+	 * the grace window do we run {@link #killProcessTree} ({@code taskkill /F /T}
+	 * on Windows, {@code ProcessHandle.destroyForcibly()} on POSIX, + the orphan
+	 * sweep + the async stream-closer) - 6d66456's safety net, kept but no longer
+	 * exercised on the happy path.</li>
 	 * </ol>
 	 * <p>
 	 * We bypass {@code canceling()} in {@code RunNPMCommand} because during Eclipse
@@ -276,7 +276,8 @@ public class Activator extends Plugin {
 
 	/**
 	 * As {@link #stopServer()}, but {@code reason} names what triggered the stop
-	 * (e.g. {@code "OSGi Activator.stop (IDE/framework shutdown)"}, {@code "skill-test
+	 * (e.g. {@code "OSGi Activator.stop (IDE/framework shutdown)"},
+	 * {@code "skill-test
 	 * runAndExit finally"}). The reason, the calling thread and a trimmed caller
 	 * stack are logged by {@link ShutdownDiagnostics} when
 	 * {@code -Dopencode.shutdown.debug=true}, so an unattended CI failure shows WHO
@@ -317,6 +318,14 @@ public class Activator extends Plugin {
 			// process's pgid/sid, so the per-signal logs below can be read against what
 			// actually existed and any non-opencode process stands out (SVY-21643).
 			ShutdownDiagnostics.logProcessTreeSnapshot(process);
+			// Snapshot of opencode and ALL its descendants, taken BEFORE any signal: once
+			// the root has exited, Process.descendants() no longer finds its children, so
+			// this is the only way to still reach a bun/MCP child that outlives it.
+			java.util.List<ProcessHandle> processTree = cmd instanceof RunExecutableCommand snap
+					? snap.snapshotProcessTree()
+					: java.util.List.of();
+			long graceMs = isWindows ? WINDOWS_GRACE_MS : POSIX_GRACE_MS;
+			long graceDeadlineNanos = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(graceMs);
 			boolean exitedGracefully = false;
 			try {
 				// The graceful hooks live only on RunExecutableCommand (this bundle), not
@@ -329,13 +338,13 @@ public class Activator extends Plugin {
 						ServoyLog.logInfo("OpenCode: graceful shutdown - closing stdin lease (Windows)");
 						exec.closeStdinLease();
 					} else {
-						ServoyLog.logInfo("OpenCode: graceful shutdown - SIGTERM to opencode and its descendants (POSIX)");
+						ServoyLog.logInfo(
+								"OpenCode: graceful shutdown - SIGTERM to opencode and its descendants (POSIX)");
 						exec.terminateGracefully();
 					}
 				}
 
 				if (process != null) {
-					long graceMs = isWindows ? WINDOWS_GRACE_MS : POSIX_GRACE_MS;
 					exitedGracefully = process.waitFor(graceMs, java.util.concurrent.TimeUnit.MILLISECONDS);
 					ServoyLog.logInfo(
 							"OpenCode: graceful wait (" + graceMs + " ms) result - exited=" + exitedGracefully);
@@ -370,6 +379,16 @@ public class Activator extends Plugin {
 				ServoyLog.logInfo("OpenCode: process exited gracefully - skipping brute-force kill");
 				// Still set the command's cancel flag so the runCommand() loop unwinds.
 				cmd.cancel();
+			}
+			// The root exiting does not mean its children did: a bun/MCP child can ignore
+			// SIGTERM, or still be shutting down after the stdin EOF. Give the snapshot
+			// until the end of the grace window, then force-kill whatever is left - even
+			// though the root is gone and descendants() can no longer find them.
+			int reaped = RunExecutableCommand.reapSurvivors(processTree,
+					exitedGracefully ? graceDeadlineNanos : System.nanoTime());
+			if (reaped > 0) {
+				ServoyLog.logInfo(
+						"OpenCode: force-killed " + reaped + " process(es) that outlived the graceful shutdown");
 			}
 			serverCommand = null;
 		} else {
@@ -422,7 +441,8 @@ public class Activator extends Plugin {
 		boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
 		if (isWindows) {
 			try {
-				ShutdownDiagnostics.logSweep("brute-force tree kill (Windows)", "taskkill /F /T /PID", String.valueOf(pid));
+				ShutdownDiagnostics.logSweep("brute-force tree kill (Windows)", "taskkill /F /T /PID",
+						String.valueOf(pid));
 				Process taskkill = new ProcessBuilder("taskkill", "/F", "/T", "/PID", String.valueOf(pid))
 						.redirectErrorStream(true).start();
 				taskkill.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
@@ -545,7 +565,8 @@ public class Activator extends Plugin {
 						+ escaped + "') };" + " if (-not $procs) { break }"
 						+ " foreach ($p in $procs) { & taskkill /F /T /PID $p.ProcessId 2>$null | Out-Null }"
 						+ " Start-Sleep -Milliseconds 300 }";
-				ShutdownDiagnostics.logSweep("orphan sweep (Windows)", "taskkill /F /T /PID per matching process", marker);
+				ShutdownDiagnostics.logSweep("orphan sweep (Windows)", "taskkill /F /T /PID per matching process",
+						marker);
 				Process ps = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
 						.redirectErrorStream(true).start();
 				ps.waitFor(15, java.util.concurrent.TimeUnit.SECONDS);
@@ -559,10 +580,8 @@ public class Activator extends Plugin {
 				ShutdownDiagnostics.logSweep("orphan sweep (POSIX, ProcessHandle)", "destroyForcibly per matching pid",
 						marker);
 				java.util.Set<Long> protectedPids = protectedPids();
-				ProcessHandle.allProcesses()
-						.filter(h -> !protectedPids.contains(Long.valueOf(h.pid())))
-						.filter(h -> h.info().commandLine().map(cl -> cl.contains(marker)).orElse(Boolean.FALSE)
-								.booleanValue())
+				ProcessHandle.allProcesses().filter(h -> !protectedPids.contains(Long.valueOf(h.pid()))).filter(
+						h -> h.info().commandLine().map(cl -> cl.contains(marker)).orElse(Boolean.FALSE).booleanValue())
 						.forEach(h -> {
 							ShutdownDiagnostics.logSignal("orphan sweep SIGKILL", "9", String.valueOf(h.pid()));
 							h.destroyForcibly();
@@ -578,8 +597,8 @@ public class Activator extends Plugin {
 	 * @return the pids the orphan sweep must never touch: this JVM and every
 	 *         ancestor of it (on CI that chain is mvn, the Jenkins build shell and
 	 *         the Jenkins controller itself). Defence in depth for SVY-21643 - the
-	 *         sweep matches by command line, so this guarantees it can never hit the
-	 *         process tree that launched us even if an ancestor's command line
+	 *         sweep matches by command line, so this guarantees it can never hit
+	 *         the process tree that launched us even if an ancestor's command line
 	 *         happened to contain the install dir.
 	 */
 	private static java.util.Set<Long> protectedPids() {

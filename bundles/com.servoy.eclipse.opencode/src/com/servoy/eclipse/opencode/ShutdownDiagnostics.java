@@ -31,16 +31,16 @@ import com.servoy.eclipse.model.util.ServoyLog;
  * SVY-21643 after build #80/#81 showed the Jenkins controller JVM dying around
  * the time the skill-test run tore the opencode server down. The whole point is
  * to make the next unattended CI failure answer two questions from the log
- * alone - <b>who triggered the shutdown</b> and <b>which OS processes/groups did
- * we actually signal</b> - so the cause (a leaked group-kill of ours vs. an
- * external host event like an OOM-kill or a Jenkins restart) is provable instead
- * of guessed.
+ * alone - <b>who triggered the shutdown</b> and <b>which OS processes/groups
+ * did we actually signal</b> - so the cause (a leaked group-kill of ours vs. an
+ * external host event like an OOM-kill or a Jenkins restart) is provable
+ * instead of guessed.
  * <p>
  * Everything here is <b>gated behind {@code -Dopencode.shutdown.debug=true}</b>
  * (the skill-test launcher sets it). When the flag is off, every method is a
  * cheap no-op: no process enumeration, no {@code /proc} reads, nothing logged.
- * So this is safe to leave compiled into the product and costs nothing in normal
- * Developer use.
+ * So this is safe to leave compiled into the product and costs nothing in
+ * normal Developer use.
  * </p>
  * <p>
  * All output goes to {@link ServoyLog} (the plugin's {@code .metadata/.log},
@@ -58,21 +58,32 @@ final class ShutdownDiagnostics {
 
 	private static final String PREFIX = "[opencode-shutdown-diag] "; //$NON-NLS-1$
 
-	/** Where the diagnostic lines go; replaced only by tests (via {@link #setSink}). */
+	/**
+	 * Where the diagnostic lines go; replaced only by tests (via {@link #setSink}).
+	 */
 	private static volatile Consumer<String> sink = message -> ServoyLog.logInfo(message);
 
-	/** Root of the proc filesystem; replaced only by tests so the /proc parsing runs on every OS. */
+	/**
+	 * Root of the proc filesystem; replaced only by tests so the /proc parsing runs
+	 * on every OS.
+	 */
 	private static volatile Path procRoot = Path.of("/proc"); //$NON-NLS-1$
 
 	private ShutdownDiagnostics() {
 	}
 
-	/** Test seam: points the /proc readers at a fake tree (pass {@code null} to restore {@code /proc}). */
+	/**
+	 * Test seam: points the /proc readers at a fake tree (pass {@code null} to
+	 * restore {@code /proc}).
+	 */
 	static void setProcRoot(Path newRoot) {
 		procRoot = newRoot != null ? newRoot : Path.of("/proc"); //$NON-NLS-1$
 	}
 
-	/** Test seam: redirects the output (pass {@code null} to restore {@link ServoyLog}). */
+	/**
+	 * Test seam: redirects the output (pass {@code null} to restore
+	 * {@link ServoyLog}).
+	 */
 	static void setSink(Consumer<String> newSink) {
 		sink = newSink != null ? newSink : message -> ServoyLog.logInfo(message);
 	}
@@ -101,11 +112,9 @@ final class ShutdownDiagnostics {
 	 * (workbench) JVM's - the thing that decides whether a group-targeted kill is
 	 * safe. Call right after the child process is started.
 	 *
-	 * @param child               the launched opencode process
-	 * @param requestedGroupLeader whether the launch asked for a new process group
-	 *                            (via {@code setsid})
+	 * @param child the launched opencode process
 	 */
-	static void logLaunchTopology(Process child, boolean requestedGroupLeader) {
+	static void logLaunchTopology(Process child) {
 		if (!enabled() || child == null) {
 			return;
 		}
@@ -116,8 +125,7 @@ final class ShutdownDiagnostics {
 					+ " pgid=" + str(readStatField(childPid, StatField.PGRP)) //$NON-NLS-1$
 					+ " sid=" + str(readStatField(childPid, StatField.SESSION)) //$NON-NLS-1$
 					+ " ppid=" + str(readStatField(childPid, StatField.PPID)) //$NON-NLS-1$
-					+ " comm=" + str(readComm(childPid)) //$NON-NLS-1$
-					+ " | requestedNewGroup(setsid)=" + requestedGroupLeader); //$NON-NLS-1$
+					+ " comm=" + str(readComm(childPid))); //$NON-NLS-1$
 			log("LAUNCH this JVM pid=" + jvmPid //$NON-NLS-1$
 					+ " pgid=" + str(readStatField(jvmPid, StatField.PGRP)) //$NON-NLS-1$
 					+ " sid=" + str(readStatField(jvmPid, StatField.SESSION)) //$NON-NLS-1$
@@ -131,8 +139,8 @@ final class ShutdownDiagnostics {
 				log("LAUNCH group analysis: opencode leadsOwnGroup=" + ownLeader //$NON-NLS-1$
 						+ " sharesJvmGroup=" + shareGroup //$NON-NLS-1$
 						+ (shareGroup
-								? " -> a group-wide kill WOULD reach this JVM's group; group-kill must stay disabled" //$NON-NLS-1$
-								: " -> opencode is isolated; a group-wide kill is safe")); //$NON-NLS-1$
+								? " -> opencode shares this JVM's group (expected: shutdown signals exact pids only)" //$NON-NLS-1$
+								: " -> opencode runs in its own group")); //$NON-NLS-1$
 			}
 		} catch (RuntimeException | LinkageError ignore) {
 			// best-effort
@@ -156,10 +164,8 @@ final class ShutdownDiagnostics {
 		// A trimmed caller stack: enough to name the trigger, not the whole workbench.
 		try {
 			StackTraceElement[] st = Thread.currentThread().getStackTrace();
-			String frames = java.util.Arrays.stream(st)
-					.skip(2) // skip getStackTrace + this method
-					.limit(12)
-					.map(e -> "    at " + e) //$NON-NLS-1$
+			String frames = java.util.Arrays.stream(st).skip(2) // skip getStackTrace + this method
+					.limit(12).map(e -> "    at " + e) //$NON-NLS-1$
 					.collect(Collectors.joining("\n")); //$NON-NLS-1$
 			log("SHUTDOWN caller stack:\n" + frames); //$NON-NLS-1$
 		} catch (RuntimeException ignore) {
@@ -195,8 +201,7 @@ final class ShutdownDiagnostics {
 			} else {
 				for (ProcessHandle h : descendants) {
 					log("SNAPSHOT   descendant pid=" + h.pid() //$NON-NLS-1$
-							+ describeProc(h.pid())
-							+ " cmd=" + str(h.info().commandLine().orElse(null))); //$NON-NLS-1$
+							+ describeProc(h.pid()) + " exe=" + str(executableName(h))); //$NON-NLS-1$
 				}
 			}
 		} catch (RuntimeException | LinkageError ignore) {
@@ -296,7 +301,10 @@ final class ShutdownDiagnostics {
 		}
 	}
 
-	/** Reads the executable name from {@code /proc/<pid>/comm}, trimmed; null if unavailable. */
+	/**
+	 * Reads the executable name from {@code /proc/<pid>/comm}, trimmed; null if
+	 * unavailable.
+	 */
 	private static String readComm(long pid) {
 		String comm = readProc(pid, "comm"); //$NON-NLS-1$
 		return comm == null ? null : comm.strip();
@@ -311,6 +319,19 @@ final class ShutdownDiagnostics {
 			return Files.readString(p, StandardCharsets.UTF_8);
 		} catch (RuntimeException | java.io.IOException e) {
 			return null;
+		}
+	}
+
+	/**
+	 * The executable's file name only (e.g. {@code bun.exe}), never its path or
+	 * arguments: a command line can carry tokens, keys or user paths, and this goes
+	 * into the shared {@code .metadata/.log} (SVY-21643 review).
+	 */
+	static String executableName(ProcessHandle handle) {
+		try {
+			return handle.info().command().map(c -> Path.of(c).getFileName()).map(Path::toString).orElse(null);
+		} catch (RuntimeException e) {
+			return null; // unparseable path or process gone
 		}
 	}
 

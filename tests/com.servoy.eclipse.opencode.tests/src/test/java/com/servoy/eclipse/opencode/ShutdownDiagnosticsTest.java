@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-
 class ShutdownDiagnosticsTest {
 	private static final String PREFIX = "[opencode-shutdown-diag] ";
 	private static final long CHILD_PID = 424242L;
@@ -46,8 +45,7 @@ class ShutdownDiagnosticsTest {
 		ShutdownDiagnostics.setProcRoot(null);
 		if (previousProperty == null) {
 			System.clearProperty(ShutdownDiagnostics.DEBUG_PROPERTY);
-		}
-		else {
+		} else {
 			System.setProperty(ShutdownDiagnostics.DEBUG_PROPERTY, previousProperty);
 		}
 	}
@@ -60,7 +58,10 @@ class ShutdownDiagnosticsTest {
 		System.clearProperty(ShutdownDiagnostics.DEBUG_PROPERTY);
 	}
 
-	/** Writes a fake /proc/&lt;pid&gt;/{stat,comm}; the comm deliberately may contain spaces/parens. */
+	/**
+	 * Writes a fake /proc/&lt;pid&gt;/{stat,comm}; the comm deliberately may
+	 * contain spaces/parens.
+	 */
 	private void fakeProc(long pid, String comm, long ppid, long pgrp, long sid) throws IOException {
 		Path dir = Files.createDirectories(procRoot.resolve(String.valueOf(pid)));
 		Files.writeString(dir.resolve("stat"),
@@ -145,7 +146,7 @@ class ShutdownDiagnosticsTest {
 		void allNoOpWhenDisabled() {
 			disable();
 			ShutdownDiagnostics.log("x");
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(1, true, List.of()), true);
+			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(1, true, List.of()));
 			ShutdownDiagnostics.logShutdownTrigger("why");
 			ShutdownDiagnostics.logProcessTreeSnapshot(new FakeProcess(1, true, List.of()));
 			ShutdownDiagnostics.logSignal("d", "9", "123");
@@ -178,7 +179,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("null child logs nothing")
 		void nullChild() {
 			enable();
-			ShutdownDiagnostics.logLaunchTopology(null, false);
+			ShutdownDiagnostics.logLaunchTopology(null);
 			assertTrue(lines.isEmpty());
 		}
 
@@ -189,14 +190,13 @@ class ShutdownDiagnosticsTest {
 			long jvm = ProcessHandle.current().pid();
 			fakeProc(CHILD_PID, "opencode", 1, CHILD_PID, CHILD_PID);
 			fakeProc(jvm, "java", 1, 77, 77);
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()), true);
+			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("pgid=" + CHILD_PID), out);
 			assertTrue(out.contains("comm=opencode"), out);
-			assertTrue(out.contains("requestedNewGroup(setsid)=true"), out);
 			assertTrue(out.contains("leadsOwnGroup=true"), out);
 			assertTrue(out.contains("sharesJvmGroup=false"), out);
-			assertTrue(out.contains("opencode is isolated"), out);
+			assertTrue(out.contains("opencode runs in its own group"), out);
 		}
 
 		@Test
@@ -206,18 +206,18 @@ class ShutdownDiagnosticsTest {
 			long jvm = ProcessHandle.current().pid();
 			fakeProc(CHILD_PID, "opencode", jvm, 77, 77);
 			fakeProc(jvm, "java", 1, 77, 77);
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()), false);
+			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("sharesJvmGroup=true"), out);
 			assertTrue(out.contains("leadsOwnGroup=false"), out);
-			assertTrue(out.contains("group-kill must stay disabled"), out);
+			assertTrue(out.contains("shares this JVM's group"), out);
 		}
 
 		@Test
 		@DisplayName("without /proc data the identity lines use '?' and no group analysis is logged")
 		void noProcData() {
 			enable();
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()), false);
+			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("pgid=?"), out);
 			assertFalse(out.contains("group analysis"), out);
@@ -230,7 +230,7 @@ class ShutdownDiagnosticsTest {
 			long jvm = ProcessHandle.current().pid();
 			fakeProc(CHILD_PID, "my (odd) name", 5, 6, 7);
 			fakeProc(jvm, "java", 1, 77, 77);
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()), false);
+			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("ppid=5"), out);
 			assertTrue(out.contains("pgid=6"), out);
@@ -245,7 +245,7 @@ class ShutdownDiagnosticsTest {
 			Files.writeString(dir.resolve("stat"), "garbage without paren", StandardCharsets.UTF_8);
 			Path dir2 = Files.createDirectories(procRoot.resolve(String.valueOf(ProcessHandle.current().pid())));
 			Files.writeString(dir2.resolve("stat"), "1 (java) S x y z", StandardCharsets.UTF_8);
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()), false);
+			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			assertTrue(joined().contains("pgid=?"), joined());
 		}
 	}
@@ -288,7 +288,7 @@ class ShutdownDiagnosticsTest {
 		}
 
 		@Test
-		@DisplayName("each descendant is listed with its command line")
+		@DisplayName("each descendant is listed with its pid and executable name, never its arguments")
 		void withDescendants() {
 			enable();
 			ProcessHandle self = ProcessHandle.current();
@@ -296,7 +296,16 @@ class ShutdownDiagnosticsTest {
 			String out = joined();
 			assertTrue(out.contains("alive=false"), out);
 			assertTrue(out.contains("descendant pid=" + self.pid()), out);
-			assertTrue(out.contains("cmd="), out);
+			String exe = ShutdownDiagnostics.executableName(self);
+			assertTrue(exe != null && exe.startsWith("java"), "the test JVM's executable name: " + exe);
+			assertTrue(out.contains("exe=" + exe), out);
+			assertFalse(out.contains("cmd="), out);
+			// the test JVM always has a classpath argument; it must not reach the log
+			for (String arg : self.info().arguments().orElse(new String[0])) {
+				if (arg.length() > 8) {
+					assertFalse(out.contains(arg), "argument leaked into the log: " + arg);
+				}
+			}
 		}
 
 		@Test

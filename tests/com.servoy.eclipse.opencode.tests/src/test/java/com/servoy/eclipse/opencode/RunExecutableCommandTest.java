@@ -26,8 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,10 +45,9 @@ import org.junit.jupiter.api.io.TempDir;
 import com.servoy.eclipse.ngclient.ui.StringOutputStream;
 
 /**
- * Tests {@link RunExecutableCommand} against real, short-lived child JVMs running
- * {@link ChildProcessMain}. A JVM is the one executable that exists on every OS the tests run on,
- * so no opencode, npm or shell is needed. The POSIX-only pieces ({@code setsid}, {@code /proc}) are
- * covered through the {@code buildLaunchCommand} / {@code setProcRoot} seams instead of a real launch.
+ * Tests {@link RunExecutableCommand} against real, short-lived child JVMs
+ * running {@link ChildProcessMain}. A JVM is the one executable that exists on
+ * every OS the tests run on, so no opencode, npm or shell is needed.
  */
 class RunExecutableCommandTest {
 	private static final int CANCELLED = RunExecutableCommand.RunNPMCommandExit.CANCELLED;
@@ -66,7 +63,6 @@ class RunExecutableCommandTest {
 
 	@AfterEach
 	void tearDown() {
-		RunExecutableCommand.setProcRoot(null);
 		// never leave a child JVM behind, whatever the test did
 		for (RunExecutableCommand cmd : started) {
 			cmd.cancel();
@@ -91,19 +87,22 @@ class RunExecutableCommandTest {
 	}
 
 	private RunExecutableCommand command(File workingDirectory, String... childArgs) {
-		// ChildProcessMain has no dependencies, so the child only needs the location of its own class.
-		// (The full java.class.path is far too long for CreateProcess on Windows under the PDE runner.)
+		// ChildProcessMain has no dependencies, so the child only needs the location of
+		// its own class.
+		// (The full java.class.path is far too long for CreateProcess on Windows under
+		// the PDE runner.)
 		List<String> args = new ArrayList<>(List.of("-cp", childClassPath(), ChildProcessMain.class.getName()));
 		args.addAll(List.of(childArgs));
 		RunExecutableCommand cmd = new RunExecutableCommand(javaExecutable(), args, workingDirectory);
-		// deterministic launch on every OS and however the test JVM was started (see setUseSetsid)
-		cmd.setUseSetsid(false);
 		cmd.setOutputStream(console);
 		started.add(cmd);
 		return cmd;
 	}
 
-	/** Runs the command on its own thread (like the server Job does) and returns the thread. */
+	/**
+	 * Runs the command on its own thread (like the server Job does) and returns the
+	 * thread.
+	 */
 	private Thread runAsync(RunExecutableCommand cmd, AtomicReference<Throwable> failure) {
 		Thread t = new Thread(() -> {
 			try {
@@ -194,7 +193,8 @@ class RunExecutableCommandTest {
 
 			assertEquals(0, cmd.getExitCode());
 			assertTrue(console.contains("var=hello-env"), console.all());
-			// compare real paths: the temp dir may sit behind a link (macOS /var -> /private/var)
+			// compare real paths: the temp dir may sit behind a link (macOS /var ->
+			// /private/var)
 			String cwdLine = console.writes.stream().filter(w -> w.startsWith("cwd=")).findFirst().orElseThrow();
 			assertEquals(tempDir.toRealPath(), Path.of(cwdLine.substring(4).trim()).toRealPath());
 			assertTrue(console.contains("In dir: " + tempDir.toFile().getAbsolutePath()), console.all());
@@ -236,9 +236,8 @@ class RunExecutableCommandTest {
 		@Test
 		@DisplayName("a missing executable surfaces as an IOException")
 		void missingExecutable() {
-			RunExecutableCommand cmd = new RunExecutableCommand(new File(tempDir.toFile(), "does-not-exist"),
-					List.of(), null);
-			cmd.setUseSetsid(false); // with setsid the failure would surface as an exit code, not an IOException
+			RunExecutableCommand cmd = new RunExecutableCommand(new File(tempDir.toFile(), "does-not-exist"), List.of(),
+					null);
 			assertThrows(IOException.class, () -> cmd.runCommand(new NullProgressMonitor()));
 		}
 
@@ -364,74 +363,50 @@ class RunExecutableCommandTest {
 	}
 
 	@Nested
-	class LaunchCommand {
+	class ProcessTreeSnapshot {
 		@Test
-		@DisplayName("without setsid the command is the executable and its arguments")
-		void plain() {
-			File exe = new File(tempDir.toFile(), "opencode");
-			assertEquals(List.of(exe.getAbsolutePath(), "serve", "--port", "4096"),
-					RunExecutableCommand.buildLaunchCommand(exe, List.of("serve", "--port", "4096"), false));
+		@DisplayName("nothing started means an empty snapshot")
+		void emptyBeforeLaunch() {
+			assertTrue(new RunExecutableCommand(javaExecutable(), List.of(), null).snapshotProcessTree().isEmpty());
 		}
 
 		@Test
-		@DisplayName("with setsid the executable is prefixed by setsid")
-		void withSetsid() {
-			File exe = new File(tempDir.toFile(), "opencode");
-			assertEquals(List.of("setsid", exe.getAbsolutePath(), "serve"),
-					RunExecutableCommand.buildLaunchCommand(exe, List.of("serve"), true));
-		}
-	}
-
-	@Nested
-	class GroupLeaderVerification {
-		private void fakeStat(long pid, long pgrp) throws IOException {
-			Path dir = Files.createDirectories(tempDir.resolve(String.valueOf(pid)));
-			Files.writeString(dir.resolve("stat"), pid + " (opencode) S 1 " + pgrp + " " + pgrp + " 0 -1\n",
-					StandardCharsets.UTF_8);
-		}
-
-		private final long ownPid = ProcessHandle.current().pid();
-
-		@Test
-		@DisplayName("a child that leads its own group, different from the JVM's, is safe")
-		void ownGroupLeader() throws IOException {
-			RunExecutableCommand.setProcRoot(tempDir);
-			fakeStat(555_001L, 555_001L);
-			fakeStat(ownPid, 1L);
-			assertTrue(RunExecutableCommand.isSafeOwnGroupLeader(555_001L));
+		@DisplayName("the snapshot contains the running child")
+		void containsRunningChild() throws Exception {
+			RunExecutableCommand cmd = command(null, "sleep");
+			AtomicReference<Throwable> failure = new AtomicReference<>();
+			runAsync(cmd, failure);
+			await(() -> console.contains("started"), "child started");
+			assertTrue(cmd.snapshotProcessTree().stream().anyMatch(h -> h.pid() == cmd.getProcess().pid()));
 		}
 
 		@Test
-		@DisplayName("a child that did not become a group leader is unsafe")
-		void notGroupLeader() throws IOException {
-			RunExecutableCommand.setProcRoot(tempDir);
-			fakeStat(555_002L, 42L);
-			fakeStat(ownPid, 1L);
-			assertFalse(RunExecutableCommand.isSafeOwnGroupLeader(555_002L));
+		@DisplayName("reapSurvivors force-kills a process that is still alive after the deadline")
+		void reapsSurvivor() throws Exception {
+			RunExecutableCommand cmd = command(null, "sleep");
+			AtomicReference<Throwable> failure = new AtomicReference<>();
+			runAsync(cmd, failure);
+			await(() -> console.contains("started"), "child started");
+			List<ProcessHandle> tree = cmd.snapshotProcessTree();
+			// The snapshot can hold more than the child itself (on Windows a console child
+			// gets
+			// a conhost.exe), so check that every member is gone rather than counting.
+			assertTrue(RunExecutableCommand.reapSurvivors(tree, System.nanoTime()) >= 1,
+					"at least the child is killed");
+			for (ProcessHandle h : tree) {
+				h.onExit().get(10, java.util.concurrent.TimeUnit.SECONDS);
+				assertFalse(h.isAlive(), "snapshot member " + h.pid() + " must be dead");
+			}
 		}
 
 		@Test
-		@DisplayName("a child in the JVM's own group is unsafe")
-		void sharesJvmGroup() throws IOException {
-			RunExecutableCommand.setProcRoot(tempDir);
-			fakeStat(555_003L, 555_003L);
-			fakeStat(ownPid, 555_003L);
-			assertFalse(RunExecutableCommand.isSafeOwnGroupLeader(555_003L));
-		}
-
-		@Test
-		@DisplayName("an unreadable /proc entry is unsafe")
-		void unreadable() {
-			RunExecutableCommand.setProcRoot(tempDir);
-			assertFalse(RunExecutableCommand.isSafeOwnGroupLeader(555_004L));
-		}
-
-		@Test
-		@DisplayName("when the JVM's own group cannot be read, a real group leader is still accepted")
-		void ownGroupUnknown() throws IOException {
-			RunExecutableCommand.setProcRoot(tempDir);
-			fakeStat(555_005L, 555_005L);
-			assertTrue(RunExecutableCommand.isSafeOwnGroupLeader(555_005L));
+		@DisplayName("reapSurvivors kills nothing when the process already exited")
+		void reapsNothingWhenGone() throws Exception {
+			RunExecutableCommand cmd = command(null, "echo", "1");
+			cmd.setOutputStream(null);
+			cmd.runCommand(new NullProgressMonitor());
+			assertEquals(0,
+					RunExecutableCommand.reapSurvivors(List.of(cmd.getProcess().toHandle()), System.nanoTime()));
 		}
 	}
 

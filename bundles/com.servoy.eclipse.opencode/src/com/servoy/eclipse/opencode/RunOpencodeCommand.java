@@ -77,8 +77,8 @@ import com.servoy.eclipse.ngclient.ui.RunNPMCommand;
  * ({@code closeStdinLease()}) makes opencode's scoped server effect end on
  * stdin EOF - cancelling running turns and stopping its MCP child process trees
  * - since Windows has no real {@code SIGTERM}.</li>
- * <li><b>POSIX:</b> opencode is launched in its own session (via
- * {@code setsid}) and stopped with a {@code SIGTERM} to opencode and its
+ * <li><b>POSIX:</b> opencode is launched directly (no wrapper, so the tracked
+ * pid is opencode itself) and stopped with a {@code SIGTERM} to opencode and its
  * descendants, sent per exact pid via {@code ProcessHandle}
  * ({@code terminateGracefully()}) - never a group signal or an external
  * {@code kill} (SVY-21643); {@code --stdio} is not used there.</li>
