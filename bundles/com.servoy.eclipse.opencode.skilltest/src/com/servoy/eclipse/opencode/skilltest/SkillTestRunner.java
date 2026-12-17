@@ -493,7 +493,7 @@ public final class SkillTestRunner {
 				if (cancel.getAsBoolean()) {
 					// Stopped (CI watchdog timeout or a user Stop): record what the agent was
 					// doing, since a stopped replay never reaches the export/verify path.
-					logStoppedSession(client, baseline.id(), sessionId);
+					logStoppedSession(client, baseline.id(), sessionId, attempt);
 				}
 				if (!cancel.getAsBoolean()) {
 					Thread.currentThread().interrupt();
@@ -1042,7 +1042,7 @@ public final class SkillTestRunner {
 	 * bounded (a few short requests), so it never keeps the watchdog from stopping
 	 * the baseline; any failure is logged and ignored.
 	 */
-	private void logStoppedSession(OpencodeHttpClient client, String baselineId, String sessionId) {
+	private void logStoppedSession(OpencodeHttpClient client, String baselineId, String sessionId, int attempt) {
 		if (sessionId == null) {
 			logger.log("[skilltest] " + baselineId + " stopped before an agent session was created"); //$NON-NLS-1$ //$NON-NLS-2$
 			return;
@@ -1051,20 +1051,27 @@ public final class SkillTestRunner {
 		// requests are not refused at once. The cancel path does not restore it.
 		Thread.interrupted();
 		long now = System.currentTimeMillis();
+		java.nio.file.Path target = FailedTrialArtifacts.targetDir(FailedTrialArtifacts.configuredOutputDir(), baselineId,
+				attempt);
 		try {
 			JsonNode root = client.getExport(sessionId, STOPPED_SNAPSHOT_TIMEOUT);
 			logger.log("[skilltest] " + baselineId + " stopped; agent session state:"); //$NON-NLS-1$ //$NON-NLS-2$
 			for (String line : StoppedSessionSnapshot.summarize(root, now, StoppedSessionSnapshot.MAX_CALLS)) {
 				logger.log("  " + line); //$NON-NLS-1$
 			}
+			// The session is deleted in the trial's finally: keep the exports, as for a
+			// failed trial, so what the run was doing can be read afterwards.
+			saveStoppedExport(target, baselineId, root, true);
 			for (StoppedSessionSnapshot.SubagentRef sub : StoppedSessionSnapshot.recentSubagents(root,
 					STOPPED_SNAPSHOT_SUBAGENTS)) {
 				logger.log("  subagent " + (sub.agent() != null ? sub.agent() : "?") + " (" + sub.sessionId() + "):"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 				try {
-					for (String line : StoppedSessionSnapshot.summarize(
-							client.getExport(sub.sessionId(), STOPPED_SNAPSHOT_TIMEOUT), now, StoppedSessionSnapshot.MAX_CALLS)) {
+					JsonNode subExport = client.getExport(sub.sessionId(), STOPPED_SNAPSHOT_TIMEOUT);
+					for (String line : StoppedSessionSnapshot.summarize(subExport, now, StoppedSessionSnapshot.MAX_CALLS)) {
 						logger.log("    " + line); //$NON-NLS-1$
 					}
+					String name = baselineId + "." + (sub.agent() != null ? sub.agent() : "subagent") + "-" + sub.sessionId(); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+					saveStoppedExport(target, name, subExport, false);
 				} catch (IOException ex) {
 					logger.log("    (could not read: " + ex.getMessage() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
 				}
@@ -1073,6 +1080,26 @@ public final class SkillTestRunner {
 			logger.log("[skilltest] " + baselineId + " stopped; could not read the agent session: " + ex.getMessage()); //$NON-NLS-1$ //$NON-NLS-2$
 		} catch (InterruptedException ex) {
 			logger.log("[skilltest] " + baselineId + " stopped; agent session snapshot interrupted"); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+	}
+
+	/**
+	 * Writes one session export of a stopped trial into its failed-trials folder:
+	 * the root session as {@code <baselineId>.session-export.json} plus its
+	 * {@code final-answer.md}, a subagent session as
+	 * {@code <baselineId>.<agent>-<sessionId>.session-export.json}. Best effort.
+	 */
+	private void saveStoppedExport(java.nio.file.Path target, String name, JsonNode export, boolean withFinalAnswer) {
+		try {
+			String finalAnswer = withFinalAnswer
+					? com.servoy.eclipse.opencode.skilltest.outcome.AcceptanceJudge.lastAssistantText(export)
+					: null;
+			List<String> written = FailedTrialArtifacts.writeTranscript(target, name, export, finalAnswer);
+			if (!written.isEmpty()) {
+				logger.log("  saved " + written + " to " + target); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+		} catch (IOException | RuntimeException ex) {
+			logger.log("  (could not save the session export: " + ex.getMessage() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 	}
 

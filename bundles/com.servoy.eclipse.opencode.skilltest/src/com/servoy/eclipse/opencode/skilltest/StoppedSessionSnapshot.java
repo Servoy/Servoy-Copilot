@@ -154,7 +154,12 @@ final class StoppedSessionSnapshot {
 		}
 		for (JsonNode message : messages) {
 			for (JsonNode part : parts(message)) {
+				// The tool name is in "tool" in older exports and in "name" in the opencode 2.x
+				// export (build 113: no subagent was found, so the hung Reviewer was never logged).
 				String tool = text(part, "tool"); //$NON-NLS-1$
+				if (tool == null) {
+					tool = text(part, "name"); //$NON-NLS-1$
+				}
 				if (!"subagent".equals(tool) && !"task".equals(tool)) { //$NON-NLS-1$ //$NON-NLS-2$
 					continue;
 				}

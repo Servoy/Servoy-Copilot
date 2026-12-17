@@ -122,4 +122,16 @@ class StoppedSessionSnapshotTest {
 				new StoppedSessionSnapshot.SubagentRef("ses_c", "E2E-Tester")), //$NON-NLS-1$ //$NON-NLS-2$
 				StoppedSessionSnapshot.recentSubagents(export, 2));
 	}
+
+	@Test
+	@DisplayName("recentSubagents finds a dispatch whose tool name is in 'name' (the opencode 2.x export, build 113)")
+	void recentSubagentsFromNameField() {
+		// Shape copied from the build 112 batching export: name=subagent, no 'tool' field.
+		String sub = "{'type':'tool','name':'subagent','state':{'status':'completed','input':{'agent':'%s'},'metadata':{'sessionID':'%s','status':'running'}}}"; //$NON-NLS-1$
+		JsonNode export = json("{'messages':[" + message("Orchestrator", 1L, String.join(",", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				String.format(sub, "Developer", "ses_dev"), String.format(sub, "Reviewer", "ses_rev"))) + "]}"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$
+		assertEquals(List.of(new StoppedSessionSnapshot.SubagentRef("ses_dev", "Developer"), //$NON-NLS-1$ //$NON-NLS-2$
+				new StoppedSessionSnapshot.SubagentRef("ses_rev", "Reviewer")), //$NON-NLS-1$ //$NON-NLS-2$
+				StoppedSessionSnapshot.recentSubagents(export, 2));
+	}
 }
