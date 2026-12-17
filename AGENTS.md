@@ -159,7 +159,7 @@ The projects (`tests/`):
 
 - e.g. `com.servoy.eclipse.opencode.ShutdownDiagnostics` is tested by `com.servoy.eclipse.opencode.ShutdownDiagnosticsTest` in `com.servoy.eclipse.opencode.tests`; the integration tests of the opencode bundle are in `com.servoy.eclipse.opencode.integration.tests`, e.g. package `com.servoy.eclipse.opencode.integration`.
 - A unit test sits in the fragment of the bundle that **contains the class under test**, so it reaches package-private members without reflection (a fragment shares the classloader of its own host only).
-- **Unit test with mocks first.** When the code under test reaches OSGi, the workspace or the model (also transitively, e.g. `Activator.getInstance()`, which is `null` outside OSGi), mock that dependency. An integration test is for a complete flow or the bindings between components, never for the behaviour of one class, and uses the public API only. The detailed rules (reflection, structural tests, allowed production changes for testability) are in the SDD skill `sdd-java-eclipse-next` (`phases/test-gen.md`).
+- **Unit test with mocks first.** When the code under test reaches OSGi, the workspace or the model (also transitively, e.g. `Activator.getInstance()`, which is `null` outside OSGi), mock that dependency. An integration test is for a complete flow or the bindings between components, never for the behaviour of one class, and uses the public API only. The detailed rules (reflection, structural tests, allowed production changes for testability) are in the SDD skill `sdd-java-eclipse` (`phases/test-gen.md`).
 - **Selection by annotation:** the build hands every class of a test project to JUnit (`**/*.java`), which runs the classes with Jupiter test annotations; a class name selects nothing. Name a test class after its class with the suffix `Test` (convention). Shared helpers and base classes carry no test annotation.
 - **suite classes are not used**: there are no `@Suite`/`AllXxxTests` aggregator classes - so that they don't go out of date & running a package or the whole project directly executes each test class exactly once.
 - all tests use **JUnit 6 (Jupiter) APIs**; no `plainjunit` / `integrationpde` packages any more (the old layout).
@@ -253,7 +253,7 @@ Within servoy-eclipse, the shared helpers (event-pump utilities, app-server wait
 - No `public` modifier needed on classes/methods.
 - No silent skips (`Assumptions`/`assumeXxx`) - fix setup or fail loudly.
 - `@Test(expected=...)` -> `assertThrows(...)`; `@Rule`/`ExternalResource` -> a JUnit 5 extension registered with `@ExtendWith`.
-- No structural tests (that a class, method, field or modifier exists or has a signature) and no brittle tests (counting tools, methods or parameters): see `sdd-java-eclipse-next` `phases/test-gen.md`. For an MCP server, one invariant test over ALL `@Tool` methods (every tool registered, unique names, a description and `@ToolParam` descriptions) instead of counting them.
+- No structural tests (that a class, method, field or modifier exists or has a signature) and no brittle tests (counting tools, methods or parameters): see `sdd-java-eclipse` `phases/test-gen.md`. For an MCP server, one invariant test over ALL `@Tool` methods (every tool registered, unique names, a description and `@ToolParam` descriptions) instead of counting them.
 
 ### SWT dialog guard (JUnit 5 extension)
 

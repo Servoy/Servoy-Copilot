@@ -7,7 +7,7 @@ handled by the separate `/sdd-angular` command.
 
 ## SDD variant
 
-The Java/Eclipse bundles use the **sdd-java-eclipse-next** shared skill (Eclipse-OSGi/Tycho,
+The Java/Eclipse bundles use the **sdd-java-eclipse** shared skill (Eclipse-OSGi/Tycho,
 the current Java test rules). Invoke it with the `/sdd-java` command. (The Angular `webui`
 frontend uses `sdd-angular` via `/sdd-angular`.)
 
