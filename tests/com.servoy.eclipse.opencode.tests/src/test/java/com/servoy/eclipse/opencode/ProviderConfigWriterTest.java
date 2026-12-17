@@ -70,6 +70,8 @@ class ProviderConfigWriterTest {
 	private Supplier<String> originalSecureStoreReader;
 	/** The {@code -D GENAI_API_KEY} value, restored after every test. */
 	private String savedApiKeyProperty;
+	private java.util.function.Function<String, String> originalKiroEnvReader;
+	private String savedKiroProperty;
 
 	@BeforeEach
 	void saveSeamAndProperty() throws Exception {
@@ -78,10 +80,21 @@ class ProviderConfigWriterTest {
 		// Start every test from a known baseline: the -D property is cleared; the seam
 		// is set per test.
 		System.clearProperty(ProviderConfigWriter.ENV_API_KEY);
+		// Isolate from a real KIRO_API_KEY in the machine environment.
+		originalKiroEnvReader = ProviderConfigWriter.kiroEnvReader;
+		savedKiroProperty = System.getProperty(ProviderConfigWriter.ENV_KIRO_API_KEY);
+		System.clearProperty(ProviderConfigWriter.ENV_KIRO_API_KEY);
+		ProviderConfigWriter.kiroEnvReader = name -> null;
 	}
 
 	@AfterEach
 	void restoreSeamAndProperty() throws Exception {
+		ProviderConfigWriter.kiroEnvReader = originalKiroEnvReader;
+		if (savedKiroProperty == null) {
+			System.clearProperty(ProviderConfigWriter.ENV_KIRO_API_KEY);
+		} else {
+			System.setProperty(ProviderConfigWriter.ENV_KIRO_API_KEY, savedKiroProperty);
+		}
 		setSecureStoreReader(originalSecureStoreReader);
 		if (savedApiKeyProperty == null) {
 			System.clearProperty(ProviderConfigWriter.ENV_API_KEY);
@@ -241,6 +254,40 @@ class ProviderConfigWriterTest {
 			Map<String, String> env = assertDoesNotThrow(ProviderConfigWriter::buildProviderEnvVars);
 			assertEquals("prop-key-abc", env.get(ProviderConfigWriter.ENV_API_KEY), //$NON-NLS-1$
 					"a throwing seam must not break the env-var build; it falls back to -D");
+		}
+	}
+
+	// =======================================================================
+	// KIRO_API_KEY is passed explicitly to the opencode process
+	// =======================================================================
+
+	@Nested
+	class KiroApiKey {
+
+		@Test
+		@DisplayName("KIRO_API_KEY in the IDE environment is passed on explicitly")
+		void envValue_isPassedOn() throws Exception {
+			setSecureStoreReader(() -> null);
+			ProviderConfigWriter.kiroEnvReader = name -> ProviderConfigWriter.ENV_KIRO_API_KEY.equals(name) ? "kiro-env-key" : null; //$NON-NLS-1$
+			Map<String, String> env = ProviderConfigWriter.buildProviderEnvVars();
+			assertEquals("kiro-env-key", env.get(ProviderConfigWriter.ENV_KIRO_API_KEY)); //$NON-NLS-1$
+		}
+
+		@Test
+		@DisplayName("-D KIRO_API_KEY is the fallback when the environment has none")
+		void propertyFallback_isPassedOn() throws Exception {
+			setSecureStoreReader(() -> null);
+			System.setProperty(ProviderConfigWriter.ENV_KIRO_API_KEY, "kiro-prop-key"); //$NON-NLS-1$
+			Map<String, String> env = ProviderConfigWriter.buildProviderEnvVars();
+			assertEquals("kiro-prop-key", env.get(ProviderConfigWriter.ENV_KIRO_API_KEY)); //$NON-NLS-1$
+		}
+
+		@Test
+		@DisplayName("No KIRO_API_KEY anywhere (or blank) ⇒ not in the map")
+		void absent_notInMap() throws Exception {
+			setSecureStoreReader(() -> null);
+			ProviderConfigWriter.kiroEnvReader = name -> "  "; //$NON-NLS-1$
+			assertFalse(ProviderConfigWriter.buildProviderEnvVars().containsKey(ProviderConfigWriter.ENV_KIRO_API_KEY));
 		}
 	}
 

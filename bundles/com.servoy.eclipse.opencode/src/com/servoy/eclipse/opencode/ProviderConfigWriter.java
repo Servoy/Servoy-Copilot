@@ -22,7 +22,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.eclipse.equinox.security.storage.ISecurePreferences;
@@ -54,6 +56,12 @@ public class ProviderConfigWriter {
 
 	/** Name of the environment variable that carries the GenAI API key. */
 	public static final String ENV_API_KEY = "GENAI_API_KEY"; //$NON-NLS-1$
+
+	/** Name of the environment variable that carries the Kiro API key. */
+	public static final String ENV_KIRO_API_KEY = "KIRO_API_KEY"; //$NON-NLS-1$
+
+	/** Seam for reading the process environment, so tests can substitute it. */
+	static Function<String, String> kiroEnvReader = System::getenv;
 
 	/**
 	 * Seam for the secure-store read, so plain-JUnit tests (which have no live
@@ -125,11 +133,33 @@ public class ProviderConfigWriter {
 	 *         {@code GENAI_API_KEY}
 	 */
 	public static Map<String, String> buildProviderEnvVars() {
+		Map<String, String> result = new HashMap<>();
 		String apiKey = getApiKey();
-		if (apiKey == null || apiKey.isBlank()) {
-			return Collections.emptyMap();
+		if (apiKey != null && !apiKey.isBlank()) {
+			result.put(ENV_API_KEY, apiKey);
 		}
-		return Collections.singletonMap(ENV_API_KEY, apiKey);
+		// Pass KIRO_API_KEY explicitly: on macOS a GUI-launched IDE does not always
+		// hand its environment on to the child process, so never rely on inheritance.
+		String kiroKey = getKiroApiKey();
+		if (kiroKey != null) {
+			result.put(ENV_KIRO_API_KEY, kiroKey);
+		}
+		return Collections.unmodifiableMap(result);
+	}
+
+	/**
+	 * Returns the Kiro API key: the {@code KIRO_API_KEY} environment variable of
+	 * the IDE process first, else the {@code -D KIRO_API_KEY} system property.
+	 *
+	 * @return the key, or {@code null} when neither source yields a non-blank value
+	 */
+	public static String getKiroApiKey() {
+		String fromEnv = kiroEnvReader.apply(ENV_KIRO_API_KEY);
+		if (fromEnv != null && !fromEnv.isBlank()) {
+			return fromEnv;
+		}
+		String fromProp = System.getProperty(ENV_KIRO_API_KEY);
+		return (fromProp != null && !fromProp.isBlank()) ? fromProp : null;
 	}
 
 	/**
