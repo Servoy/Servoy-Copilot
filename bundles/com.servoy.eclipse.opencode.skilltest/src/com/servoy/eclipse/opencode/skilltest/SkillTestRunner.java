@@ -947,6 +947,7 @@ public final class SkillTestRunner {
 	 * Saves the agent's session export and its last message for a failed trial, so
 	 * a run that stopped before building anything (a plan or approval gate) can be
 	 * read from the CI artifacts: the session is deleted in the trial's finally.
+	 * The exports of its most recent subagent sessions are saved too.
 	 * Best effort, like {@link #saveFailedTrialScopes}.
 	 */
 	private void saveFailedTrialTranscript(OpencodeHttpClient client, String sessionId, Baseline baseline, int attempt) {
@@ -961,6 +962,20 @@ public final class SkillTestRunner {
 			List<String> written = FailedTrialArtifacts.writeTranscript(target, baseline.id(), export, finalAnswer);
 			logger.log("[skilltest] " + baseline.id() + " failed trial: " //$NON-NLS-1$ //$NON-NLS-2$
 					+ (written.isEmpty() ? "no session transcript to save" : "saved session transcript " + written + " to " + target)); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+			// The subagents' own calls are only in their child sessions, which are deleted with
+			// the trial: without them a Developer failure (build 116, a client launch timeout)
+			// can't be read afterwards. Each one is best effort.
+			for (StoppedSessionSnapshot.SubagentRef sub : StoppedSessionSnapshot.recentSubagents(export,
+					FAILED_TRIAL_SUBAGENTS)) {
+				try {
+					JsonNode subExport = client.getExport(sub.sessionId());
+					String name = baseline.id() + "." + (sub.agent() != null ? sub.agent() : "subagent") + "-" + sub.sessionId(); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+					saveStoppedExport(target, name, subExport, false);
+				} catch (IOException | RuntimeException ex) {
+					logger.log("[skilltest] " + baseline.id() + " failed trial: could not save subagent " + sub.sessionId() //$NON-NLS-1$ //$NON-NLS-2$
+							+ ": " + ex.getMessage()); //$NON-NLS-1$
+				}
+			}
 		} catch (InterruptedException ie) {
 			Thread.currentThread().interrupt();
 		} catch (IOException | RuntimeException ex) {
@@ -1028,6 +1043,9 @@ public final class SkillTestRunner {
 					+ ex.getMessage());
 		}
 	}
+
+	/** How many of the most recent subagent sessions a failed trial saves next to its own export. */
+	private static final int FAILED_TRIAL_SUBAGENTS = 6;
 
 	/** Per-request timeout of the stopped-session snapshot; stays well inside the watchdog's stop grace. */
 	private static final Duration STOPPED_SNAPSHOT_TIMEOUT = Duration.ofSeconds(5);
