@@ -688,7 +688,7 @@ class ServoySolutionServiceTest {
 			when(project.getEditingSolution()).thenReturn(solution);
 			lenient().when(solution.getName()).thenReturn(solutionName);
 			when(project.getEditingFlattenedSolution()).thenReturn(fs);
-			when(fs.getForms(false)).thenReturn(Arrays.asList(forms).iterator());
+			when(fs.getForms(false)).thenAnswer(invocation -> Arrays.asList(forms).iterator());
 			return model;
 		}
 
@@ -734,6 +734,24 @@ class ServoySolutionServiceTest {
 			assertEquals(3, ranked.get(0).tier(), "exact name -> tier 3");
 			assertEquals("mySol", ranked.get(0).module());
 			assertEquals(2, ranked.get(1).tier(), "contains -> tier 2");
+		}
+
+		@Test
+		@DisplayName("equal scores list active-solution forms first, then module forms, each by name, whatever order the flattened solution returns")
+		void rankFormsTieOrderIsFixed() {
+			Form moduleA = form("a_orders", "myModule", null, false, Boolean.FALSE);
+			Form activeZ = form("z_orders", "mySol", null, false, Boolean.FALSE);
+			Form activeB = form("b_orders", "mySol", null, false, Boolean.FALSE);
+			Form moduleC = form("c_orders", "myModule", null, false, Boolean.FALSE);
+			ServoySolutionService service = serviceWith(modelWithFlatForms("mySol", moduleC, activeZ, moduleA, activeB));
+
+			List<String> ranked = service.rankForms("orders").stream().map(c -> c.form().getName()).toList();
+			assertEquals(List.of("b_orders", "z_orders", "a_orders", "c_orders"), ranked,
+				"all four tie on tier 2; active solution first, then module, each by name");
+
+			String out = service.findForm("orders");
+			assertTrue(out.indexOf("## b_orders") < out.indexOf("## z_orders") && out.indexOf("## z_orders") < out.indexOf("## a_orders")
+				&& out.indexOf("## a_orders") < out.indexOf("## c_orders"), "findForm uses the same tie order; got: " + out);
 		}
 	}
 

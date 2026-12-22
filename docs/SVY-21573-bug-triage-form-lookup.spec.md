@@ -480,7 +480,9 @@ Built: Increment A (`getFormInteractiveElements`) and Increment B (`locateForm`,
 
 - **`locateForm.includeElements` is a `Boolean`**, not a `boolean`. `ToolExecutor` turns an omitted primitive into `false`, so a primitive broke the documented default. `null` now means `true`.
 - **Reachability in `locateForm`.** `unknownForm` from `describeReachability` is mapped to `unreachable`, because the graph only knows forms that appear in an edge and a form resolved from the solution exists by definition. Found by running the tool against an edge-less form.
-- **Form collection.** `ServoySolutionService.collectCandidates` reads `getEditingFlattenedSolution().getForms(false)` (AGENTS section 1c) instead of looping over the active solution and its modules. The order across modules is not pinned by a test; the tie order inside one solution is.
+- **Form collection.** `ServoySolutionService.collectCandidates` reads `getEditingFlattenedSolution().getForms(false)` (AGENTS section 1c) instead of looping over the active solution and `getModulesOfActiveProject()`. Two consequences, both decided after the second peer review:
+  - **Import-hook modules are left out on purpose.** `getModulesOfActiveProject()` also added import-hook modules; the flattened solution does not. Import hooks run during a solution import and are not part of the running application, so a user does not report a bug on their screens. `findForm`, `rankForms` and `locateForm` therefore no longer list import-hook forms. This is a behaviour change of the existing `findForm` tool.
+  - **Ties have a fixed order.** The flattened solution iterates its forms in hash order, so `collectCandidates` sorts the matches first: active-solution forms, then module forms, each by name (case-insensitive). The stable score sorts in `findForm` and `rankForms` keep that order for equal scores. Covered by `ServoySolutionServiceTest.FindAndRankForms.rankFormsTieOrderIsFixed`.
 - **Handler keys live inside the web component `json`** (for example `json.onActionMethodID`), not as top-level keys of the item. The tool reads `json`.
 
 ### 9.2 The unverified API facts of 2.3, as resolved

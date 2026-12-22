@@ -9,6 +9,7 @@
 package com.servoy.eclipse.developer.mcp.services;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 
@@ -193,8 +194,8 @@ public class ServoySolutionService
 	/**
 	 * Returns forms matching the query, best first, with the structured relevance: tier 3 = exact name/title,
 	 * 2 = name/title contains, 1 = datasource/comment contains, 0 = matched on individual words only. Sorted by
-	 * (tier, wordMatches) descending; equal pairs keep the solution/module order. A blank query returns all forms
-	 * (tier 0). Returns an empty list when there is no active solution.
+	 * (tier, wordMatches) descending; equal pairs list the active solution's forms first, then the module forms, each
+	 * by name. A blank query returns all forms (tier 0). Returns an empty list when there is no active solution.
 	 */
 	public List<FormCandidate> rankForms(String query)
 	{
@@ -215,7 +216,12 @@ public class ServoySolutionService
 		return byTier != 0 ? byTier : Integer.compare(b.wordMatches(), a.wordMatches());
 	}
 
-	/** All matching forms of the active solution and its modules, in collection order (not sorted). */
+	/**
+	 * All matching forms of the active solution and its modules (the editing flattened solution; import-hook modules are
+	 * left out on purpose, they are not part of the running application). Not sorted by score, but in a fixed base order
+	 * that the stable score sorts keep for equal scores: active-solution forms first, then module forms, each by name.
+	 * The flattened solution iterates its forms in hash order, so without this the order of ties would be arbitrary.
+	 */
 	private List<FormCandidate> collectCandidates(ServoyProject servoyProject, String queryLower)
 	{
 		List<Form> allForms = new ArrayList<>();
@@ -233,6 +239,9 @@ public class ServoySolutionService
 				matched.add(new FormCandidate(form, getSolutionName(form), score[TIER], score[WORD_MATCHES]));
 			}
 		}
+		String activeSolutionName = servoyProject.getEditingSolution().getName();
+		matched.sort(Comparator.comparing((FormCandidate c) -> !c.module().equals(activeSolutionName))
+			.thenComparing(c -> c.form().getName(), String.CASE_INSENSITIVE_ORDER));
 		return matched;
 	}
 
