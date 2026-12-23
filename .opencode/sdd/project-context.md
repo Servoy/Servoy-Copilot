@@ -187,10 +187,11 @@ by package or by name, there are no `@Suite`/`AllXxxTests` classes, and nothing 
   only after the mock version was written and failed.
 - Put test classes in the **same package as the class under test** so package-private members
   are reachable without reflection (the `.tests` fragment shares the host classloader).
-- Make production code testable: package-private constructor/factory for constructor injection
-  of mocks, a package-private/`protected` seam for statics, or package-private visibility on the
-  member. This small behaviour-preserving production change is **allowed and preferred**; do not
-  ask first. Narrowest visibility only, never `public` just for a test.
+- Make production code testable with the closed list of the skill's test-gen phase, and only that:
+  a NEW package-private constructor/factory for constructor injection of mocks, a NEW
+  package-private/`protected` seam method for statics, or a `private` member made package-private
+  when the test cannot reach the code through the public method. These need no approval; anything
+  else (moving logic into a new method, a changed signature) stop and ask. Never `public` just for a test.
 - Reflection is the last resort and **never to set `final` fields**. Justify any remaining
   reflective helper in a comment. An integration test never uses reflection or package-private access.
 - **No structural tests** (that a class, method, field or modifier exists or has a signature) and
