@@ -36,6 +36,7 @@ import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.IWorkspaceRunnable;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
@@ -168,7 +169,7 @@ public class ServoyDevServer {
 	 * default implementation is behaviour-preserving (it returns the real active model), so the
 	 * integration tests and runtime are unaffected.
 	 */
-	protected IDeveloperServoyModel getServoyModel() {
+	IDeveloperServoyModel getServoyModel() {
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 
@@ -181,15 +182,24 @@ public class ServoyDevServer {
 	 * {@code getServer(...)} returns a mocked {@code IServerInternal}) and drive those branches
 	 * without a running application server. Behaviour-preserving default.
 	 */
-	protected com.servoy.j2db.persistence.IServerManagerInternal getServerManager() {
+	com.servoy.j2db.persistence.IServerManagerInternal getServerManager() {
 		return ApplicationServerRegistry.get().getServerManager();
+	}
+
+	com.servoy.eclipse.model.repository.EclipseRepository getRepository() {
+		return (com.servoy.eclipse.model.repository.EclipseRepository) ApplicationServerRegistry.get()
+				.getDeveloperRepository();
+	}
+
+	IWorkspace getWorkspace() {
+		return ResourcesPlugin.getWorkspace();
 	}
 
 	/**
 	 * Seam over the artifact creation service used by createForm, createRelation and createValueList, so a
 	 * plain-JUnit test can override it with a Mockito-mocked service. Behaviour-preserving default (SVY-21842).
 	 */
-	protected ServoyArtifactCreationService getArtifactService() {
+	ServoyArtifactCreationService getArtifactService() {
 		return artifactService;
 	}
 
@@ -211,15 +221,15 @@ public class ServoyDevServer {
 		IDeveloperServoyModel model = getServoyModel();
 		IProject resourcesProject = resolveOrCreateResourcesProject(model);
 
-		ResourcesPlugin.getWorkspace().run((IWorkspaceRunnable) monitor -> {
+		getWorkspace().run((IWorkspaceRunnable) monitor -> {
 
 			if (!resourcesProject.isOpen())
 				resourcesProject.open(monitor);
 
 			// Solution project - natures + builders only, no Servoy structural files
-			IProject sol = ResourcesPlugin.getWorkspace().getRoot().getProject(solutionName);
+			IProject sol = getWorkspace().getRoot().getProject(solutionName);
 			if (!sol.exists()) {
-				IProjectDescription d = ResourcesPlugin.getWorkspace().newProjectDescription(solutionName);
+				IProjectDescription d = getWorkspace().newProjectDescription(solutionName);
 				d.setNatureIds(new String[] { "com.servoy.eclipse.core.ServoyProject",
 						"org.eclipse.dltk.javascript.core.nature" });
 				ICommand sc = d.newCommand();
@@ -274,14 +284,14 @@ public class ServoyDevServer {
 		// 3. Create a new resources project
 		String resName = "resources";
 		int counter = 1;
-		while (ResourcesPlugin.getWorkspace().getRoot().getProject(resName).exists()) {
+		while (getWorkspace().getRoot().getProject(resName).exists()) {
 			resName = "resources" + counter++;
 		}
 		final String finalResName = resName;
 		IProject[] created = new IProject[1];
-		ResourcesPlugin.getWorkspace().run((IWorkspaceRunnable) monitor -> {
-			IProject res = ResourcesPlugin.getWorkspace().getRoot().getProject(finalResName);
-			IProjectDescription d = ResourcesPlugin.getWorkspace().newProjectDescription(finalResName);
+		getWorkspace().run((IWorkspaceRunnable) monitor -> {
+			IProject res = getWorkspace().getRoot().getProject(finalResName);
+			IProjectDescription d = getWorkspace().newProjectDescription(finalResName);
 			res.create(d, monitor);
 			res.open(monitor);
 			IProjectDescription d2 = res.getDescription();
@@ -350,10 +360,10 @@ public class ServoyDevServer {
 	}
 
 	/**
-	 * Copies the default NG web packages into the new solution's ng_web_packages folder. Protected seam so a
+	 * Copies the default NG web packages into the new solution's ng_web_packages folder. Seam so a
 	 * plain-JUnit test can observe whether it is invoked without touching the ui Activator state on disk.
 	 */
-	protected void copyNgPackages(IFolder ngFolder, org.eclipse.core.runtime.IProgressMonitor monitor)
+	void copyNgPackages(IFolder ngFolder, org.eclipse.core.runtime.IProgressMonitor monitor)
 			throws CoreException {
 		// Read directly from wizardpackages/ on disk - the source of truth populated at
 		// Servoy Developer startup.
@@ -910,7 +920,7 @@ public class ServoyDevServer {
 		boolean moduleLike = isModuleLike(type);
 
 		try {
-			IProject existing = ResourcesPlugin.getWorkspace().getRoot().getProject(solutionName);
+			IProject existing = getWorkspace().getRoot().getProject(solutionName);
 			if (existing.exists()) {
 				if (moduleLike) {
 					// decided on the requested type: a module (or import hook) is never activated (SVY-21842)
@@ -1070,8 +1080,7 @@ public class ServoyDevServer {
 				parentSolution.setModulesNames(moduleName);
 			}
 
-			com.servoy.eclipse.model.repository.EclipseRepository repository = (com.servoy.eclipse.model.repository.EclipseRepository) ApplicationServerRegistry
-					.get().getDeveloperRepository();
+			com.servoy.eclipse.model.repository.EclipseRepository repository = getRepository();
 			parentProject.saveEditingSolutionNodes(new IPersist[] { parentSolution }, true);
 			repository.updateRootObject(parentSolution);
 
@@ -1106,8 +1115,7 @@ public class ServoyDevServer {
 
 	private void createSolutionArtifacts(String solutionName, int solutionType, boolean addDefaultTheme)
 			throws RepositoryException {
-		com.servoy.eclipse.model.repository.EclipseRepository repository = (com.servoy.eclipse.model.repository.EclipseRepository) com.servoy.j2db.server.shared.ApplicationServerRegistry
-				.get().getDeveloperRepository();
+		com.servoy.eclipse.model.repository.EclipseRepository repository = getRepository();
 
 		Solution solution = (Solution) repository.createNewRootObject(solutionName, IRepository.SOLUTIONS);
 		solution.setSolutionType(solutionType);
@@ -2861,7 +2869,7 @@ public class ServoyDevServer {
 	 * createPermission/setFormSecurityAccess) with a mocked user manager, without a running
 	 * application server. Behaviour-preserving default.
 	 */
-	protected String getSecurityClientId() {
+	String getSecurityClientId() {
 		return ApplicationServerRegistry.get().getClientId();
 	}
 

@@ -28,13 +28,11 @@ import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.util.DataSourceUtils;
 
 /**
- * Unit tests for the private, scheme-aware {@code correctDataSource(String)}
+ * Unit tests for the package-private, scheme-aware {@code correctDataSource(String)}
  * helper of {@link ServoyArtifactCreationService} (SVY-21564).
  * <p>
  * {@code correctDataSource} is pure string logic with no Eclipse/Servoy runtime
- * dependency, so it is exercised directly via reflection
- * ({@code getDeclaredMethod} + {@code setAccessible(true)}), following the
- * pattern of {@link TestFileServiceReflectionTest}. The matrix mirrors the
+ * dependency, so it is called directly. The matrix mirrors the
  * spec's acceptance criteria: {@code db:/}, bare {@code server/table},
  * {@code mem:} and {@code view:} datasources, plus the blank/null and malformed
  * error paths.

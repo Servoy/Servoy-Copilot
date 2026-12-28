@@ -250,7 +250,7 @@ public class BearerTokenAuthenticationFilter extends HttpServlet implements Filt
 	 * does not qualify.
 	 * </p>
 	 */
-	protected boolean isServoyInternalUser()
+	boolean isServoyInternalUser()
 	{
 		try
 		{
@@ -298,7 +298,7 @@ public class BearerTokenAuthenticationFilter extends HttpServlet implements Filt
 	 * {@code -D GENAI_API_KEY} fallback), so a plain-JUnit test can supply the key without touching the static state of
 	 * another bundle. Behaviour-preserving default.
 	 */
-	protected String getApiKey()
+	String getApiKey()
 	{
 		return com.servoy.eclipse.opencode.ProviderConfigWriter.getApiKey();
 	}

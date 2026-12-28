@@ -112,7 +112,7 @@ public class DebugInspectionService
 	 * {@link ILaunch} carrying mocked {@link IDebugTarget}/{@link IThread} trees and exercise this service's own rendering,
 	 * formatting and guard logic without a live debug session; production resolves the real launches from {@link DebugPlugin}.
 	 */
-	protected ILaunch[] getLaunches()
+	ILaunch[] getLaunches()
 	{
 		ILaunchManager mgr = DebugPlugin.getDefault() != null ? DebugPlugin.getDefault().getLaunchManager() : null;
 		return mgr != null ? mgr.getLaunches() : new ILaunch[0];
@@ -122,7 +122,7 @@ public class DebugInspectionService
 	 * Returns the active developer Servoy model. Isolated as a seam so unit tests can inject a stub/mock model and exercise this
 	 * service's own file-resolution logic without a live workbench; production resolves the real model from {@link ServoyModelManager}.
 	 */
-	protected IDeveloperServoyModel getServoyModel()
+	IDeveloperServoyModel getServoyModel()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
@@ -452,10 +452,10 @@ public class DebugInspectionService
 	}
 
 	/**
-	 * Sleeps {@code ms} milliseconds. Isolated as a {@code protected} seam so unit tests driving the resume/step re-observation loops can
+	 * Sleeps {@code ms} milliseconds. Isolated as a seam so unit tests driving the resume/step re-observation loops can
 	 * override it to a no-op and never block on real time; production delegates to {@link Thread#sleep(long)}.
 	 */
-	protected void sleep(long ms)
+	void sleep(long ms)
 	{
 		try
 		{
@@ -468,21 +468,21 @@ public class DebugInspectionService
 	}
 
 	/**
-	 * The resume/step transition deadline window, in milliseconds. Isolated as a {@code protected} seam so a unit test can shrink it to
+	 * The resume/step transition deadline window, in milliseconds. Isolated as a seam so a unit test can shrink it to
 	 * zero and let the re-observation loops exit immediately when they would otherwise spin to the deadline (the "ran on / returned"
 	 * paths); production returns {@link #TRANSITION_TIMEOUT_MS}.
 	 */
-	protected long transitionTimeoutMs()
+	long transitionTimeoutMs()
 	{
 		return TRANSITION_TIMEOUT_MS;
 	}
 
 	/**
 	 * The grace window a step must stay not-suspended before it is treated as a return/resume, in milliseconds. Isolated as a
-	 * {@code protected} seam so a unit test can shrink it to zero and resolve the "stepped out / returned" path without real waiting;
+	 * seam so a unit test can shrink it to zero and resolve the "stepped out / returned" path without real waiting;
 	 * production returns {@link #STEP_RETURN_GRACE_MS}.
 	 */
-	protected long stepReturnGraceMs()
+	long stepReturnGraceMs()
 	{
 		return STEP_RETURN_GRACE_MS;
 	}
@@ -1152,7 +1152,7 @@ public class DebugInspectionService
 		}
 	}
 
-	protected boolean hasAnyDebugTarget()
+	boolean hasAnyDebugTarget()
 	{
 		for (ILaunch launch : getLaunches())
 		{
@@ -1273,11 +1273,11 @@ public class DebugInspectionService
 
 	/**
 	 * Walks every launch's debug targets and returns the first thread that reports {@link IThread#isSuspended()}, or {@code null} when
-	 * nothing is suspended. Isolated as a {@code protected} seam so unit tests can override it to hand back a crafted suspended
+	 * nothing is suspended. Isolated as a seam so unit tests can override it to hand back a crafted suspended
 	 * {@link IScriptThread} (and, for resume/step re-observation, a sequence of return values) and exercise the success paths of
 	 * resume/step/eval/setVariable without a live debug session; production walks the real launches via the {@link #getLaunches()} seam.
 	 */
-	protected IThread findFirstSuspendedThread()
+	IThread findFirstSuspendedThread()
 	{
 		try
 		{

@@ -43,13 +43,13 @@ import com.servoy.j2db.util.DataSourceUtils;
 @McpServer(name = "servoy-i18n")
 public class ServoyI18nServer {
 	/**
-	 * Returns the active developer Servoy model. Extracted as a protected seam so
+	 * Returns the active developer Servoy model. Extracted as a seam so
 	 * plain-JUnit unit tests can override it with a Mockito mock and drive this
 	 * server's own validation/guard/formatting branches without a running
 	 * workbench (the static {@code ServoyModelManager} initializer is not usable
 	 * outside the PDE/OSGi container).
 	 */
-	protected IDeveloperServoyModel getServoyModel() {
+	IDeveloperServoyModel getServoyModel() {
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 

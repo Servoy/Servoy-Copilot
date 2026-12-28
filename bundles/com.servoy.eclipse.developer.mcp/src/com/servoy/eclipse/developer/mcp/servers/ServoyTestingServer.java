@@ -104,7 +104,7 @@ public class ServoyTestingServer
 	 * Seam over the static {@link ServoyModelManager} model lookup so unit tests
 	 * can substitute a mock {@link com.servoy.eclipse.core.IDeveloperServoyModel}.
 	 */
-	protected com.servoy.eclipse.core.IDeveloperServoyModel getServoyModel()
+	com.servoy.eclipse.core.IDeveloperServoyModel getServoyModel()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
@@ -113,7 +113,7 @@ public class ServoyTestingServer
 	 * Seam over the test discovery service so unit tests can supply the discovered spec base names without a
 	 * workspace.
 	 */
-	protected CypressTestDiscoveryService getTestDiscovery()
+	CypressTestDiscoveryService getTestDiscovery()
 	{
 		return testDiscovery;
 	}

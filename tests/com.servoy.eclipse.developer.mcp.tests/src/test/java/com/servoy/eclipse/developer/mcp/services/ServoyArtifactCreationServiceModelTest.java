@@ -75,15 +75,12 @@ import com.servoy.j2db.util.UUID;
  * servoy-eclipse and in the {@code CreateArtifactsIntegrationTest} happy-path).
  * </p>
  * <p>
- * <b>What stays integration.</b> The {@code .dbi}/table lookups that go through
- * the static {@code ServoyModelFinder.getServoyModel()} (column-mapping on
- * {@code db:/} relations, {@code createFormWithFields}'s real column walk,
- * {@code ensureDbiForDataSource}) are not seamed and need the live app server -
- * so success here uses {@code mem:}/null datasources that skip those statics,
- * and the full table-backed paths are left to the integration suite. The
+ * <b>Tables.</b> Tests that need a {@code db:/} table override the
+ * {@code lookupTable} seam (see {@code serviceWithTables}); the real tables of
+ * the app server are left to the integration suite. The
  * {@code AiBridge.applyEventMethod} wiring is a static the form success path
  * does not reach unless an event is requested, so the event tests use the
- * resolve-or-create skeleton helper directly (reflection) rather than the full
+ * package-private resolve-or-create skeleton helper directly rather than the full
  * {@code createForm} events loop.
  * </p>
  *
@@ -100,6 +97,23 @@ class ServoyArtifactCreationServiceModelTest {
 			@Override
 			protected IDeveloperServoyModel getServoyModel() {
 				return model;
+			}
+		};
+	}
+
+	/** A service whose model is the mock and whose table lookup answers from {@code tables} (absent key = not found). */
+	private static ServoyArtifactCreationService serviceWithTables(IDeveloperServoyModel model, Map<String, ITable> tables,
+		boolean lookupThrows) {
+		return new ServoyArtifactCreationService() {
+			@Override
+			protected IDeveloperServoyModel getServoyModel() {
+				return model;
+			}
+
+			@Override
+			protected ITable lookupTable(String ds) {
+				if (lookupThrows) throw new IllegalStateException("boom");
+				return tables.get(ds);
 			}
 		};
 	}
@@ -446,23 +460,6 @@ class ServoyArtifactCreationServiceModelTest {
 
 	@Nested
 	class MissingTableWarning {
-		/** A service whose model is the mock and whose table lookup answers from {@code tables} (absent key = not found). */
-		private ServoyArtifactCreationService serviceWithTables(IDeveloperServoyModel model, Map<String, ITable> tables,
-			boolean lookupThrows) {
-			return new ServoyArtifactCreationService() {
-				@Override
-				protected IDeveloperServoyModel getServoyModel() {
-					return model;
-				}
-
-				@Override
-				protected ITable lookupTable(String ds) {
-					if (lookupThrows) throw new IllegalStateException("boom");
-					return tables.get(ds);
-				}
-			};
-		}
-
 		private ServoyProject projectCreatingValueList(ValueList created) throws Exception {
 			Solution solution = mock(Solution.class);
 			doReturn(created).when(solution).createNewValueList(any(), anyString());
@@ -604,7 +601,7 @@ class ServoyArtifactCreationServiceModelTest {
 	}
 
 	// -----------------------------------------------------------------------
-	// private helpers via reflection (no visibility widening)
+	// package-private helpers
 	// -----------------------------------------------------------------------
 
 	@Nested
@@ -902,17 +899,8 @@ class ServoyArtifactCreationServiceModelTest {
 			doReturn(columnType).when(column).getColumnType();
 			ITable table = mock(ITable.class);
 			doReturn(java.util.List.of(column)).when(table).getColumns();
-			com.servoy.eclipse.model.extensions.IDataSourceManager dsm = mock(com.servoy.eclipse.model.extensions.IDataSourceManager.class);
-			doReturn(table).when(dsm).getDataSource("db:/srv/t");
-			com.servoy.eclipse.model.extensions.IServoyModel finderModel = mock(com.servoy.eclipse.model.extensions.IServoyModel.class);
-			doReturn(dsm).when(finderModel).getDataSourceManager();
 
-			String result;
-			try (org.mockito.MockedStatic<com.servoy.eclipse.model.ServoyModelFinder> finder = org.mockito.Mockito
-				.mockStatic(com.servoy.eclipse.model.ServoyModelFinder.class)) {
-				finder.when(com.servoy.eclipse.model.ServoyModelFinder::getServoyModel).thenReturn(finderModel);
-				result = serviceWith(model).createFormWithFields("f", "db:/srv/t", "css", null, "mod");
-			}
+			String result = serviceWithTables(model, Map.of("db:/srv/t", table), false).createFormWithFields("f", "db:/srv/t", "css", null, "mod");
 
 			verify(moduleSolution).createNewForm(any(), any(), eq("f"), eq("db:/srv/t"), eq(true), any());
 			verify(activeSolution, never()).createNewForm(any(), any(), anyString(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());

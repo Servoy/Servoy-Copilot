@@ -301,13 +301,13 @@ public class IdeStateService
 	// --- Seams (overridable for unit testing; default impls reach the real Eclipse statics) ---
 
 	/** Console manager seam. Default returns the live {@link ConsolePlugin} console manager. */
-	protected IConsoleManager getConsoleManager()
+	IConsoleManager getConsoleManager()
 	{
 		return ConsolePlugin.getDefault().getConsoleManager();
 	}
 
 	/** Active editor seam. Default resolves the real active workbench editor. */
-	protected Optional<IEditorPart> getActiveEditor()
+	Optional<IEditorPart> getActiveEditor()
 	{
 		return Optional.ofNullable(PlatformUI.getWorkbench())
 			.map(IWorkbench::getActiveWorkbenchWindow)
@@ -316,25 +316,25 @@ public class IdeStateService
 	}
 
 	/** Workspace root seam. Default returns the live workspace root. */
-	protected IResource getWorkspaceRoot()
+	IResource getWorkspaceRoot()
 	{
 		return ResourcesPlugin.getWorkspace().getRoot();
 	}
 
 	/** Project lookup seam. Default resolves the project from the live workspace root. */
-	protected IProject getProject(String projectName)
+	IProject getProject(String projectName)
 	{
 		return ResourcesPlugin.getWorkspace().getRoot().getProject(projectName);
 	}
 
 	/** Marker retrieval seam. Default delegates to {@link IResource#findMarkers}. */
-	protected IMarker[] findMarkers(IResource scope) throws CoreException
+	IMarker[] findMarkers(IResource scope) throws CoreException
 	{
 		return scope.findMarkers(IMarker.PROBLEM, true, IResource.DEPTH_INFINITE);
 	}
 
 	/** Auto-build join seam. Default blocks on the real auto-build job family. */
-	protected void joinAutoBuild()
+	void joinAutoBuild()
 	{
 		try
 		{

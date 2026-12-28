@@ -74,7 +74,7 @@ public class FormNavigationGraphService {
 	 * live {@code ServoyModelManager} singleton. The default implementation returns the
 	 * real active model; overriding it never changes runtime behaviour.
 	 */
-	protected IDeveloperServoyModel getServoyModel() {
+	IDeveloperServoyModel getServoyModel() {
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 

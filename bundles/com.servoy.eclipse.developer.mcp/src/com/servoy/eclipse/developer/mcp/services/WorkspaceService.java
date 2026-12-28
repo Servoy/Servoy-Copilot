@@ -896,7 +896,7 @@ public class WorkspaceService
 	 * tests can supply a mocked {@link IWorkspaceRoot} and drive the file-reading/range/outline logic
 	 * without a running Eclipse workspace. The default implementation returns the live workspace root.
 	 */
-	protected IWorkspaceRoot getWorkspaceRoot()
+	IWorkspaceRoot getWorkspaceRoot()
 	{
 		return ResourcesPlugin.getWorkspace().getRoot();
 	}

@@ -252,7 +252,7 @@ public class PersistDuplicateService {
 	 * substitute a mocked {@link IDeveloperServoyModel}. Mirrors the
 	 * {@code getServoyModel()} seam on {@code ServoyDevServer}/{@code CodeAnalysisService}.
 	 */
-	protected IDeveloperServoyModel getServoyModel() {
+	IDeveloperServoyModel getServoyModel() {
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 

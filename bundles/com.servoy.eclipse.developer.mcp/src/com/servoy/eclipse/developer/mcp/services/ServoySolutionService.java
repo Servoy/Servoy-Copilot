@@ -45,7 +45,7 @@ public class ServoySolutionService
 	 * ranking/scoring, result formatting) without a live workbench; production
 	 * resolves the real model from {@link ServoyModelManager}.
 	 */
-	protected IDeveloperServoyModel getServoyModel()
+	IDeveloperServoyModel getServoyModel()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}

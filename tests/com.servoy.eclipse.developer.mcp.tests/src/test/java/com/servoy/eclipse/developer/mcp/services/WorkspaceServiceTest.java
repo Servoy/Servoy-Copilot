@@ -396,14 +396,10 @@ class WorkspaceServiceTest {
 			org.eclipse.core.resources.IWorkspace workspace = mock(org.eclipse.core.resources.IWorkspace.class);
 			when(workspace.validateEdit(any(IFile[].class), any()))
 				.thenReturn(new org.eclipse.core.runtime.Status(org.eclipse.core.runtime.IStatus.ERROR, "test", "checked out by someone else"));
+			when(file.getWorkspace()).thenReturn(workspace);
 
-			try (org.mockito.MockedStatic<org.eclipse.core.resources.ResourcesPlugin> plugin =
-				org.mockito.Mockito.mockStatic(org.eclipse.core.resources.ResourcesPlugin.class)) {
-				plugin.when(org.eclipse.core.resources.ResourcesPlugin::getWorkspace).thenReturn(workspace);
-
-				RuntimeException refused = assertThrows(RuntimeException.class, () -> replaceInFile(file, "foo", "bar"));
-				assertTrue(refused.getMessage().contains("checked out by someone else"), refused.getMessage());
-			}
+			RuntimeException refused = assertThrows(RuntimeException.class, () -> replaceInFile(file, "foo", "bar"));
+			assertTrue(refused.getMessage().contains("checked out by someone else"), refused.getMessage());
 			verify(file, times(0)).setContents((java.io.InputStream) any(), eqForce(), (org.eclipse.core.runtime.IProgressMonitor) any());
 		}
 

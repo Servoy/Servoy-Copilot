@@ -402,7 +402,7 @@ public class JSUnitRunnerService
 	}
 
 	/** Seam: the prompt suppressor used around each launch, shared by all runs. */
-	protected LaunchPromptSuppressor getLaunchPromptSuppressor()
+	private LaunchPromptSuppressor getLaunchPromptSuppressor()
 	{
 		return SharedLaunchPrompts.INSTANCE;
 	}
@@ -414,13 +414,13 @@ public class JSUnitRunnerService
 	}
 
 	/** Seam: the active project (a plain unit test cannot load {@link ServoyModelManager}). */
-	protected ServoyProject getActiveProject()
+	ServoyProject getActiveProject()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
 	}
 
 	/** Seam: the active solution and its modules, whose error markers the launch would have prompted about. */
-	protected ServoyProject[] getProjectsToCheckForErrors()
+	ServoyProject[] getProjectsToCheckForErrors()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel().getModulesOfActiveProject();
 	}
@@ -432,7 +432,7 @@ public class JSUnitRunnerService
 	 * @return a note listing the error markers of the active solution and its modules, or
 	 *         {@code null} when there are none (or they cannot be read)
 	 */
-	protected String errorMarkerNote()
+	String errorMarkerNote()
 	{
 		try
 		{

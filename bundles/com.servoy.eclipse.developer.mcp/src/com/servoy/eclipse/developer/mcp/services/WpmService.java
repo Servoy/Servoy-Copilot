@@ -33,7 +33,7 @@ public class WpmService
 	 * Extracted so unit tests can supply a crafted package list and exercise this service's own
 	 * filtering/scoring/dependency/"not found" logic without a live WPM backend, workbench or network.
 	 */
-	protected JSONArray fetchAllPackages() throws Exception
+	JSONArray fetchAllPackages() throws Exception
 	{
 		return GetAllInstalledPackages.getAllInstalledPackages(false, true);
 	}

@@ -53,7 +53,7 @@ public class ProjectService
 	 * The default implementation returns the real running workspace root, so
 	 * runtime and the integration tests are unaffected.
 	 */
-	protected IWorkspaceRoot getWorkspaceRoot()
+	IWorkspaceRoot getWorkspaceRoot()
 	{
 		return ResourcesPlugin.getWorkspace().getRoot();
 	}

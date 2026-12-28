@@ -36,7 +36,7 @@ public class MenuService
 	 * recursive menu-item helpers) without a live workbench; production resolves
 	 * the real model from {@link ServoyModelManager}.
 	 */
-	protected IDeveloperServoyModel getServoyModel()
+	IDeveloperServoyModel getServoyModel()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}

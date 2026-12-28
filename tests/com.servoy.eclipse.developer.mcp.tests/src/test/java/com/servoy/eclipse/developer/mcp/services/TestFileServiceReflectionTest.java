@@ -22,11 +22,9 @@ import org.junit.jupiter.api.Test;
 import com.servoy.eclipse.developer.mcp.services.TestFileService;
 
 /**
- * Layer 1 unit tests for the private string-manipulation methods of {@link TestFileService}.
+ * Layer 1 unit tests for the package-private string-manipulation methods of {@link TestFileService}.
  * <p>
  * All methods under test are pure Java/string logic with no Eclipse or Servoy dependencies.
- * Access is via reflection ({@code setAccessible(true)}) to avoid requiring a production
- * code refactoring just to expose them for testing.
  * <p>
  * These tests cover the core algorithms of the unit test assistant:
  * <ul>

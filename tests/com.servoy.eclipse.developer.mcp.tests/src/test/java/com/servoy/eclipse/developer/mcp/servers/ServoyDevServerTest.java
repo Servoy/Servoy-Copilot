@@ -46,7 +46,6 @@ import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.IWorkspaceRunnable;
-import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.dltk.compiler.problem.DefaultProblem;
 import org.junit.jupiter.api.DisplayName;
@@ -77,8 +76,6 @@ import com.servoy.eclipse.ui.views.solutionexplorer.actions.CreateMediaWebAppMan
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.server.shared.ApplicationServerRegistry;
-import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.UUID;
 
 /**
@@ -239,6 +236,8 @@ class ServoyDevServerTest
 		private static class ModelServer extends ServoyDevServer
 		{
 			private final IDeveloperServoyModel model;
+			IWorkspace workspace;
+			EclipseRepository repository;
 
 			ModelServer(IDeveloperServoyModel model)
 			{
@@ -249,6 +248,18 @@ class ServoyDevServerTest
 			protected IDeveloperServoyModel getServoyModel()
 			{
 				return model;
+			}
+
+			@Override
+			IWorkspace getWorkspace()
+			{
+				return workspace;
+			}
+
+			@Override
+			EclipseRepository getRepository()
+			{
+				return repository;
 			}
 		}
 
@@ -286,20 +297,17 @@ class ServoyDevServerTest
 			EclipseRepository repository = mock(EclipseRepository.class);
 			Solution created = mock(Solution.class);
 			when(repository.createNewRootObject(anyString(), eq(IRepository.SOLUTIONS))).thenReturn(created);
-			IApplicationServerSingleton registry = mock(IApplicationServerSingleton.class);
-			when(registry.getDeveloperRepository()).thenReturn(repository);
 
 			// CreateMediaWebAppManifest.getIcon() reads the icon through com.servoy.eclipse.ui.Activator, which is
 			// null in the plain surefire run (no OSGi), so its statics are mocked too (the media are mocks anyway)
-			try (MockedStatic<ResourcesPlugin> resourcesPlugin = mockStatic(ResourcesPlugin.class);
-				MockedStatic<ApplicationServerRegistry> appServer = mockStatic(ApplicationServerRegistry.class);
-				MockedStatic<CreateMediaWebAppManifest> webAppManifest = mockStatic(CreateMediaWebAppManifest.class))
+			ModelServer server = new ModelServer(model);
+			server.workspace = workspace;
+			server.repository = repository;
+			try (MockedStatic<CreateMediaWebAppManifest> webAppManifest = mockStatic(CreateMediaWebAppManifest.class))
 			{
-				resourcesPlugin.when(ResourcesPlugin::getWorkspace).thenReturn(workspace);
-				appServer.when(ApplicationServerRegistry::get).thenReturn(registry);
 				webAppManifest.when(CreateMediaWebAppManifest::getIcon).thenReturn(new byte[0]);
 				webAppManifest.when(() -> CreateMediaWebAppManifest.createManifest(anyString())).thenReturn(new byte[0]);
-				return new ModelServer(model).createSolution("sol_under_test", solutionType, "false", addDefaultTheme, null);
+				return server.createSolution("sol_under_test", solutionType, "false", addDefaultTheme, null);
 			}
 		}
 
@@ -362,6 +370,8 @@ class ServoyDevServerTest
 		private static class ModuleServer extends ServoyDevServer
 		{
 			private final IDeveloperServoyModel model;
+			IWorkspace workspace;
+			EclipseRepository repository;
 			final List<IFolder> copiedInto = new ArrayList<>();
 
 			ModuleServer(IDeveloperServoyModel model)
@@ -373,6 +383,18 @@ class ServoyDevServerTest
 			protected IDeveloperServoyModel getServoyModel()
 			{
 				return model;
+			}
+
+			@Override
+			IWorkspace getWorkspace()
+			{
+				return workspace;
+			}
+
+			@Override
+			EclipseRepository getRepository()
+			{
+				return repository;
 			}
 
 			@Override
@@ -441,30 +463,24 @@ class ServoyDevServerTest
 
 			EclipseRepository repository = mock(EclipseRepository.class);
 			when(repository.createNewRootObject(anyString(), eq(IRepository.SOLUTIONS))).thenReturn(mock(Solution.class));
-			IApplicationServerSingleton registry = mock(IApplicationServerSingleton.class);
-			when(registry.getDeveloperRepository()).thenReturn(repository);
 
-			try (MockedStatic<ResourcesPlugin> resourcesPlugin = mockStatic(ResourcesPlugin.class);
-				MockedStatic<ApplicationServerRegistry> appServer = mockStatic(ApplicationServerRegistry.class))
+			server.workspace = workspace;
+			server.repository = repository;
+			String result = server.createSolution(MODULE, type, activate, "false", addToSolution);
+			if (!projectExists)
 			{
-				resourcesPlugin.when(ResourcesPlugin::getWorkspace).thenReturn(workspace);
-				appServer.when(ApplicationServerRegistry::get).thenReturn(registry);
-				String result = server.createSolution(MODULE, type, activate, "false", addToSolution);
-				if (!projectExists)
+				// run the workspace runnable(s) createEclipseProjects handed to IWorkspace.run,
+				// so the ng-packages decision inside them is reached against the
+				// mocked workspace (an Answer reading the invocation arguments is not reachable:
+				// org.mockito.invocation is not imported by the test bundle)
+				ArgumentCaptor<IWorkspaceRunnable> runnables = ArgumentCaptor.forClass(IWorkspaceRunnable.class);
+				verify(workspace, atLeastOnce()).run(runnables.capture(), any(IProgressMonitor.class));
+				for (IWorkspaceRunnable runnable : runnables.getAllValues())
 				{
-					// run the workspace runnable(s) createEclipseProjects handed to IWorkspace.run, still inside
-					// the ResourcesPlugin mock, so the ng-packages decision inside them is reached against the
-					// mocked workspace (an Answer reading the invocation arguments is not reachable:
-					// org.mockito.invocation is not imported by the test bundle)
-					ArgumentCaptor<IWorkspaceRunnable> runnables = ArgumentCaptor.forClass(IWorkspaceRunnable.class);
-					verify(workspace, atLeastOnce()).run(runnables.capture(), any(IProgressMonitor.class));
-					for (IWorkspaceRunnable runnable : runnables.getAllValues())
-					{
-						runnable.run(mock(IProgressMonitor.class));
-					}
+					runnable.run(mock(IProgressMonitor.class));
 				}
-				return result;
 			}
+			return result;
 		}
 
 		@ParameterizedTest

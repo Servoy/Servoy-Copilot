@@ -67,7 +67,7 @@ public class ServoyArtifactCreationService
 	 * The default implementation returns the real active model, so runtime and
 	 * the integration tests are unaffected.
 	 */
-	protected IDeveloperServoyModel getServoyModel()
+	IDeveloperServoyModel getServoyModel()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
@@ -298,8 +298,8 @@ public class ServoyArtifactCreationService
 		{
 			try
 			{
-				ITable primaryTable = ServoyModelFinder.getServoyModel().getDataSourceManager().getDataSource(primaryDataSource);
-				ITable foreignTable = ServoyModelFinder.getServoyModel().getDataSourceManager().getDataSource(foreignDataSource);
+				ITable primaryTable = lookupTable(primaryDataSource);
+				ITable foreignTable = lookupTable(foreignDataSource);
 				if (primaryTable == null || foreignTable == null)
 				{
 					StringBuilder warn = new StringBuilder("Could not resolve table(s) for column mapping: ");
@@ -460,7 +460,7 @@ public class ServoyArtifactCreationService
 
 		String tableName = DataSourceUtils.getDataSourceTableName(dataSource);
 
-		ITable table = ServoyModelFinder.getServoyModel().getDataSourceManager().getDataSource(dataSource);
+		ITable table = lookupTable(dataSource);
 		if (table == null)
 		{
 			String serverName = DataSourceUtils.getDataSourceServerName(dataSource);
@@ -645,7 +645,7 @@ public class ServoyArtifactCreationService
 	}
 
 	/** Seam: resolves a datasource to its table through the datasource manager, or null when there is none. */
-	protected ITable lookupTable(String ds)
+	ITable lookupTable(String ds)
 	{
 		return ServoyModelFinder.getServoyModel().getDataSourceManager().getDataSource(ds);
 	}
@@ -692,8 +692,7 @@ public class ServoyArtifactCreationService
 		try
 		{
 			if (dataSource == null || !dataSource.startsWith("db:/")) return;
-			com.servoy.j2db.persistence.ITable table = ServoyModelFinder.getServoyModel().getDataSourceManager()
-				.getDataSource(dataSource);
+			ITable table = lookupTable(dataSource);
 			if (table == null) return;
 			com.servoy.eclipse.model.repository.DataModelManager dmm = com.servoy.eclipse.model.ServoyModelFinder
 				.getServoyModel().getDataModelManager();

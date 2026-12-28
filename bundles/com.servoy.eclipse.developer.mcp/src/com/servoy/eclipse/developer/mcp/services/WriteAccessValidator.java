@@ -22,7 +22,6 @@ import java.util.List;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IWorkspace;
-import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
 
@@ -82,7 +81,7 @@ public final class WriteAccessValidator
 			return Status.OK_STATUS;
 		}
 
-		return ResourcesPlugin.getWorkspace().validateEdit(
+		return readOnlyFiles.get(0).getWorkspace().validateEdit(
 			readOnlyFiles.toArray(IFile[]::new), IWorkspace.VALIDATE_PROMPT);
 	}
 

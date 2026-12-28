@@ -72,7 +72,7 @@ import com.servoy.j2db.util.Utils;
  * scopes. A change to those actions must be mirrored here until the logic is extracted into the core.
  * </p>
  * <p>
- * Every platform touchpoint (workspace, editors, build jobs, repository, Cypress spec files) sits in a protected seam,
+ * Every platform touchpoint (workspace, editors, build jobs, repository, Cypress spec files) sits in a seam,
  * so plain-JUnit tests run without OSGi.
  * </p>
  */
@@ -248,7 +248,7 @@ public class PersistMoveService {
 	 * Returns, per referencing solution that does NOT have {@code dest} in its module tree, descriptions of the persists
 	 * that reference the item (by UUID, or by name for relations/scopes/spec properties). Side-effect free.
 	 */
-	protected Map<String, List<String>> findInvisibleReferrers(String type, String name, MoveSource source, String dest)
+	private Map<String, List<String>> findInvisibleReferrers(String type, String name, MoveSource source, String dest)
 			throws RepositoryException {
 		Set<String> targets = targetUuids(type, name, source);
 		ContentSpec contentSpec = getContentSpec();
@@ -767,48 +767,48 @@ public class PersistMoveService {
 	// -------------------------------------------------------------------------
 
 	/** Model lookup seam, as on the other services. */
-	protected IDeveloperServoyModel getServoyModel() {
+	IDeveloperServoyModel getServoyModel() {
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 
 	/** Destination resolution reuses the SVY-21842 rules; its model delegates to {@link #getServoyModel()}. */
-	protected ServoyArtifactCreationService getArtifactCreationService() {
+	ServoyArtifactCreationService getArtifactCreationService() {
 		return new ServoyArtifactCreationService() {
 			@Override
-			protected IDeveloperServoyModel getServoyModel() {
+			IDeveloperServoyModel getServoyModel() {
 				return PersistMoveService.this.getServoyModel();
 			}
 		};
 	}
 
-	protected IFileAccess getFileAccess() {
+	IFileAccess getFileAccess() {
 		return new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
 	}
 
-	protected ContentSpec getContentSpec() throws RepositoryException {
+	ContentSpec getContentSpec() throws RepositoryException {
 		return ((EclipseRepository)ApplicationServerRegistry.get().getDeveloperRepository()).getContentSpec();
 	}
 
 	/** {@code AbstractPersistFactory.resetUUIDSRecursively}, as MovePersistAction pass 1 (SVY-17131). */
-	protected Map<String, String> resetUUIDs(IPersist node) {
+	Map<String, String> resetUUIDs(IPersist node) {
 		return AbstractPersistFactory.resetUUIDSRecursively(node, (EclipseRepository)node.getRootObject().getRepository(), true);
 	}
 
 	/** {@code PersistCloner.duplicatePersist} of a media into the destination, as MovePersistAction does. */
-	protected IPersist duplicateMedia(Media media, ServoyProject destProject) throws RepositoryException {
+	IPersist duplicateMedia(Media media, ServoyProject destProject) throws RepositoryException {
 		// duplicatePersist is protected; intelligentClonePersist only adds form-method relinking, and save=false
 		// so the caller saves with the non-waiting variant inside the runnable (SVY-20655)
 		return PersistCloner.intelligentClonePersist(media, media.getName(), destProject, DummyValidator.INSTANCE, false);
 	}
 
 	/** Deletes the source media after it was duplicated (MovePersistAction.moveFiles, media branch). */
-	protected void deleteSourceMedia(IPersist media, ServoyProject sourceProject) throws RepositoryException {
+	void deleteSourceMedia(IPersist media, ServoyProject sourceProject) throws RepositoryException {
 		((EclipseRepository)media.getRootObject().getRepository()).deleteObject(media);
 		sourceProject.saveEditingSolutionNodes(new IPersist[] { media }, true, false);
 	}
 
 	/** Runs the move synchronously under the workspace root rule (not a RunInWorkspaceJob as the action does). */
-	protected void runInWorkspace(IWorkspaceRunnable runnable) throws CoreException {
+	void runInWorkspace(IWorkspaceRunnable runnable) throws CoreException {
 		IWorkspace ws = ResourcesPlugin.getWorkspace();
 		ws.run(runnable, ws.getRoot(), IWorkspace.AVOID_UPDATE, null);
 	}
@@ -817,7 +817,7 @@ public class PersistMoveService {
 	 * Closes the editors of the item on the SWT thread. Returns false, closing nothing, when one of them is dirty
 	 * (unlike MovePersistAction, which discards unsaved changes).
 	 */
-	protected boolean closeOpenEditors(IPersist persist, String workspaceRelativeScriptPath) {
+	boolean closeOpenEditors(IPersist persist, String workspaceRelativeScriptPath) {
 		boolean[] result = { true };
 		Display.getDefault().syncExec(() -> {
 			IWorkbenchWindow window = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
@@ -853,12 +853,12 @@ public class PersistMoveService {
 		return file != null && workspaceRelativeScriptPath.equals(file.getFullPath().makeRelative().toString());
 	}
 
-	protected IMarker[] findProblemMarkers(IProject project) throws CoreException {
+	IMarker[] findProblemMarkers(IProject project) throws CoreException {
 		return project.findMarkers(IMarker.PROBLEM, true, IResource.DEPTH_INFINITE);
 	}
 
 	/** Waits for the auto-build, as IdeStateService does. */
-	protected void joinAutoBuild() {
+	void joinAutoBuild() {
 		try {
 			Job.getJobManager().join(ResourcesPlugin.FAMILY_AUTO_BUILD, null);
 		} catch (InterruptedException e) {
@@ -867,7 +867,7 @@ public class PersistMoveService {
 	}
 
 	/** Renames the solution-prefixed Cypress spec/setup files of a moved form; returns the moves done. */
-	protected List<String> moveCypressSpecFiles(String formName, String sourceSolution, String destSolution) throws Exception {
+	List<String> moveCypressSpecFiles(String formName, String sourceSolution, String destSolution) throws Exception {
 		List<String> moved = new ArrayList<>();
 		FormSpecGenerator specGenerator = new FormSpecGenerator();
 		moveSpecFile(specGenerator.findExistingSetupFile(formName, sourceSolution), FormSpecGenerator.SPEC_SETUP_EXTENSIONS,

@@ -36,7 +36,7 @@ public class PersistRenameService {
 	 * grab so unit tests can supply a mocked {@link IDeveloperServoyModel} without a live
 	 * workbench. Behaviour-preserving: the default returns the real active model.
 	 */
-	protected IDeveloperServoyModel getServoyModel() {
+	IDeveloperServoyModel getServoyModel() {
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 

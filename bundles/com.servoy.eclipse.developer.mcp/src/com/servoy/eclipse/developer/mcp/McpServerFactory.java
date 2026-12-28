@@ -101,6 +101,10 @@ public class McpServerFactory
 		return server;
 	}
 
+	/**
+	 * Reflection on the third-party MCP SDK: the session factory and its notification handlers
+	 * are private fields of the transport provider and of the factory.
+	 */
 	@SuppressWarnings("unchecked")
 	private void registerCancelledNotificationHandler(
 		HttpServletStreamableServerTransportProvider transportProvider)

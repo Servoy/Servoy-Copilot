@@ -80,7 +80,7 @@ public class ServoyMediaServer {
 	 * implementation is behaviour-preserving (it returns the real active model), so the integration
 	 * tests and runtime are unaffected.
 	 */
-	protected IDeveloperServoyModel getServoyModel() {
+	IDeveloperServoyModel getServoyModel() {
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 
