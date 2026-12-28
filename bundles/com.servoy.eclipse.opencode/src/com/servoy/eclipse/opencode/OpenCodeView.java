@@ -32,6 +32,7 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.part.ViewPart;
 
 import com.servoy.eclipse.core.IActiveProjectListener;
+import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.core.util.UIUtils;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.extensions.IServoyModel;
@@ -133,8 +134,11 @@ public class OpenCodeView extends ViewPart {
 	// URL initialisation - called on every createPartControl
 	// -----------------------------------------------------------------------
 
-	static boolean isServoyAiConfigured() {
-		String apiKey = ProviderConfigWriter.getApiKey();
+	private static boolean isServoyAiConfigured() {
+		return isServoyAiConfigured(ProviderConfigWriter.getApiKey());
+	}
+
+	static boolean isServoyAiConfigured(String apiKey) {
 		return apiKey != null && !apiKey.isBlank() && SkillsZipExtractor.getSkillsZipSource() != null;
 	}
 
@@ -210,6 +214,10 @@ public class OpenCodeView extends ViewPart {
 		IServoyModel model = ServoyModelFinder.getServoyModel();
 		if (model == null)
 			return;
+		if (!(model instanceof IDeveloperServoyModel developerModel)) {
+			ServoyLog.logError("OpenCodeView: cannot add active project listener", null);
+			return;
+		}
 
 		activeProjectListener = new IActiveProjectListener.ActiveProjectListener() {
 			@Override
@@ -217,14 +225,7 @@ public class OpenCodeView extends ViewPart {
 				switcher.activeProjectChanged();
 			}
 		};
-
-		try {
-			model.getClass().getMethod("addActiveProjectListener", IActiveProjectListener.class).invoke(model,
-					activeProjectListener);
-		} catch (Exception e) {
-			ServoyLog.logError("OpenCodeView: cannot add active project listener", e);
-			activeProjectListener = null;
-		}
+		developerModel.addActiveProjectListener(activeProjectListener);
 	}
 
 	private void unregisterActiveProjectListener() {
@@ -233,13 +234,8 @@ public class OpenCodeView extends ViewPart {
 			return;
 		activeProjectListener = null;
 
-		IServoyModel model = ServoyModelFinder.getServoyModel();
-		if (model == null)
-			return;
-		try {
-			model.getClass().getMethod("removeActiveProjectListener", IActiveProjectListener.class).invoke(model, l);
-		} catch (Exception e) {
-			ServoyLog.logError("OpenCodeView: cannot remove active project listener", e);
+		if (ServoyModelFinder.getServoyModel() instanceof IDeveloperServoyModel developerModel) {
+			developerModel.removeActiveProjectListener(l);
 		}
 	}
 

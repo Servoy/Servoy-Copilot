@@ -17,17 +17,26 @@
 
 package com.servoy.eclipse.opencode.tomcat;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 
+import org.mockito.stubbing.Answer;
+
+import jakarta.servlet.AsyncContext;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.ServletOutputStream;
@@ -37,8 +46,8 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Drives {@link OpencodeChatServlet#service} for the {@code /file} and
- * {@code /rest_api} guard paths with dynamic-proxy request/response fakes that
- * understand headers, the {@code path} parameter(s) and a request body.
+ * {@code /rest_api} guard paths with mocked requests/responses that understand
+ * headers, the {@code path} parameter(s) and a request body.
  */
 public final class FileCall {
 	public static final String DEFAULT_HOST = "localhost:8183";
@@ -54,8 +63,12 @@ public final class FileCall {
 		public String contentType;
 		public final Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 		public final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		private PrintWriter writer;
 
+		/** What went to the output stream and to the writer. */
 		public String body() {
+			if (writer != null)
+				writer.flush();
 			return bytes.toString(StandardCharsets.UTF_8);
 		}
 	}
@@ -83,92 +96,72 @@ public final class FileCall {
 		h.putAll(headers);
 		byte[] bodyBytes = body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
 		Reply reply = new Reply();
-		PrintWriter[] writer = new PrintWriter[1];
-		HttpServletResponse resp = fakeResponse(reply, writer);
-		s.service(fakeRequest(method, pathInfo, h, pathParams, query, bodyBytes), resp);
-		if (writer[0] != null)
-			writer[0].flush();
+		s.service(fakeRequest(method, pathInfo, h, pathParams, query, bodyBytes), fakeResponse(reply));
+		if (reply.writer != null)
+			reply.writer.flush();
 		return reply;
 	}
 
+	/** A request with only a path and a method: no headers, query or body. */
+	static HttpServletRequest fakeRequest(String pathInfo, String method) {
+		HttpServletRequest req = mock(HttpServletRequest.class);
+		when(req.getPathInfo()).thenReturn(pathInfo);
+		when(req.getMethod()).thenReturn(method);
+		return req;
+	}
+
 	private static HttpServletRequest fakeRequest(String method, String pathInfo, Map<String, String> headers,
-			String[] pathParams, String query, byte[] body) {
-		InvocationHandler h = (proxy, m, args) -> {
-			switch (m.getName()) {
-			case "getPathInfo":
-				return pathInfo;
-			case "getMethod":
-				return method;
-			case "getQueryString":
-				return query;
-			case "getHeader":
-				return headers.get(args[0]);
-			case "getParameterValues":
-				return "path".equals(args[0]) ? pathParams : null;
-			case "getInputStream":
-				return new BytesIn(body);
-			case "startAsync":
-				return Proxy.newProxyInstance(FileCall.class.getClassLoader(),
-						new Class<?>[] { jakarta.servlet.AsyncContext.class },
-						(p2, m2, a2) -> defaultValue(m2.getReturnType()));
-			case "getHeaderNames":
-				return Collections.enumeration(headers.keySet());
-			case "getHeaders":
-				String v = headers.get(args[0]);
-				return Collections.enumeration(v == null ? java.util.List.of() : java.util.List.of(v));
-			default:
-				return defaultValue(m.getReturnType());
-			}
-		};
-		return (HttpServletRequest) Proxy.newProxyInstance(FileCall.class.getClassLoader(),
-				new Class<?>[] { HttpServletRequest.class }, h);
+			String[] pathParams, String query, byte[] body) throws IOException {
+		HttpServletRequest req = fakeRequest(pathInfo, method);
+		AsyncContext async = mock(AsyncContext.class);
+		when(req.getQueryString()).thenReturn(query);
+		when(req.getHeader(any())).thenAnswer(i -> headers.get(i.<String>getArgument(0)));
+		when(req.getHeaderNames()).thenAnswer(i -> Collections.enumeration(headers.keySet()));
+		when(req.getHeaders(any())).thenAnswer(i -> {
+			String v = headers.get(i.<String>getArgument(0));
+			return Collections.enumeration(v == null ? List.of() : List.of(v));
+		});
+		when(req.getParameterValues("path")).thenReturn(pathParams);
+		when(req.getInputStream()).thenAnswer(i -> new BytesIn(body));
+		when(req.startAsync()).thenReturn(async);
+		return req;
 	}
 
-	private static HttpServletResponse fakeResponse(Reply reply, PrintWriter[] writer) {
-		InvocationHandler h = (proxy, m, args) -> {
-			switch (m.getName()) {
-			case "setStatus":
-				reply.status = ((Integer) args[0]).intValue();
-				return null;
-			case "getStatus":
-				return Integer.valueOf(reply.status);
-			case "sendError":
-				reply.errorStatus = ((Integer) args[0]).intValue();
-				reply.status = reply.errorStatus;
-				return null;
-			case "setContentType":
-				reply.contentType = (String) args[0];
-				return null;
-			case "getContentType":
-				return reply.contentType;
-			case "setContentLength":
-				reply.contentLength = ((Integer) args[0]).intValue();
-				return null;
-			case "setHeader":
-				reply.headers.put((String) args[0], (String) args[1]);
-				return null;
-			case "getOutputStream":
-				return new BytesOut(reply.bytes);
-			case "getWriter":
-				if (writer[0] == null)
-					writer[0] = new PrintWriter(new OutputStreamWriter(reply.bytes, StandardCharsets.UTF_8));
-				return writer[0];
-			default:
-				return defaultValue(m.getReturnType());
-			}
+	/** A response that records in {@code reply} what the servlet writes. */
+	static HttpServletResponse fakeResponse(Reply reply) throws IOException {
+		HttpServletResponse resp = mock(HttpServletResponse.class);
+		doAnswer(i -> {
+			reply.status = i.<Integer>getArgument(0).intValue();
+			return null;
+		}).when(resp).setStatus(anyInt());
+		when(resp.getStatus()).thenAnswer(i -> Integer.valueOf(reply.status));
+		Answer<Void> sendError = i -> {
+			reply.errorStatus = i.<Integer>getArgument(0).intValue();
+			reply.status = reply.errorStatus;
+			return null;
 		};
-		return (HttpServletResponse) Proxy.newProxyInstance(FileCall.class.getClassLoader(),
-				new Class<?>[] { HttpServletResponse.class }, h);
-	}
-
-	private static Object defaultValue(Class<?> type) {
-		if (type == boolean.class)
-			return Boolean.FALSE;
-		if (type == int.class)
-			return Integer.valueOf(0);
-		if (type == long.class)
-			return Long.valueOf(0);
-		return null;
+		doAnswer(sendError).when(resp).sendError(anyInt());
+		doAnswer(sendError).when(resp).sendError(anyInt(), any());
+		doAnswer(i -> {
+			reply.contentType = i.getArgument(0);
+			return null;
+		}).when(resp).setContentType(any());
+		when(resp.getContentType()).thenAnswer(i -> reply.contentType);
+		doAnswer(i -> {
+			reply.contentLength = i.<Integer>getArgument(0).intValue();
+			return null;
+		}).when(resp).setContentLength(anyInt());
+		doAnswer(i -> {
+			reply.headers.put(i.getArgument(0), i.getArgument(1));
+			return null;
+		}).when(resp).setHeader(any(), any());
+		when(resp.getOutputStream()).thenAnswer(i -> new BytesOut(reply.bytes));
+		when(resp.getWriter()).thenAnswer(i -> {
+			if (reply.writer == null)
+				reply.writer = new PrintWriter(new OutputStreamWriter(reply.bytes, StandardCharsets.UTF_8));
+			return reply.writer;
+		});
+		return resp;
 	}
 
 	private static final class BytesIn extends ServletInputStream {

@@ -17,23 +17,20 @@
 
 package com.servoy.eclipse.opencode.tomcat;
 
+import static com.servoy.eclipse.opencode.tomcat.FileCall.fakeRequest;
+import static com.servoy.eclipse.opencode.tomcat.FileCall.fakeResponse;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
@@ -45,8 +42,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.servoy.eclipse.opencode.tomcat.FileCall.Reply;
+
 import jakarta.servlet.ServletException;
-import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -60,9 +58,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * The servlet resolves resources through an injected
  * {@code Function<String,URL>}; the tests point that at real files on disk in a
  * temp "dist" folder, so no OSGi bundle or Tomcat container is involved. The
- * HTTP request/response are tiny dynamic-proxy fakes, and the response output
- * stream is a {@link ByteArrayOutputStream} wrapped in a minimal
- * {@link ServletOutputStream}.
+ * HTTP request/response are the mocks of {@link FileCall}, which record the
+ * response bytes.
  * </p>
  *
  * @author generated
@@ -124,109 +121,6 @@ class OpencodeChatServletStaticTest {
 		return new OpencodeChatServlet(port, noPassword, ready, wait, projectPath, resolver);
 	}
 
-	// ----- request/response fakes -------------------------------------------
-
-	private static HttpServletRequest fakeRequest(String pathInfo, String method) {
-		InvocationHandler h = (proxy, m, args) -> {
-			switch (m.getName()) {
-			case "getPathInfo":
-				return pathInfo;
-			case "getMethod":
-				return method;
-			case "getQueryString":
-				return null;
-			default:
-				Class<?> rt = m.getReturnType();
-				if (rt == boolean.class)
-					return Boolean.FALSE;
-				if (rt == int.class)
-					return Integer.valueOf(0);
-				if (rt == long.class)
-					return Long.valueOf(0);
-				return null;
-			}
-		};
-		return (HttpServletRequest) Proxy.newProxyInstance(OpencodeChatServletStaticTest.class.getClassLoader(),
-				new Class<?>[] { HttpServletRequest.class }, h);
-	}
-
-	/** Captures status, headers, content-type, content-length and body bytes. */
-	private static final class ResponseCapture {
-		int status = HttpServletResponse.SC_OK;
-		int sendErrorStatus = -1;
-		String contentType;
-		int contentLength = -1;
-		final Map<String, String> headers = new HashMap<>();
-		final ByteArrayOutputStream body = new ByteArrayOutputStream();
-	}
-
-	private static ServletOutputStream servletOut(ByteArrayOutputStream sink) {
-		return new ServletOutputStream() {
-			@Override
-			public void write(int b) {
-				sink.write(b);
-			}
-
-			@Override
-			public void write(byte[] b, int off, int len) {
-				sink.write(b, off, len);
-			}
-
-			@Override
-			public boolean isReady() {
-				return true;
-			}
-
-			@Override
-			public void setWriteListener(jakarta.servlet.WriteListener writeListener) {
-				// not used in these tests
-			}
-		};
-	}
-
-	private static HttpServletResponse fakeResponse(ResponseCapture cap) {
-		ServletOutputStream out = servletOut(cap.body);
-		InvocationHandler h = (proxy, m, args) -> {
-			switch (m.getName()) {
-			case "setStatus":
-				cap.status = ((Integer) args[0]).intValue();
-				return null;
-			case "getStatus":
-				return Integer.valueOf(cap.status);
-			case "sendError":
-				cap.sendErrorStatus = ((Integer) args[0]).intValue();
-				cap.status = cap.sendErrorStatus;
-				return null;
-			case "setContentType":
-				cap.contentType = (String) args[0];
-				return null;
-			case "getContentType":
-				return cap.contentType;
-			case "setContentLength":
-				cap.contentLength = ((Integer) args[0]).intValue();
-				return null;
-			case "setHeader":
-				cap.headers.put((String) args[0], (String) args[1]);
-				return null;
-			case "getHeader":
-				return cap.headers.get(args[0]);
-			case "getOutputStream":
-				return out;
-			default:
-				Class<?> rt = m.getReturnType();
-				if (rt == boolean.class)
-					return Boolean.FALSE;
-				if (rt == int.class)
-					return Integer.valueOf(0);
-				if (rt == long.class)
-					return Long.valueOf(0);
-				return null;
-			}
-		};
-		return (HttpServletResponse) Proxy.newProxyInstance(OpencodeChatServletStaticTest.class.getClassLoader(),
-				new Class<?>[] { HttpServletResponse.class }, h);
-	}
-
 	private static void service(OpencodeChatServlet s, HttpServletRequest req, HttpServletResponse resp)
 			throws ServletException, IOException {
 		// OpencodeChatServlet overrides the protected service(HttpServletRequest, HttpServletResponse),
@@ -242,9 +136,9 @@ class OpencodeChatServletStaticTest {
 		@DisplayName("POST to a static path is 405 Method Not Allowed")
 		void postIsMethodNotAllowed() throws Exception {
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/index.html", "POST"), fakeResponse(cap));
-			assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, cap.sendErrorStatus);
+			assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, cap.errorStatus);
 		}
 
 		@Test
@@ -252,9 +146,9 @@ class OpencodeChatServletStaticTest {
 		void headIsAllowed() throws Exception {
 			writeAsset("/index.html", "<html></html>".getBytes(StandardCharsets.UTF_8));
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/", "HEAD"), fakeResponse(cap));
-			assertAll(() -> assertEquals(-1, cap.sendErrorStatus, "HEAD must not be rejected as 405"),
+			assertAll(() -> assertEquals(-1, cap.errorStatus, "HEAD must not be rejected as 405"),
 					() -> assertEquals(HttpServletResponse.SC_OK, cap.status));
 		}
 	}
@@ -267,9 +161,9 @@ class OpencodeChatServletStaticTest {
 			byte[] html = "<html><body>hi</body></html>".getBytes(StandardCharsets.UTF_8);
 			writeAsset("/index.html", html);
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/", "GET"), fakeResponse(cap));
-			assertAll(() -> assertArrayEquals(html, cap.body.toByteArray(), "index body must be copied verbatim"),
+			assertAll(() -> assertArrayEquals(html, cap.bytes.toByteArray(), "index body must be copied verbatim"),
 					() -> assertEquals("no-cache", cap.headers.get("Cache-Control"),
 							"index.html must never be long-cached"),
 					() -> assertEquals(html.length, cap.contentLength));
@@ -281,9 +175,9 @@ class OpencodeChatServletStaticTest {
 			byte[] js = "console.log(1)".getBytes(StandardCharsets.UTF_8);
 			writeAsset("/main-ABCD1234.js", js);
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/main-ABCD1234.js", "GET"), fakeResponse(cap));
-			assertAll(() -> assertArrayEquals(js, cap.body.toByteArray()),
+			assertAll(() -> assertArrayEquals(js, cap.bytes.toByteArray()),
 					() -> assertEquals("public, max-age=31536000, immutable", cap.headers.get("Cache-Control"),
 							"a hashed asset should be immutably cached"));
 		}
@@ -293,7 +187,7 @@ class OpencodeChatServletStaticTest {
 		void nonHashedAssetNoCache() throws Exception {
 			writeAsset("/favicon.ico", new byte[] { 1, 2, 3, 4 });
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/favicon.ico", "GET"), fakeResponse(cap));
 			assertEquals("no-cache", cap.headers.get("Cache-Control"));
 		}
@@ -308,9 +202,9 @@ class OpencodeChatServletStaticTest {
 			writeAsset("/index.html", html);
 			// no file for /session/abc - must fall back to index.html
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/session/abc", "GET"), fakeResponse(cap));
-			assertAll(() -> assertArrayEquals(html, cap.body.toByteArray(), "SPA fallback must serve index.html"),
+			assertAll(() -> assertArrayEquals(html, cap.bytes.toByteArray(), "SPA fallback must serve index.html"),
 					() -> assertEquals("no-cache", cap.headers.get("Cache-Control"),
 							"the SPA fallback is index.html, which must not be long-cached even for a hashed-looking URL"));
 		}
@@ -321,9 +215,9 @@ class OpencodeChatServletStaticTest {
 			byte[] html = "<html>app</html>".getBytes(StandardCharsets.UTF_8);
 			writeAsset("/index.html", html);
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/missing-DEADBEEF12.js", "GET"), fakeResponse(cap));
-			assertAll(() -> assertArrayEquals(html, cap.body.toByteArray()),
+			assertAll(() -> assertArrayEquals(html, cap.bytes.toByteArray()),
 					() -> assertEquals("no-cache", cap.headers.get("Cache-Control")));
 		}
 	}
@@ -335,18 +229,18 @@ class OpencodeChatServletStaticTest {
 		void noIndexNoAssetIs404() throws Exception {
 			// empty dist: nothing resolves, not even index.html
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/anything.js", "GET"), fakeResponse(cap));
-			assertEquals(HttpServletResponse.SC_NOT_FOUND, cap.sendErrorStatus);
+			assertEquals(HttpServletResponse.SC_NOT_FOUND, cap.errorStatus);
 		}
 
 		@Test
 		@DisplayName("a null resource resolver yields 404 (no resources available at all)")
 		void nullResolverIs404() throws Exception {
 			OpencodeChatServlet s = servlet(p -> null);
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/", "GET"), fakeResponse(cap));
-			assertAll(() -> assertEquals(HttpServletResponse.SC_NOT_FOUND, cap.sendErrorStatus),
+			assertAll(() -> assertEquals(HttpServletResponse.SC_NOT_FOUND, cap.errorStatus),
 					() -> assertNull(cap.contentType, "no content-type should be set when nothing is served"));
 		}
 	}
@@ -359,11 +253,11 @@ class OpencodeChatServletStaticTest {
 			byte[] html = "<html>safe</html>".getBytes(StandardCharsets.UTF_8);
 			writeAsset("/index.html", html);
 			OpencodeChatServlet s = servlet(fileResolver());
-			ResponseCapture cap = new ResponseCapture();
+			Reply cap = new Reply();
 			service(s, fakeRequest("/../../etc/passwd", "GET"), fakeResponse(cap));
 			// normalizeAssetPath() collapses the traversal to /index.html, so the SPA
 			// index is served and no file outside the dist root is ever reachable.
-			assertArrayEquals(html, cap.body.toByteArray(),
+			assertArrayEquals(html, cap.bytes.toByteArray(),
 					"a traversal path must resolve to index.html, not an out-of-root file");
 		}
 	}

@@ -21,9 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,7 +34,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.AfterEach;
+import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.IConfigurationElement;
+import org.eclipse.core.runtime.IExtensionRegistry;
+import org.eclipse.core.runtime.Status;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -46,10 +50,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * Unit tests for the package-private {@link McpConfigWriter} utility class.
  * <p>
  * No OSGi runtime is required - all methods under test are pure Java and
- * operate on in-memory values or temporary file-system resources. The
- * {@link McpConfigWriter#collectProviders()} method is excluded because it
- * calls {@code Platform.getExtensionRegistry()} which requires an OSGi
- * container.
+ * operate on in-memory values or temporary file-system resources. The extension
+ * registry read by {@link McpConfigWriter#collectProviders()} is a mock.
  * </p>
  *
  * @author jcompagner
@@ -696,67 +698,68 @@ public class McpConfigWriterTest {
 	}
 
 	// -----------------------------------------------------------------------
-	// collectProviders - test-seam (OSGi extension point bypass)
+	// collectProviders - the mcpEndpoint extensions
 	// -----------------------------------------------------------------------
 
-	/**
-	 * Clears the test-seam override after each test so that no state leaks
-	 * into subsequent tests. Uses a separate @AfterEach to keep it alongside the
-	 * tests that use it rather than mixed into the TemporaryFolder teardown.
-	 */
-	@AfterEach
-	public void clearTestProvidersOverride() {
-		McpConfigWriter.testProvidersOverride = null;
+	private static IConfigurationElement element(String name, Object contributed) throws CoreException {
+		IConfigurationElement element = mock(IConfigurationElement.class);
+		when(element.getName()).thenReturn(name);
+		when(element.createExecutableExtension("class")).thenReturn(contributed);
+		return element;
+	}
+
+	private static IExtensionRegistry registry(IConfigurationElement... elements) {
+		IExtensionRegistry registry = mock(IExtensionRegistry.class);
+		when(registry.getConfigurationElementsFor("com.servoy.eclipse.opencode.mcpEndpoint")).thenReturn(elements);
+		return registry;
 	}
 
 	@Test
-	public void collectProviders_withOverride_returnsInjectedList() {
-		IMcpEndpointProvider p = provider(List.of("http://localhost:8085/mcp/eclipse-ide"), null);
-		McpConfigWriter.testProvidersOverride = List.of(p);
+	public void collectProviders_returnsContributedProviders() throws CoreException {
+		IMcpEndpointProvider first = provider(List.of("http://localhost:8085/mcp/eclipse-ide"), null);
+		IMcpEndpointProvider second = provider(List.of("http://localhost:8085/mcp/eclipse-coder"), null);
 
-		List<IMcpEndpointProvider> result = McpConfigWriter.collectProviders();
+		List<IMcpEndpointProvider> result = McpConfigWriter
+				.collectProviders(registry(element("endpoint", first), element("endpoint", second)));
 
-		assertEquals(1, result.size(), "collectProviders must return the injected provider list");
-		assertSame(p, result.get(0), "Returned provider must be the same instance");
+		assertEquals(List.of(first, second), result, "every contributed provider, in registry order");
 	}
 
 	@Test
-	public void collectProviders_withOverride_returnsDefensiveCopy() {
-		IMcpEndpointProvider p = provider(List.of("http://localhost:8085/mcp/eclipse-ide"), null);
-		McpConfigWriter.testProvidersOverride = List.of(p);
+	public void collectProviders_skipsInvalidContributions() throws CoreException {
+		IMcpEndpointProvider valid = provider(List.of("http://localhost:8085/mcp/eclipse-ide"), null);
+		IConfigurationElement failing = element("endpoint", null);
+		when(failing.createExecutableExtension("class")).thenThrow(new CoreException(Status.error("cannot instantiate")));
 
-		List<IMcpEndpointProvider> result = McpConfigWriter.collectProviders();
-		result.clear(); // mutate the returned list
+		List<IMcpEndpointProvider> result = McpConfigWriter.collectProviders(registry(
+				element("somethingElse", provider(List.of(), null)), element("endpoint", "not a provider"), failing,
+				element("endpoint", valid)));
 
-		// Original override must be unchanged
-		assertEquals(1,
-				McpConfigWriter.testProvidersOverride.size(), "testProvidersOverride must not be mutated by callers");
+		assertEquals(List.of(valid), result, "an invalid contribution must not hide the valid one after it");
 	}
 
 	@Test
-	public void collectProviders_withoutOverride_returnsEmptyListWhenNoOsgi() {
+	public void collectProviders_returnsEmptyListWhenNoOsgi() {
 		// No OSGi runtime in this test environment: Platform.getExtensionRegistry()
 		// returns null, so collectProviders() must return an empty list gracefully.
-		McpConfigWriter.testProvidersOverride = null;
 		List<IMcpEndpointProvider> result = McpConfigWriter.collectProviders();
 		assertNotNull(result, "collectProviders must never return null");
 		assertTrue(result.isEmpty(), "Without OSGi, collectProviders must return an empty list");
 	}
 
 	// -----------------------------------------------------------------------
-	// Full pipeline: collectProviders (mocked) + mergeConfig + buildEnvVars
+	// Full pipeline: mergeConfig + buildEnvVars for the same providers
 	// -----------------------------------------------------------------------
 
 	@Test
 	public void fullPipeline_twoUrlsWithToken_fileContainsBothServerNames() throws IOException {
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(
 						List.of("http://localhost:8085/mcp/eclipse-ide",
 								"http://localhost:8085/mcp/eclipse-coder"),
 						"authToken123"));
 
 		Path configFile = tmp.resolve("opencode.json");
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		McpConfigWriter.mergeConfig(providers, configFile);
 
 		String content = Files.readString(configFile, StandardCharsets.UTF_8);
@@ -766,14 +769,13 @@ public class McpConfigWriterTest {
 
 	@Test
 	public void fullPipeline_twoUrlsWithToken_urlsUseEnvPortTemplate() throws IOException {
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(
 						List.of("http://localhost:8085/mcp/eclipse-ide",
 								"http://localhost:8085/mcp/eclipse-coder"),
 						"authToken123"));
 
 		Path configFile = tmp.resolve("opencode.json");
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		McpConfigWriter.mergeConfig(providers, configFile);
 
 		String content = Files.readString(configFile, StandardCharsets.UTF_8);
@@ -784,14 +786,13 @@ public class McpConfigWriterTest {
 
 	@Test
 	public void fullPipeline_twoUrlsWithToken_authHeadersPresentForBothEntries() throws IOException {
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(
 						List.of("http://localhost:8085/mcp/eclipse-ide",
 								"http://localhost:8085/mcp/eclipse-coder"),
 						"authToken123"));
 
 		Path configFile = tmp.resolve("opencode.json");
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		McpConfigWriter.mergeConfig(providers, configFile);
 
 		String content = Files.readString(configFile, StandardCharsets.UTF_8);
@@ -806,14 +807,13 @@ public class McpConfigWriterTest {
 
 	@Test
 	public void fullPipeline_twoUrlsWithToken_schemaFieldPresent() throws IOException {
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(
 						List.of("http://localhost:8085/mcp/eclipse-ide",
 								"http://localhost:8085/mcp/eclipse-coder"),
 						"authToken123"));
 
 		Path configFile = tmp.resolve("opencode.json");
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		McpConfigWriter.mergeConfig(providers, configFile);
 
 		String content = Files.readString(configFile, StandardCharsets.UTF_8);
@@ -823,13 +823,12 @@ public class McpConfigWriterTest {
 
 	@Test
 	public void fullPipeline_twoUrlsWithToken_envVarsContainPortAndToken() {
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(
 						List.of("http://localhost:8085/mcp/eclipse-ide",
 								"http://localhost:8085/mcp/eclipse-coder"),
 						"authToken123"));
 
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		Map<String, String> env = McpConfigWriter.buildEnvVars(providers);
 
 		assertEquals("8085", env.get(McpConfigWriter.ENV_PORT), "MCP_PORT must be 8085");
@@ -840,11 +839,10 @@ public class McpConfigWriterTest {
 	@Test
 	public void fullPipeline_twoProvidersWithSamePort_envVarsCorrect() {
 		// Two separate providers contributing different endpoints on the same port
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(List.of("http://localhost:8085/mcp/eclipse-ide"), "sharedToken"),
 				provider(List.of("http://localhost:8085/mcp/eclipse-coder"), null));
 
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		Map<String, String> env = McpConfigWriter.buildEnvVars(providers);
 
 		assertEquals("8085", env.get(McpConfigWriter.ENV_PORT));
@@ -853,12 +851,11 @@ public class McpConfigWriterTest {
 
 	@Test
 	public void fullPipeline_twoProvidersWithSamePort_bothServerNamesInFile() throws IOException {
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(List.of("http://localhost:8085/mcp/eclipse-ide"), "sharedToken"),
 				provider(List.of("http://localhost:8085/mcp/eclipse-coder"), null));
 
 		Path configFile = tmp.resolve("opencode.json");
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		McpConfigWriter.mergeConfig(providers, configFile);
 
 		String content = Files.readString(configFile, StandardCharsets.UTF_8);
@@ -868,14 +865,13 @@ public class McpConfigWriterTest {
 
 	@Test
 	public void fullPipeline_noToken_noAuthHeaderInFile() throws IOException {
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(
 						List.of("http://localhost:8085/mcp/eclipse-ide",
 								"http://localhost:8085/mcp/eclipse-coder"),
 						null));
 
 		Path configFile = tmp.resolve("opencode.json");
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		McpConfigWriter.mergeConfig(providers, configFile);
 
 		String content = Files.readString(configFile, StandardCharsets.UTF_8);
@@ -885,10 +881,9 @@ public class McpConfigWriterTest {
 
 	@Test
 	public void fullPipeline_noToken_envVarsHasNoAuthToken() {
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(List.of("http://localhost:8085/mcp/eclipse-ide"), null));
 
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		Map<String, String> env = McpConfigWriter.buildEnvVars(providers);
 
 		assertFalse(env.containsKey(McpConfigWriter.ENV_TOKEN),
@@ -898,10 +893,9 @@ public class McpConfigWriterTest {
 
 	@Test
 	public void fullPipeline_emptyProviders_doesNotCreateFile() throws IOException {
-		McpConfigWriter.testProvidersOverride = Collections.emptyList();
+		List<IMcpEndpointProvider> providers = Collections.emptyList();
 
 		Path configFile = tmp.resolve("opencode.json");
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		McpConfigWriter.mergeConfig(providers, configFile);
 
 		assertFalse(
@@ -911,14 +905,13 @@ public class McpConfigWriterTest {
 	@Test
 	public void fullPipeline_envVarsAndFileAreConsistent() throws IOException {
 		// Verify that the port written into the file matches the port in the env map
-		McpConfigWriter.testProvidersOverride = List.of(
+		List<IMcpEndpointProvider> providers = List.of(
 				provider(
 						List.of("http://localhost:9999/mcp/eclipse-ide",
 								"http://localhost:9999/mcp/eclipse-coder"),
 						"myToken"));
 
 		Path configFile = tmp.resolve("opencode.json");
-		List<IMcpEndpointProvider> providers = McpConfigWriter.collectProviders();
 		McpConfigWriter.mergeConfig(providers, configFile);
 		Map<String, String> env = McpConfigWriter.buildEnvVars(providers);
 

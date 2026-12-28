@@ -22,9 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
+import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -66,20 +64,6 @@ class ActivatorStateTest {
 	 */
 	private static void serverStarted(Activator activator, int port) {
 		activator.serverState.serverStarted(port);
-	}
-
-	/** A no-op {@link IRunNPMCommand} dynamic-proxy stub (no real process). */
-	private static IRunNPMCommand stubCommand() {
-		InvocationHandler h = (proxy, m, args) -> {
-			Class<?> rt = m.getReturnType();
-			if (rt == boolean.class)
-				return Boolean.FALSE;
-			if (rt == int.class)
-				return Integer.valueOf(0);
-			return null;
-		};
-		return (IRunNPMCommand) Proxy.newProxyInstance(ActivatorStateTest.class.getClassLoader(),
-				new Class<?>[] { IRunNPMCommand.class }, h);
 	}
 
 	@Nested
@@ -191,7 +175,7 @@ class ActivatorStateTest {
 		@DisplayName("setServerCommand() stores the command and leaves state unchanged outside OSGi")
 		void setServerCommandStoresReference() throws Exception {
 			Activator activator = new Activator();
-			IRunNPMCommand cmd = stubCommand();
+			IRunNPMCommand cmd = mock(IRunNPMCommand.class);
 			activator.setServerCommand(cmd);
 			assertSame(cmd, activator.serverCommand, "serverCommand should hold the passed reference");
 			// getOpencodeDir() cannot resolve getStateLocation() without an OSGi
@@ -204,7 +188,7 @@ class ActivatorStateTest {
 		@DisplayName("setServerCommand() does not flip the server-ready state")
 		void setServerCommandDoesNotAffectReadiness() throws Exception {
 			Activator activator = new Activator();
-			activator.setServerCommand(stubCommand());
+			activator.setServerCommand(mock(IRunNPMCommand.class));
 			assertFalse(activator.isServerReady(),
 					"registering the command must not mark the server ready");
 		}

@@ -146,7 +146,7 @@ public class RunExecutableCommand implements IRunNPMCommand {
 
 		// Opt-in: record the launch-time process topology (pid/pgid/sid of the child
 		// and of this JVM) so a later shutdown log can be read against it (SVY-21643).
-		ShutdownDiagnostics.logLaunchTopology(process);
+		ShutdownDiagnostics.INSTANCE.logLaunchTopology(process);
 
 		// Stream the merged output to the console until the process closes it.
 		try (BufferedReader reader = new BufferedReader(
@@ -327,7 +327,7 @@ public class RunExecutableCommand implements IRunNPMCommand {
 		//
 		// POSIX only: on Windows ProcessHandle.destroy() is a hard TerminateProcess, so
 		// the caller uses closeStdinLease() there instead.
-		ShutdownDiagnostics.logSignal("graceful SIGTERM via ProcessHandle (descendants + root)", "TERM",
+		ShutdownDiagnostics.INSTANCE.logSignal("graceful SIGTERM via ProcessHandle (descendants + root)", "TERM",
 				String.valueOf(pid));
 		try {
 			p.descendants().forEach(ProcessHandle::destroy);

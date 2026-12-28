@@ -18,5 +18,8 @@ Import-Package: com.fasterxml.jackson.core;version="[2.20.0,3.0.0)",
  jakarta.servlet;version="[6.1.0,8.0.0)",
  jakarta.servlet.http;version="[6.1.0,8.0.0)",
  org.junit.jupiter.api;version="[6.0.0,7.0.0)",
- org.junit.jupiter.api.io;version="[6.1.0,7.0.0)"
+ org.junit.jupiter.api.io;version="[6.1.0,7.0.0)",
+ org.mockito,
+ org.mockito.invocation,
+ org.mockito.stubbing
 Automatic-Module-Name: com.servoy.eclipse.opencode.integration.tests

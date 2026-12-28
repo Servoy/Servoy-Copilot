@@ -286,7 +286,7 @@ public class Activator extends Plugin {
 	 */
 	public void stopServer(String reason) {
 		ServoyLog.logInfo("OpenCode: stopServer() called");
-		ShutdownDiagnostics.logShutdownTrigger(reason);
+		ShutdownDiagnostics.INSTANCE.logShutdownTrigger(reason);
 		boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
 
 		// Cancel the outer job first so monitor.isCanceled() == true in
@@ -317,7 +317,7 @@ public class Activator extends Plugin {
 			// Opt-in "before" snapshot: the full opencode descendant tree with each
 			// process's pgid/sid, so the per-signal logs below can be read against what
 			// actually existed and any non-opencode process stands out (SVY-21643).
-			ShutdownDiagnostics.logProcessTreeSnapshot(process);
+			ShutdownDiagnostics.INSTANCE.logProcessTreeSnapshot(process);
 			// Snapshot of opencode and ALL its descendants, taken BEFORE any signal: once
 			// the root has exited, Process.descendants() no longer finds its children, so
 			// this is the only way to still reach a bun/MCP child that outlives it.
@@ -441,7 +441,7 @@ public class Activator extends Plugin {
 		boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
 		if (isWindows) {
 			try {
-				ShutdownDiagnostics.logSweep("brute-force tree kill (Windows)", "taskkill /F /T /PID",
+				ShutdownDiagnostics.INSTANCE.logSweep("brute-force tree kill (Windows)", "taskkill /F /T /PID",
 						String.valueOf(pid));
 				Process taskkill = new ProcessBuilder("taskkill", "/F", "/T", "/PID", String.valueOf(pid))
 						.redirectErrorStream(true).start();
@@ -465,7 +465,7 @@ public class Activator extends Plugin {
 			// kill(-1, SIGTERM)) and took down every process of the jenkins user, including
 			// the Jenkins controller (SVY-21643). destroyForcibly() is a direct per-pid
 			// syscall, no parsing.
-			ShutdownDiagnostics.logSignal("brute-force SIGKILL via ProcessHandle (descendants + root)", "9",
+			ShutdownDiagnostics.INSTANCE.logSignal("brute-force SIGKILL via ProcessHandle (descendants + root)", "9",
 					String.valueOf(pid));
 			try {
 				process.descendants().forEach(ProcessHandle::destroyForcibly);
@@ -565,7 +565,7 @@ public class Activator extends Plugin {
 						+ escaped + "') };" + " if (-not $procs) { break }"
 						+ " foreach ($p in $procs) { & taskkill /F /T /PID $p.ProcessId 2>$null | Out-Null }"
 						+ " Start-Sleep -Milliseconds 300 }";
-				ShutdownDiagnostics.logSweep("orphan sweep (Windows)", "taskkill /F /T /PID per matching process",
+				ShutdownDiagnostics.INSTANCE.logSweep("orphan sweep (Windows)", "taskkill /F /T /PID per matching process",
 						marker);
 				Process ps = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
 						.redirectErrorStream(true).start();
@@ -577,13 +577,13 @@ public class Activator extends Plugin {
 				// negative pid into kill(-1) and killed the Jenkins controller). It also lets
 				// us explicitly skip this JVM and its ancestors, which an external pkill
 				// could not guarantee.
-				ShutdownDiagnostics.logSweep("orphan sweep (POSIX, ProcessHandle)", "destroyForcibly per matching pid",
+				ShutdownDiagnostics.INSTANCE.logSweep("orphan sweep (POSIX, ProcessHandle)", "destroyForcibly per matching pid",
 						marker);
 				java.util.Set<Long> protectedPids = protectedPids();
 				ProcessHandle.allProcesses().filter(h -> !protectedPids.contains(Long.valueOf(h.pid()))).filter(
 						h -> h.info().commandLine().map(cl -> cl.contains(marker)).orElse(Boolean.FALSE).booleanValue())
 						.forEach(h -> {
-							ShutdownDiagnostics.logSignal("orphan sweep SIGKILL", "9", String.valueOf(h.pid()));
+							ShutdownDiagnostics.INSTANCE.logSignal("orphan sweep SIGKILL", "9", String.valueOf(h.pid()));
 							h.destroyForcibly();
 						});
 			}

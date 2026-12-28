@@ -17,10 +17,15 @@
 
 package com.servoy.eclipse.opencode.integration;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
@@ -38,8 +43,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Calls {@link OpencodeChatServlet#service} the way the chat UI's HTTP requests
- * reach it, without Tomcat: dynamic-proxy fakes of the request and response
- * (the pattern of {@code OpencodeChatServletGuardTest}), carrying a JSON body
+ * reach it, without Tomcat: mocks of the request and response, carrying a JSON body
  * and capturing status and body. Headers and query parameters can be passed
  * too, for the {@code /file} route. Only for the plain request/response paths;
  * the {@code /rest_api/event} SSE stream needs an async container and is not
@@ -86,61 +90,34 @@ final class ServletCall {
 	}
 
 	private static HttpServletRequest fakeRequest(String method, String pathInfo, byte[] body,
-			Map<String, String> headers, Map<String, String> parameters) {
-		InvocationHandler h = (proxy, m, args) -> {
-			switch (m.getName()) {
-			case "getPathInfo":
-				return pathInfo;
-			case "getMethod":
-				return method;
-			case "getInputStream":
-				return new BytesInputStream(body);
-			case "getHeader":
-				return headers.get(args[0]);
-			case "getHeaderNames":
-				return Collections.enumeration(List.copyOf(headers.keySet()));
-			case "getHeaders":
-				String value = headers.get(args[0]);
-				return Collections.enumeration(value == null ? List.of() : List.of(value));
-			case "getParameter":
-				return parameters.get(args[0]);
-			case "getParameterValues":
-				String param = parameters.get(args[0]);
-				return param == null ? null : new String[] { param };
-			default:
-				return defaultValue(m.getReturnType());
-			}
-		};
-		return (HttpServletRequest) Proxy.newProxyInstance(ServletCall.class.getClassLoader(),
-				new Class<?>[] { HttpServletRequest.class }, h);
+			Map<String, String> headers, Map<String, String> parameters) throws IOException {
+		HttpServletRequest req = mock(HttpServletRequest.class);
+		when(req.getPathInfo()).thenReturn(pathInfo);
+		when(req.getMethod()).thenReturn(method);
+		when(req.getInputStream()).thenAnswer(i -> new BytesInputStream(body));
+		when(req.getHeader(any())).thenAnswer(i -> headers.get(i.<String>getArgument(0)));
+		when(req.getHeaderNames()).thenAnswer(i -> Collections.enumeration(List.copyOf(headers.keySet())));
+		when(req.getHeaders(any())).thenAnswer(i -> {
+			String value = headers.get(i.<String>getArgument(0));
+			return Collections.enumeration(value == null ? List.of() : List.of(value));
+		});
+		when(req.getParameter(any())).thenAnswer(i -> parameters.get(i.<String>getArgument(0)));
+		when(req.getParameterValues(any())).thenAnswer(i -> {
+			String param = parameters.get(i.<String>getArgument(0));
+			return param == null ? null : new String[] { param };
+		});
+		return req;
 	}
 
-	private static HttpServletResponse fakeResponse(Reply reply) {
-		InvocationHandler h = (proxy, m, args) -> {
-			switch (m.getName()) {
-			case "setStatus":
-				reply.status = ((Integer) args[0]).intValue();
-				return null;
-			case "getStatus":
-				return Integer.valueOf(reply.status);
-			case "getOutputStream":
-				return new BytesOutputStream(reply.bytes);
-			default:
-				return defaultValue(m.getReturnType());
-			}
-		};
-		return (HttpServletResponse) Proxy.newProxyInstance(ServletCall.class.getClassLoader(),
-				new Class<?>[] { HttpServletResponse.class }, h);
-	}
-
-	private static Object defaultValue(Class<?> type) {
-		if (type == boolean.class)
-			return Boolean.FALSE;
-		if (type == int.class)
-			return Integer.valueOf(0);
-		if (type == long.class)
-			return Long.valueOf(0);
-		return null;
+	private static HttpServletResponse fakeResponse(Reply reply) throws IOException {
+		HttpServletResponse resp = mock(HttpServletResponse.class);
+		doAnswer(i -> {
+			reply.status = i.<Integer>getArgument(0).intValue();
+			return null;
+		}).when(resp).setStatus(anyInt());
+		when(resp.getStatus()).thenAnswer(i -> Integer.valueOf(reply.status));
+		when(resp.getOutputStream()).thenAnswer(i -> new BytesOutputStream(reply.bytes));
+		return resp;
 	}
 
 	private static final class BytesInputStream extends ServletInputStream {

@@ -44,7 +44,7 @@ import com.servoy.eclipse.opencode.tomcat.FileCall.Reply;
 /**
  * Request-guard and HTTP-contract tests of {@code GET /servoy_ai/file} (spec
  * 3.1.4 / section 6) and of the blocked {@code rest_api/fs/**} proxy paths,
- * driven through {@link OpencodeChatServlet#service} with dynamic-proxy
+ * driven through {@link OpencodeChatServlet#service} with mocked
  * request/response fakes (see {@link FileCall}).
  */
 class OpencodeChatServletFileGuardTest {

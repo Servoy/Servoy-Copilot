@@ -19,8 +19,9 @@ package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -90,21 +91,15 @@ class OpenCodeUtilWorkingDirectoryTest {
 	}
 
 	private static IWorkspaceRoot rootWithLocation(IPath location) {
-		return (IWorkspaceRoot) Proxy.newProxyInstance(IWorkspaceRoot.class.getClassLoader(),
-				new Class<?>[] { IWorkspaceRoot.class }, (proxy, method, args) -> {
-					if ("getLocation".equals(method.getName()))
-						return location;
-					throw new UnsupportedOperationException(method.getName());
-				});
+		IWorkspaceRoot root = mock(IWorkspaceRoot.class);
+		when(root.getLocation()).thenReturn(location);
+		return root;
 	}
 
 	private static IPath pathWithOsString(String osString) {
-		return (IPath) Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[] { IPath.class },
-				(proxy, method, args) -> {
-					if ("toOSString".equals(method.getName()))
-						return osString;
-					throw new UnsupportedOperationException(method.getName());
-				});
+		IPath path = mock(IPath.class);
+		when(path.toOSString()).thenReturn(osString);
+		return path;
 	}
 
 	@Test

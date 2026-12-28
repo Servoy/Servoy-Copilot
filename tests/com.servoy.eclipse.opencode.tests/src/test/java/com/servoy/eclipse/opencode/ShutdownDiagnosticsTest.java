@@ -31,18 +31,16 @@ class ShutdownDiagnosticsTest {
 
 	private final List<String> lines = new ArrayList<>();
 	private String previousProperty;
+	private ShutdownDiagnostics diagnostics;
 
 	@BeforeEach
 	void setUp() {
 		previousProperty = System.getProperty(ShutdownDiagnostics.DEBUG_PROPERTY);
-		ShutdownDiagnostics.setSink(lines::add);
-		ShutdownDiagnostics.setProcRoot(procRoot);
+		diagnostics = new ShutdownDiagnostics(lines::add, procRoot);
 	}
 
 	@AfterEach
 	void tearDown() {
-		ShutdownDiagnostics.setSink(null);
-		ShutdownDiagnostics.setProcRoot(null);
 		if (previousProperty == null) {
 			System.clearProperty(ShutdownDiagnostics.DEBUG_PROPERTY);
 		} else {
@@ -145,12 +143,12 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("every method is a no-op when disabled")
 		void allNoOpWhenDisabled() {
 			disable();
-			ShutdownDiagnostics.log("x");
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(1, true, List.of()));
-			ShutdownDiagnostics.logShutdownTrigger("why");
-			ShutdownDiagnostics.logProcessTreeSnapshot(new FakeProcess(1, true, List.of()));
-			ShutdownDiagnostics.logSignal("d", "9", "123");
-			ShutdownDiagnostics.logSweep("d", "c", "p");
+			diagnostics.log("x");
+			diagnostics.logLaunchTopology(new FakeProcess(1, true, List.of()));
+			diagnostics.logShutdownTrigger("why");
+			diagnostics.logProcessTreeSnapshot(new FakeProcess(1, true, List.of()));
+			diagnostics.logSignal("d", "9", "123");
+			diagnostics.logSweep("d", "c", "p");
 			assertTrue(lines.isEmpty());
 		}
 
@@ -158,7 +156,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("log prefixes the message when enabled")
 		void logPrefixes() {
 			enable();
-			ShutdownDiagnostics.log("hello");
+			diagnostics.log("hello");
 			assertEquals(List.of(PREFIX + "hello"), lines);
 		}
 
@@ -166,10 +164,10 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("a failing sink never throws out of log")
 		void failingSinkSwallowed() {
 			enable();
-			ShutdownDiagnostics.setSink(m -> {
+			ShutdownDiagnostics failing = new ShutdownDiagnostics(m -> {
 				throw new IllegalStateException("boom");
-			});
-			assertDoesNotThrow(() -> ShutdownDiagnostics.log("hello"));
+			}, procRoot);
+			assertDoesNotThrow(() -> failing.log("hello"));
 		}
 	}
 
@@ -179,7 +177,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("null child logs nothing")
 		void nullChild() {
 			enable();
-			ShutdownDiagnostics.logLaunchTopology(null);
+			diagnostics.logLaunchTopology(null);
 			assertTrue(lines.isEmpty());
 		}
 
@@ -190,7 +188,7 @@ class ShutdownDiagnosticsTest {
 			long jvm = ProcessHandle.current().pid();
 			fakeProc(CHILD_PID, "opencode", 1, CHILD_PID, CHILD_PID);
 			fakeProc(jvm, "java", 1, 77, 77);
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
+			diagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("pgid=" + CHILD_PID), out);
 			assertTrue(out.contains("comm=opencode"), out);
@@ -206,7 +204,7 @@ class ShutdownDiagnosticsTest {
 			long jvm = ProcessHandle.current().pid();
 			fakeProc(CHILD_PID, "opencode", jvm, 77, 77);
 			fakeProc(jvm, "java", 1, 77, 77);
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
+			diagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("sharesJvmGroup=true"), out);
 			assertTrue(out.contains("leadsOwnGroup=false"), out);
@@ -217,7 +215,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("without /proc data the identity lines use '?' and no group analysis is logged")
 		void noProcData() {
 			enable();
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
+			diagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("pgid=?"), out);
 			assertFalse(out.contains("group analysis"), out);
@@ -230,7 +228,7 @@ class ShutdownDiagnosticsTest {
 			long jvm = ProcessHandle.current().pid();
 			fakeProc(CHILD_PID, "my (odd) name", 5, 6, 7);
 			fakeProc(jvm, "java", 1, 77, 77);
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
+			diagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("ppid=5"), out);
 			assertTrue(out.contains("pgid=6"), out);
@@ -245,7 +243,7 @@ class ShutdownDiagnosticsTest {
 			Files.writeString(dir.resolve("stat"), "garbage without paren", StandardCharsets.UTF_8);
 			Path dir2 = Files.createDirectories(procRoot.resolve(String.valueOf(ProcessHandle.current().pid())));
 			Files.writeString(dir2.resolve("stat"), "1 (java) S x y z", StandardCharsets.UTF_8);
-			ShutdownDiagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
+			diagnostics.logLaunchTopology(new FakeProcess(CHILD_PID, true, List.of()));
 			assertTrue(joined().contains("pgid=?"), joined());
 		}
 	}
@@ -256,7 +254,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("logs the reason, the thread and a caller stack")
 		void logsReasonAndStack() {
 			enable();
-			ShutdownDiagnostics.logShutdownTrigger("unit-test");
+			diagnostics.logShutdownTrigger("unit-test");
 			String out = joined();
 			assertTrue(out.contains("SHUTDOWN TRIGGERED: unit-test"), out);
 			assertTrue(out.contains("onThread=" + Thread.currentThread().getName()), out);
@@ -271,7 +269,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("null root is reported")
 		void nullRoot() {
 			enable();
-			ShutdownDiagnostics.logProcessTreeSnapshot(null);
+			diagnostics.logProcessTreeSnapshot(null);
 			assertTrue(joined().contains("root == null"), joined());
 		}
 
@@ -280,7 +278,7 @@ class ShutdownDiagnosticsTest {
 		void noDescendants() throws IOException {
 			enable();
 			fakeProc(CHILD_PID, "opencode", 1, 9, 9);
-			ShutdownDiagnostics.logProcessTreeSnapshot(new FakeProcess(CHILD_PID, true, List.of()));
+			diagnostics.logProcessTreeSnapshot(new FakeProcess(CHILD_PID, true, List.of()));
 			String out = joined();
 			assertTrue(out.contains("SNAPSHOT root opencode pid=" + CHILD_PID + " alive=true"), out);
 			assertTrue(out.contains("(pgid=9 sid=9 comm=opencode)"), out);
@@ -292,7 +290,7 @@ class ShutdownDiagnosticsTest {
 		void withDescendants() {
 			enable();
 			ProcessHandle self = ProcessHandle.current();
-			ShutdownDiagnostics.logProcessTreeSnapshot(new FakeProcess(CHILD_PID, false, List.of(self)));
+			diagnostics.logProcessTreeSnapshot(new FakeProcess(CHILD_PID, false, List.of(self)));
 			String out = joined();
 			assertTrue(out.contains("alive=false"), out);
 			assertTrue(out.contains("descendant pid=" + self.pid()), out);
@@ -318,7 +316,7 @@ class ShutdownDiagnosticsTest {
 					throw new IllegalStateException("boom");
 				}
 			};
-			assertDoesNotThrow(() -> ShutdownDiagnostics.logProcessTreeSnapshot(broken));
+			assertDoesNotThrow(() -> diagnostics.logProcessTreeSnapshot(broken));
 		}
 	}
 
@@ -329,7 +327,7 @@ class ShutdownDiagnosticsTest {
 		void singleProcess() throws IOException {
 			enable();
 			fakeProc(CHILD_PID, "node", 1, 5, 6);
-			ShutdownDiagnostics.logSignal("kill node", "9", String.valueOf(CHILD_PID));
+			diagnostics.logSignal("kill node", "9", String.valueOf(CHILD_PID));
 			String out = joined();
 			assertTrue(out.contains("SIGNAL kill node: kill -9 " + CHILD_PID), out);
 			assertTrue(out.contains("[single process]"), out);
@@ -341,7 +339,7 @@ class ShutdownDiagnosticsTest {
 		void wholeGroup() throws IOException {
 			enable();
 			fakeProc(CHILD_PID, "node", 1, 5, 6);
-			ShutdownDiagnostics.logSignal("group kill", "TERM", "-" + CHILD_PID);
+			diagnostics.logSignal("group kill", "TERM", "-" + CHILD_PID);
 			String out = joined();
 			assertTrue(out.contains("[WHOLE PROCESS GROUP]"), out);
 			assertTrue(out.contains("comm=node"), out);
@@ -351,7 +349,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("a non-numeric target is logged without resolving")
 		void nonNumericTarget() {
 			enable();
-			ShutdownDiagnostics.logSignal("sweep", "9", "marker-xyz");
+			diagnostics.logSignal("sweep", "9", "marker-xyz");
 			String out = joined();
 			assertTrue(out.contains("kill -9 marker-xyz"), out);
 			assertFalse(out.contains("pgid="), out);
@@ -361,7 +359,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("a null target does not throw")
 		void nullTarget() {
 			enable();
-			assertDoesNotThrow(() -> ShutdownDiagnostics.logSignal("d", "9", null));
+			assertDoesNotThrow(() -> diagnostics.logSignal("d", "9", null));
 			assertTrue(joined().contains("[single process]"), joined());
 		}
 
@@ -369,7 +367,7 @@ class ShutdownDiagnosticsTest {
 		@DisplayName("a sweep logs its command and pattern")
 		void sweep() {
 			enable();
-			ShutdownDiagnostics.logSweep("orphan sweep", "pkill -9 -f", "marker");
+			diagnostics.logSweep("orphan sweep", "pkill -9 -f", "marker");
 			assertEquals(List.of(PREFIX + "SWEEP orphan sweep: pkill -9 -f matching 'marker'"), lines);
 		}
 	}

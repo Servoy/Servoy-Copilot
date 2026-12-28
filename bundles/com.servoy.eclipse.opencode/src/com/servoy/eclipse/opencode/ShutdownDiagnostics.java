@@ -58,34 +58,19 @@ final class ShutdownDiagnostics {
 
 	private static final String PREFIX = "[opencode-shutdown-diag] "; //$NON-NLS-1$
 
-	/**
-	 * Where the diagnostic lines go; replaced only by tests (via {@link #setSink}).
-	 */
-	private static volatile Consumer<String> sink = message -> ServoyLog.logInfo(message);
+	/** The diagnostics of this JVM: logs to {@link ServoyLog}, reads {@code /proc}. */
+	static final ShutdownDiagnostics INSTANCE = new ShutdownDiagnostics(message -> ServoyLog.logInfo(message),
+			Path.of("/proc")); //$NON-NLS-1$
 
-	/**
-	 * Root of the proc filesystem; replaced only by tests so the /proc parsing runs
-	 * on every OS.
-	 */
-	private static volatile Path procRoot = Path.of("/proc"); //$NON-NLS-1$
+	/** Where the diagnostic lines go. */
+	private final Consumer<String> sink;
 
-	private ShutdownDiagnostics() {
-	}
+	/** Root of the proc filesystem. */
+	private final Path procRoot;
 
-	/**
-	 * Test seam: points the /proc readers at a fake tree (pass {@code null} to
-	 * restore {@code /proc}).
-	 */
-	static void setProcRoot(Path newRoot) {
-		procRoot = newRoot != null ? newRoot : Path.of("/proc"); //$NON-NLS-1$
-	}
-
-	/**
-	 * Test seam: redirects the output (pass {@code null} to restore
-	 * {@link ServoyLog}).
-	 */
-	static void setSink(Consumer<String> newSink) {
-		sink = newSink != null ? newSink : message -> ServoyLog.logInfo(message);
+	ShutdownDiagnostics(Consumer<String> sink, Path procRoot) {
+		this.sink = sink;
+		this.procRoot = procRoot;
 	}
 
 	/** @return {@code true} when {@code -Dopencode.shutdown.debug=true} is set. */
@@ -94,7 +79,7 @@ final class ShutdownDiagnostics {
 	}
 
 	/** Logs a single diagnostic line (no-op when disabled). Never throws. */
-	static void log(String message) {
+	void log(String message) {
 		if (!enabled()) {
 			return;
 		}
@@ -114,7 +99,7 @@ final class ShutdownDiagnostics {
 	 *
 	 * @param child the launched opencode process
 	 */
-	static void logLaunchTopology(Process child) {
+	void logLaunchTopology(Process child) {
 		if (!enabled() || child == null) {
 			return;
 		}
@@ -155,7 +140,7 @@ final class ShutdownDiagnostics {
 	 *
 	 * @param reason a short human label for the caller/trigger
 	 */
-	static void logShutdownTrigger(String reason) {
+	void logShutdownTrigger(String reason) {
 		if (!enabled()) {
 			return;
 		}
@@ -183,7 +168,7 @@ final class ShutdownDiagnostics {
 	 *
 	 * @param root the tracked opencode process (may be {@code null})
 	 */
-	static void logProcessTreeSnapshot(Process root) {
+	void logProcessTreeSnapshot(Process root) {
 		if (!enabled()) {
 			return;
 		}
@@ -221,7 +206,7 @@ final class ShutdownDiagnostics {
 	 * @param target      the kill target as passed to {@code kill} (e.g. "-12345"
 	 *                    for a group, "12345" for a single pid)
 	 */
-	static void logSignal(String description, String signal, String target) {
+	void logSignal(String description, String signal, String target) {
 		if (!enabled()) {
 			return;
 		}
@@ -244,7 +229,7 @@ final class ShutdownDiagnostics {
 	 * {@code taskkill} via a command-line match), which does not resolve to a
 	 * single pid.
 	 */
-	static void logSweep(String description, String command, String pattern) {
+	void logSweep(String description, String command, String pattern) {
 		if (!enabled()) {
 			return;
 		}
@@ -264,7 +249,7 @@ final class ShutdownDiagnostics {
 	}
 
 	/** Builds a " pgid=.. sid=.. comm=.." suffix for a pid, empty when unknown. */
-	private static String describeProc(long pid) {
+	private String describeProc(long pid) {
 		Long pgid = readStatField(pid, StatField.PGRP);
 		Long sid = readStatField(pid, StatField.SESSION);
 		String comm = readComm(pid);
@@ -281,7 +266,7 @@ final class ShutdownDiagnostics {
 	 * when the file is absent/unreadable (non-Linux, or the process already exited)
 	 * or the field cannot be parsed.
 	 */
-	private static Long readStatField(long pid, StatField field) {
+	private Long readStatField(long pid, StatField field) {
 		String stat = readProc(pid, "stat"); //$NON-NLS-1$
 		if (stat == null) {
 			return null;
@@ -305,12 +290,12 @@ final class ShutdownDiagnostics {
 	 * Reads the executable name from {@code /proc/<pid>/comm}, trimmed; null if
 	 * unavailable.
 	 */
-	private static String readComm(long pid) {
+	private String readComm(long pid) {
 		String comm = readProc(pid, "comm"); //$NON-NLS-1$
 		return comm == null ? null : comm.strip();
 	}
 
-	private static String readProc(long pid, String file) {
+	private String readProc(long pid, String file) {
 		try {
 			Path p = procRoot.resolve(String.valueOf(pid)).resolve(file);
 			if (!Files.isReadable(p)) {

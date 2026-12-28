@@ -60,16 +60,6 @@ public class ProviderConfigWriter {
 	/** Name of the environment variable that carries the Kiro API key. */
 	public static final String ENV_KIRO_API_KEY = "KIRO_API_KEY"; //$NON-NLS-1$
 
-	/** Seam for reading the process environment, so tests can substitute it. */
-	static Function<String, String> kiroEnvReader = System::getenv;
-
-	/**
-	 * Seam for the secure-store read, so plain-JUnit tests (which have no live
-	 * {@code SecurePreferences} keyring) can substitute the lookup. Production
-	 * wires it to {@link #readSecureStoreValue()}.
-	 */
-	static Supplier<String> secureStoreReader = ProviderConfigWriter::readSecureStoreValue;
-
 	/**
 	 * Returns the svyAI provider key: the encrypted value from the Servoy login
 	 * secure-store node first, else a fallback to the {@code -D GENAI_API_KEY}
@@ -81,6 +71,13 @@ public class ProviderConfigWriter {
 	 *         non-blank value
 	 */
 	public static String getApiKey() {
+		return getApiKey(ProviderConfigWriter::readSecureStoreValue);
+	}
+
+	/**
+	 * {@link #getApiKey()} with the given secure-store read.
+	 */
+	static String getApiKey(Supplier<String> secureStoreReader) {
 		String fromSecure = null;
 		try {
 			fromSecure = secureStoreReader.get();
@@ -133,14 +130,23 @@ public class ProviderConfigWriter {
 	 *         {@code GENAI_API_KEY}
 	 */
 	public static Map<String, String> buildProviderEnvVars() {
+		return buildProviderEnvVars(ProviderConfigWriter::readSecureStoreValue, System::getenv);
+	}
+
+	/**
+	 * {@link #buildProviderEnvVars()} with the given secure-store read and process
+	 * environment.
+	 */
+	static Map<String, String> buildProviderEnvVars(Supplier<String> secureStoreReader,
+			Function<String, String> environment) {
 		Map<String, String> result = new HashMap<>();
-		String apiKey = getApiKey();
+		String apiKey = getApiKey(secureStoreReader);
 		if (apiKey != null && !apiKey.isBlank()) {
 			result.put(ENV_API_KEY, apiKey);
 		}
 		// Pass KIRO_API_KEY explicitly: on macOS a GUI-launched IDE does not always
 		// hand its environment on to the child process, so never rely on inheritance.
-		String kiroKey = getKiroApiKey();
+		String kiroKey = getKiroApiKey(environment);
 		if (kiroKey != null) {
 			result.put(ENV_KIRO_API_KEY, kiroKey);
 		}
@@ -154,7 +160,11 @@ public class ProviderConfigWriter {
 	 * @return the key, or {@code null} when neither source yields a non-blank value
 	 */
 	public static String getKiroApiKey() {
-		String fromEnv = kiroEnvReader.apply(ENV_KIRO_API_KEY);
+		return getKiroApiKey(System::getenv);
+	}
+
+	private static String getKiroApiKey(Function<String, String> environment) {
+		String fromEnv = environment.apply(ENV_KIRO_API_KEY);
 		if (fromEnv != null && !fromEnv.isBlank()) {
 			return fromEnv;
 		}

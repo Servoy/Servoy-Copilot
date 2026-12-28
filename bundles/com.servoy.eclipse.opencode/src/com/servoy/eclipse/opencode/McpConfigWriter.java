@@ -68,22 +68,13 @@ public class McpConfigWriter {
 	private static final String ELEMENT_ENDPOINT = "endpoint"; //$NON-NLS-1$
 	private static final String ATTR_CLASS = "class"; //$NON-NLS-1$
 
-	/**
-	 * Test-only injection point. When non-{@code null}, {@link #collectProviders()}
-	 * returns a copy of this list instead of querying the OSGi extension registry.
-	 * Must be reset to {@code null} after each test to restore normal behaviour.
-	 */
-	// package-private for testing
-	public static volatile List<IMcpEndpointProvider> testProvidersOverride = null;
-
 	/** Collects all registered providers via the extension point registry. */
 	public static List<IMcpEndpointProvider> collectProviders() {
-		List<IMcpEndpointProvider> override = testProvidersOverride;
-		if (override != null) {
-			return new ArrayList<>(override);
-		}
+		return collectProviders(Platform.getExtensionRegistry());
+	}
+
+	static List<IMcpEndpointProvider> collectProviders(IExtensionRegistry registry) {
 		List<IMcpEndpointProvider> providers = new ArrayList<>();
-		IExtensionRegistry registry = Platform.getExtensionRegistry();
 		if (registry == null) {
 			return providers;
 		}

@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
@@ -50,12 +51,10 @@ import org.junit.jupiter.api.io.TempDir;
  * {@link ProviderConfigWriter#getApiKey()} now reads the secure-store seam
  * first and only falls back to the {@code -D GENAI_API_KEY} system property.
  * Plain JUnit has no live {@code SecurePreferences} keyring, so these tests
- * substitute the package-private {@code secureStoreReader} supplier seam
- * (directly - the test is in the same package as the seam) to simulate
+ * pass their own secure-store read to the package-private overloads to simulate
  * "node has the value" / "node is empty" / "keyring throws", and exercise the
  * {@code -D} fallback with {@code System.setProperty}/{@code clearProperty}.
- * Both the seam and the system property are saved and restored around every
- * test so no static state leaks.
+ * The system properties are saved and restored around every test.
  * </p>
  *
  * @author jcompagner
@@ -66,36 +65,30 @@ class ProviderConfigWriterTest {
 	@TempDir
 	Path tmp;
 
-	/** The seam's production value, restored after every test. */
-	private Supplier<String> originalSecureStoreReader;
+	/** The secure-store read passed to the code under test, set per test. */
+	private Supplier<String> secureStoreReader;
+	/** The process environment passed to the code under test; empty by default. */
+	private Function<String, String> environment = name -> null;
 	/** The {@code -D GENAI_API_KEY} value, restored after every test. */
 	private String savedApiKeyProperty;
-	private java.util.function.Function<String, String> originalKiroEnvReader;
 	private String savedKiroProperty;
 
 	@BeforeEach
-	void saveSeamAndProperty() throws Exception {
-		originalSecureStoreReader = getSecureStoreReader();
+	void saveProperties() throws Exception {
 		savedApiKeyProperty = System.getProperty(ProviderConfigWriter.ENV_API_KEY);
-		// Start every test from a known baseline: the -D property is cleared; the seam
-		// is set per test.
+		// Start every test from a known baseline: the -D properties are cleared.
 		System.clearProperty(ProviderConfigWriter.ENV_API_KEY);
-		// Isolate from a real KIRO_API_KEY in the machine environment.
-		originalKiroEnvReader = ProviderConfigWriter.kiroEnvReader;
 		savedKiroProperty = System.getProperty(ProviderConfigWriter.ENV_KIRO_API_KEY);
 		System.clearProperty(ProviderConfigWriter.ENV_KIRO_API_KEY);
-		ProviderConfigWriter.kiroEnvReader = name -> null;
 	}
 
 	@AfterEach
-	void restoreSeamAndProperty() throws Exception {
-		ProviderConfigWriter.kiroEnvReader = originalKiroEnvReader;
+	void restoreProperties() throws Exception {
 		if (savedKiroProperty == null) {
 			System.clearProperty(ProviderConfigWriter.ENV_KIRO_API_KEY);
 		} else {
 			System.setProperty(ProviderConfigWriter.ENV_KIRO_API_KEY, savedKiroProperty);
 		}
-		setSecureStoreReader(originalSecureStoreReader);
 		if (savedApiKeyProperty == null) {
 			System.clearProperty(ProviderConfigWriter.ENV_API_KEY);
 		} else {
@@ -103,17 +96,12 @@ class ProviderConfigWriterTest {
 		}
 	}
 
-	// -----------------------------------------------------------------------
-	// Access to the package-private secure-store seam; this test is in the
-	// same package (com.servoy.eclipse.opencode), so it uses the field directly.
-	// -----------------------------------------------------------------------
-
-	private static Supplier<String> getSecureStoreReader() {
-		return ProviderConfigWriter.secureStoreReader;
+	private String getApiKey() {
+		return ProviderConfigWriter.getApiKey(secureStoreReader);
 	}
 
-	private static void setSecureStoreReader(Supplier<String> reader) {
-		ProviderConfigWriter.secureStoreReader = reader;
+	private Map<String, String> buildProviderEnvVars() {
+		return ProviderConfigWriter.buildProviderEnvVars(secureStoreReader, environment);
 	}
 
 	// =======================================================================
@@ -126,73 +114,73 @@ class ProviderConfigWriterTest {
 		@Test
 		@DisplayName("Seam returns a non-blank value ⇒ getApiKey() returns it (AC3)")
 		void seamValue_returnedFromSecureStore() throws Exception {
-			setSecureStoreReader(() -> "secure-key-xyz"); //$NON-NLS-1$
-			assertEquals("secure-key-xyz", ProviderConfigWriter.getApiKey(), //$NON-NLS-1$
+			secureStoreReader = () -> "secure-key-xyz"; //$NON-NLS-1$
+			assertEquals("secure-key-xyz", getApiKey(), //$NON-NLS-1$
 					"getApiKey() must return the secure-store value");
 		}
 
 		@Test
 		@DisplayName("Seam value wins over a different -D GENAI_API_KEY (secure-node precedence) (AC3)")
 		void seamValue_winsOverProperty() throws Exception {
-			setSecureStoreReader(() -> "secure-key-xyz"); //$NON-NLS-1$
+			secureStoreReader = () -> "secure-key-xyz"; //$NON-NLS-1$
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "prop-key-abc"); //$NON-NLS-1$
-			assertEquals("secure-key-xyz", ProviderConfigWriter.getApiKey(), //$NON-NLS-1$
+			assertEquals("secure-key-xyz", getApiKey(), //$NON-NLS-1$
 					"the secure-store value must take precedence over the -D property");
 		}
 
 		@Test
 		@DisplayName("Seam returns null ⇒ falls back to -D GENAI_API_KEY (AC4)")
 		void seamNull_fallsBackToProperty() throws Exception {
-			setSecureStoreReader(() -> null);
+			secureStoreReader = () -> null;
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "prop-key-abc"); //$NON-NLS-1$
-			assertEquals("prop-key-abc", ProviderConfigWriter.getApiKey(), //$NON-NLS-1$
+			assertEquals("prop-key-abc", getApiKey(), //$NON-NLS-1$
 					"getApiKey() must fall back to the -D property when the seam yields null");
 		}
 
 		@Test
 		@DisplayName("Seam returns blank ⇒ falls back to -D GENAI_API_KEY (AC4)")
 		void seamBlank_fallsBackToProperty() throws Exception {
-			setSecureStoreReader(() -> "   "); //$NON-NLS-1$
+			secureStoreReader = () -> "   "; //$NON-NLS-1$
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "prop-key-abc"); //$NON-NLS-1$
-			assertEquals("prop-key-abc", ProviderConfigWriter.getApiKey(), //$NON-NLS-1$
+			assertEquals("prop-key-abc", getApiKey(), //$NON-NLS-1$
 					"a blank secure-store value must not count as present");
 		}
 
 		@Test
 		@DisplayName("Seam null and no -D property ⇒ getApiKey() returns null (AC4)")
 		void seamNull_noProperty_returnsNull() throws Exception {
-			setSecureStoreReader(() -> null);
+			secureStoreReader = () -> null;
 			// -D property cleared by @BeforeEach.
-			assertNull(ProviderConfigWriter.getApiKey(), "getApiKey() must be null when neither source has a value");
+			assertNull(getApiKey(), "getApiKey() must be null when neither source has a value");
 		}
 
 		@Test
 		@DisplayName("Seam blank and -D property blank ⇒ getApiKey() returns null (blank not present) (AC4)")
 		void seamBlank_propertyBlank_returnsNull() throws Exception {
-			setSecureStoreReader(() -> "   "); //$NON-NLS-1$
+			secureStoreReader = () -> "   "; //$NON-NLS-1$
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "   "); //$NON-NLS-1$
-			assertNull(ProviderConfigWriter.getApiKey(), "a blank -D property must not count as present");
+			assertNull(getApiKey(), "a blank -D property must not count as present");
 		}
 
 		@Test
 		@DisplayName("Seam throws, -D property set ⇒ getApiKey() does not throw, falls back to property (AC5)")
 		void seamThrows_fallsBackToProperty() throws Exception {
-			setSecureStoreReader(() -> {
+			secureStoreReader = () -> {
 				throw new RuntimeException("simulated locked keyring");
-			});
+			};
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "prop-key-abc"); //$NON-NLS-1$
-			assertEquals("prop-key-abc", assertDoesNotThrow(ProviderConfigWriter::getApiKey), //$NON-NLS-1$
+			assertEquals("prop-key-abc", assertDoesNotThrow(() -> getApiKey()), //$NON-NLS-1$
 					"a throwing seam must fall through to the -D property, never propagate");
 		}
 
 		@Test
 		@DisplayName("Seam throws, no -D property ⇒ getApiKey() does not throw, returns null (AC5)")
 		void seamThrows_noProperty_returnsNull() throws Exception {
-			setSecureStoreReader(() -> {
+			secureStoreReader = () -> {
 				throw new RuntimeException("simulated locked keyring");
-			});
+			};
 			// -D property cleared by @BeforeEach.
-			assertNull(assertDoesNotThrow(ProviderConfigWriter::getApiKey),
+			assertNull(assertDoesNotThrow(() -> getApiKey()),
 					"a throwing seam with no -D property must yield null, never propagate");
 		}
 	}
@@ -207,8 +195,8 @@ class ProviderConfigWriterTest {
 		@Test
 		@DisplayName("Seam value present ⇒ singleton {GENAI_API_KEY: <seam value>} (AC6)")
 		void seamValue_returnsSingletonMap() throws Exception {
-			setSecureStoreReader(() -> "secure-key-xyz"); //$NON-NLS-1$
-			Map<String, String> env = ProviderConfigWriter.buildProviderEnvVars();
+			secureStoreReader = () -> "secure-key-xyz"; //$NON-NLS-1$
+			Map<String, String> env = buildProviderEnvVars();
 			assertEquals(1, env.size(), "Map must contain exactly one entry");
 			assertEquals("secure-key-xyz", env.get(ProviderConfigWriter.ENV_API_KEY), //$NON-NLS-1$
 					"value must come from the secure-store seam");
@@ -217,9 +205,9 @@ class ProviderConfigWriterTest {
 		@Test
 		@DisplayName("Seam null, -D property set ⇒ singleton {GENAI_API_KEY: <property>} (AC6)")
 		void propertyFallback_returnsSingletonMap() throws Exception {
-			setSecureStoreReader(() -> null);
+			secureStoreReader = () -> null;
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "prop-key-abc"); //$NON-NLS-1$
-			Map<String, String> env = ProviderConfigWriter.buildProviderEnvVars();
+			Map<String, String> env = buildProviderEnvVars();
 			assertEquals(1, env.size(), "Map must contain exactly one entry");
 			assertTrue(env.containsKey(ProviderConfigWriter.ENV_API_KEY), "GENAI_API_KEY must be present");
 			assertEquals("prop-key-abc", env.get(ProviderConfigWriter.ENV_API_KEY), //$NON-NLS-1$
@@ -229,29 +217,29 @@ class ProviderConfigWriterTest {
 		@Test
 		@DisplayName("Seam null and no -D property ⇒ empty map (AC6)")
 		void noValue_returnsEmptyMap() throws Exception {
-			setSecureStoreReader(() -> null);
+			secureStoreReader = () -> null;
 			// -D property cleared by @BeforeEach.
-			Map<String, String> env = ProviderConfigWriter.buildProviderEnvVars();
+			Map<String, String> env = buildProviderEnvVars();
 			assertTrue(env.isEmpty(), "Map must be empty when no value is available");
 		}
 
 		@Test
 		@DisplayName("Seam blank and -D property blank ⇒ empty map (AC6)")
 		void blankValue_returnsEmptyMap() throws Exception {
-			setSecureStoreReader(() -> "   "); //$NON-NLS-1$
+			secureStoreReader = () -> "   "; //$NON-NLS-1$
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "   "); //$NON-NLS-1$
-			Map<String, String> env = ProviderConfigWriter.buildProviderEnvVars();
+			Map<String, String> env = buildProviderEnvVars();
 			assertTrue(env.isEmpty(), "Map must be empty when only blank values are available");
 		}
 
 		@Test
 		@DisplayName("Seam throws ⇒ no throw; falls back to -D property for the map (AC5/AC6)")
 		void seamThrows_fallsBackToPropertyMap() throws Exception {
-			setSecureStoreReader(() -> {
+			secureStoreReader = () -> {
 				throw new RuntimeException("simulated locked keyring");
-			});
+			};
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "prop-key-abc"); //$NON-NLS-1$
-			Map<String, String> env = assertDoesNotThrow(ProviderConfigWriter::buildProviderEnvVars);
+			Map<String, String> env = assertDoesNotThrow(() -> buildProviderEnvVars());
 			assertEquals("prop-key-abc", env.get(ProviderConfigWriter.ENV_API_KEY), //$NON-NLS-1$
 					"a throwing seam must not break the env-var build; it falls back to -D");
 		}
@@ -267,27 +255,27 @@ class ProviderConfigWriterTest {
 		@Test
 		@DisplayName("KIRO_API_KEY in the IDE environment is passed on explicitly")
 		void envValue_isPassedOn() throws Exception {
-			setSecureStoreReader(() -> null);
-			ProviderConfigWriter.kiroEnvReader = name -> ProviderConfigWriter.ENV_KIRO_API_KEY.equals(name) ? "kiro-env-key" : null; //$NON-NLS-1$
-			Map<String, String> env = ProviderConfigWriter.buildProviderEnvVars();
+			secureStoreReader = () -> null;
+			environment = name -> ProviderConfigWriter.ENV_KIRO_API_KEY.equals(name) ? "kiro-env-key" : null; //$NON-NLS-1$
+			Map<String, String> env = buildProviderEnvVars();
 			assertEquals("kiro-env-key", env.get(ProviderConfigWriter.ENV_KIRO_API_KEY)); //$NON-NLS-1$
 		}
 
 		@Test
 		@DisplayName("-D KIRO_API_KEY is the fallback when the environment has none")
 		void propertyFallback_isPassedOn() throws Exception {
-			setSecureStoreReader(() -> null);
+			secureStoreReader = () -> null;
 			System.setProperty(ProviderConfigWriter.ENV_KIRO_API_KEY, "kiro-prop-key"); //$NON-NLS-1$
-			Map<String, String> env = ProviderConfigWriter.buildProviderEnvVars();
+			Map<String, String> env = buildProviderEnvVars();
 			assertEquals("kiro-prop-key", env.get(ProviderConfigWriter.ENV_KIRO_API_KEY)); //$NON-NLS-1$
 		}
 
 		@Test
 		@DisplayName("No KIRO_API_KEY anywhere (or blank) ⇒ not in the map")
 		void absent_notInMap() throws Exception {
-			setSecureStoreReader(() -> null);
-			ProviderConfigWriter.kiroEnvReader = name -> "  "; //$NON-NLS-1$
-			assertFalse(ProviderConfigWriter.buildProviderEnvVars().containsKey(ProviderConfigWriter.ENV_KIRO_API_KEY));
+			secureStoreReader = () -> null;
+			environment = name -> "  "; //$NON-NLS-1$
+			assertFalse(buildProviderEnvVars().containsKey(ProviderConfigWriter.ENV_KIRO_API_KEY));
 		}
 	}
 

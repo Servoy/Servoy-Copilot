@@ -18,17 +18,16 @@
 package com.servoy.eclipse.opencode;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Supplier;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +50,7 @@ import com.servoy.eclipse.ui.browser.IBrowser;
  * the {@link ProviderConfigWriter}/{@link SkillsZipExtractor} accessors it calls) -
  * called directly, this test is in the same package;</li>
  * <li>{@link OpenCodeView#setUrl(String)} / {@link OpenCodeView#getBrowser()}
- * delegation, with a dynamic-proxy {@link IBrowser} set on the package-private
+ * delegation, with a mocked {@link IBrowser} set on the package-private
  * {@code browser} field.</li>
  * </ul>
  * <p>
@@ -68,24 +67,25 @@ import com.servoy.eclipse.ui.browser.IBrowser;
 class OpenCodeViewTest {
 	private String savedApiKey;
 	private String savedSkillsZip;
-	private Supplier<String> savedSecureReader;
 
 	@BeforeEach
 	void snapshotEnvironment() throws Exception {
 		savedApiKey = System.getProperty(ProviderConfigWriter.ENV_API_KEY);
 		savedSkillsZip = System.getProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY);
-		// Neutralise the secure-store lookup so getApiKey() depends only on the
-		// -D fallback property under test (a plain-JUnit run has no keyring, but
-		// make it deterministic rather than environment-dependent).
-		savedSecureReader = ProviderConfigWriter.secureStoreReader;
-		ProviderConfigWriter.secureStoreReader = () -> null;
 	}
 
 	@AfterEach
 	void restoreEnvironment() throws Exception {
 		restore(ProviderConfigWriter.ENV_API_KEY, savedApiKey);
 		restore(SkillsZipExtractor.SKILLS_ZIP_PROPERTY, savedSkillsZip);
-		ProviderConfigWriter.secureStoreReader = savedSecureReader;
+	}
+
+	/**
+	 * The gate with an empty secure store, so the key depends only on the -D
+	 * fallback property under test.
+	 */
+	private static boolean isServoyAiConfigured() {
+		return OpenCodeView.isServoyAiConfigured(ProviderConfigWriter.getApiKey(() -> null));
 	}
 
 	private static void restore(String key, String value) {
@@ -93,37 +93,6 @@ class OpenCodeViewTest {
 			System.clearProperty(key);
 		} else {
 			System.setProperty(key, value);
-		}
-	}
-
-	/**
-	 * A recording {@link IBrowser} dynamic proxy: captures setUrl calls and
-	 * reports a configurable disposed state.
-	 */
-	private static final class RecordingBrowser {
-		final List<String> urls = new ArrayList<>();
-		boolean disposed;
-		final IBrowser proxy;
-
-		RecordingBrowser() {
-			InvocationHandler h = (p, m, args) -> {
-				switch (m.getName()) {
-				case "setUrl":
-					urls.add((String) args[0]);
-					return Boolean.TRUE;
-				case "isDisposed":
-					return Boolean.valueOf(disposed);
-				default:
-					Class<?> rt = m.getReturnType();
-					if (rt == boolean.class)
-						return Boolean.FALSE;
-					if (rt == int.class)
-						return Integer.valueOf(0);
-					return null;
-				}
-			};
-			proxy = (IBrowser) Proxy.newProxyInstance(OpenCodeViewTest.class.getClassLoader(),
-					new Class<?>[] { IBrowser.class }, h);
 		}
 	}
 
@@ -138,7 +107,7 @@ class OpenCodeViewTest {
 		void unconfiguredWhenNothingSet() throws Exception {
 			System.clearProperty(ProviderConfigWriter.ENV_API_KEY);
 			System.clearProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY);
-			assertFalse(OpenCodeView.isServoyAiConfigured());
+			assertFalse(isServoyAiConfigured());
 		}
 
 		@Test
@@ -146,7 +115,7 @@ class OpenCodeViewTest {
 		void unconfiguredWithKeyButNoSkills() throws Exception {
 			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "test-key");
 			System.clearProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY);
-			assertFalse(OpenCodeView.isServoyAiConfigured(), "both a key and a resolvable skills-zip source are required");
+			assertFalse(isServoyAiConfigured(), "both a key and a resolvable skills-zip source are required");
 		}
 
 		@Test
@@ -157,7 +126,7 @@ class OpenCodeViewTest {
 			// but it needs Activator.getInstance() for the bundle version; keep the
 			// key blank so the key check short-circuits first and we never reach it.
 			System.clearProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY);
-			assertFalse(OpenCodeView.isServoyAiConfigured());
+			assertFalse(isServoyAiConfigured());
 		}
 
 		@Test
@@ -168,7 +137,7 @@ class OpenCodeViewTest {
 					"D:\\does\\not\\exist\\skills-" + System.nanoTime() + ".zip");
 			// getSkillsZipSource() returns null for a non-existent file path, so the
 			// gate stays false even with a valid key.
-			assertFalse(OpenCodeView.isServoyAiConfigured());
+			assertFalse(isServoyAiConfigured());
 		}
 
 		@Test
@@ -178,7 +147,7 @@ class OpenCodeViewTest {
 			try {
 				System.setProperty(ProviderConfigWriter.ENV_API_KEY, "test-key");
 				System.setProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY, zip.toString());
-				assertTrue(OpenCodeView.isServoyAiConfigured(),
+				assertTrue(isServoyAiConfigured(),
 						"a non-blank key plus an existing skills-zip file should satisfy the gate");
 			} finally {
 				java.nio.file.Files.deleteIfExists(zip);
@@ -192,9 +161,9 @@ class OpenCodeViewTest {
 		@DisplayName("getBrowser() returns the injected browser instance")
 		void getBrowserReturnsInjected() throws Exception {
 			OpenCodeView view = new OpenCodeView();
-			RecordingBrowser rec = new RecordingBrowser();
-			injectBrowser(view, rec.proxy);
-			assertSame(rec.proxy, view.getBrowser());
+			IBrowser browser = mock(IBrowser.class);
+			injectBrowser(view, browser);
+			assertSame(browser, view.getBrowser());
 		}
 
 		@Test
@@ -208,21 +177,23 @@ class OpenCodeViewTest {
 		@DisplayName("setUrl() delegates to the browser when it is not disposed")
 		void setUrlDelegatesWhenLive() throws Exception {
 			OpenCodeView view = new OpenCodeView();
-			RecordingBrowser rec = new RecordingBrowser();
-			injectBrowser(view, rec.proxy);
+			IBrowser browser = mock(IBrowser.class);
+			injectBrowser(view, browser);
 			view.setUrl("http://127.0.0.1:8183/servoy_ai/");
-			assertEquals(List.of("http://127.0.0.1:8183/servoy_ai/"), rec.urls);
+			verify(browser).isDisposed();
+			verify(browser).setUrl("http://127.0.0.1:8183/servoy_ai/");
+			verifyNoMoreInteractions(browser);
 		}
 
 		@Test
 		@DisplayName("setUrl() is a no-op when the browser is disposed")
 		void setUrlNoOpWhenDisposed() throws Exception {
 			OpenCodeView view = new OpenCodeView();
-			RecordingBrowser rec = new RecordingBrowser();
-			rec.disposed = true;
-			injectBrowser(view, rec.proxy);
+			IBrowser browser = mock(IBrowser.class);
+			when(browser.isDisposed()).thenReturn(true);
+			injectBrowser(view, browser);
 			view.setUrl("http://ignored/");
-			assertTrue(rec.urls.isEmpty(), "a disposed browser must not be navigated");
+			verify(browser, never()).setUrl(any());
 		}
 
 		@Test
