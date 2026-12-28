@@ -230,12 +230,12 @@ public class SkillTestView extends ViewPart {
 	}
 
 	/**
-	 * Reads the trend window preference. Overridable seam; a failure falls back to
+	 * Reads the trend window preference. A failure falls back to
 	 * the default.
 	 *
 	 * @return the stored window, clamped to 1..1000
 	 */
-	protected int loadTrendRunsPreference() {
+	private int loadTrendRunsPreference() {
 		try {
 			org.eclipse.core.runtime.preferences.IEclipsePreferences node = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE
 					.getNode(preferenceNodeName());
@@ -247,12 +247,12 @@ public class SkillTestView extends ViewPart {
 	}
 
 	/**
-	 * Stores the trend window preference and flushes it. Overridable seam; a
+	 * Stores the trend window preference and flushes it. A
 	 * failure is logged, never thrown.
 	 *
 	 * @param value the window (already validated)
 	 */
-	protected void storeTrendRunsPreference(int value) {
+	private void storeTrendRunsPreference(int value) {
 		try {
 			org.eclipse.core.runtime.preferences.IEclipsePreferences node = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE
 					.getNode(preferenceNodeName());

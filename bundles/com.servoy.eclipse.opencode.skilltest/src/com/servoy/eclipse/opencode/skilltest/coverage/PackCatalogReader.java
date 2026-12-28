@@ -18,7 +18,6 @@
 package com.servoy.eclipse.opencode.skilltest.coverage;
 
 import java.io.File;
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -28,6 +27,9 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.servoy.eclipse.developer.mcp.McpServerBuiltins;
+import com.servoy.eclipse.developer.mcp.annotations.McpServer;
+import com.servoy.eclipse.developer.mcp.annotations.Tool;
 
 /**
  * Reads the {@link PackCatalog} from the extracted {@code SERVOY_SKILLS_ZIP}
@@ -99,14 +101,6 @@ public final class PackCatalogReader {
 	private static final String MCP_KEY = "mcp"; //$NON-NLS-1$
 	private static final String AGENT_KEY = "agent"; //$NON-NLS-1$
 	private static final String URL_KEY = "url"; //$NON-NLS-1$
-
-	/** The developer.mcp registry of built-in server classes. */
-	private static final String BUILTINS_CLASS = "com.servoy.eclipse.developer.mcp.McpServerBuiltins"; //$NON-NLS-1$
-	private static final String BUILTINS_FIELD = "BUILT_IN_SERVER_CLASSES"; //$NON-NLS-1$
-
-	/** The developer.mcp {@code @McpServer}/{@code @Tool} annotation types. */
-	private static final String MCP_SERVER_ANNOTATION = "com.servoy.eclipse.developer.mcp.annotations.McpServer"; //$NON-NLS-1$
-	private static final String TOOL_ANNOTATION = "com.servoy.eclipse.developer.mcp.annotations.Tool"; //$NON-NLS-1$
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -476,66 +470,26 @@ public final class PackCatalogReader {
 	 * method it declares is a tool name (falling back to the method name when the
 	 * {@code @Tool.name()} is blank, matching the annotation's documented default).
 	 * <p>
-	 * The developer.mcp bundle Require-Bundles make these classes and annotations
-	 * resolve on the skilltest bundle's classpath. Everything is guarded by the
-	 * caller's {@code try/catch(Throwable)}; a reflective failure simply yields an
-	 * empty map and the observed-union fallback.
+	 * Everything is guarded by the caller's {@code try/catch(Throwable)}; a failure
+	 * simply yields an empty map and the observed-union fallback.
 	 * </p>
 	 */
-	@SuppressWarnings("unchecked")
-	private static Map<String, Set<String>> reflectDevServerTools() throws Exception {
+	private static Map<String, Set<String>> reflectDevServerTools() {
 		Map<String, Set<String>> devToTools = new LinkedHashMap<>();
-		ClassLoader loader = PackCatalogReader.class.getClassLoader();
-
-		Class<? extends Annotation> mcpServerAnn = (Class<? extends Annotation>) Class.forName(MCP_SERVER_ANNOTATION,
-				false, loader);
-		Class<? extends Annotation> toolAnn = (Class<? extends Annotation>) Class.forName(TOOL_ANNOTATION, false,
-				loader);
-
-		Class<?> builtins = Class.forName(BUILTINS_CLASS, false, loader);
-		Object serverClassesObj = builtins.getField(BUILTINS_FIELD).get(null);
-		if (!(serverClassesObj instanceof Class<?>[])) {
-			return devToTools;
-		}
-		Class<?>[] serverClasses = (Class<?>[]) serverClassesObj;
-
-		for (Class<?> serverClass : serverClasses) {
-			if (serverClass == null) {
+		for (Class<?> serverClass : McpServerBuiltins.BUILT_IN_SERVER_CLASSES) {
+			McpServer server = serverClass.getAnnotation(McpServer.class);
+			if (server == null || server.name().isBlank()) {
 				continue;
 			}
-			Annotation serverAnnotation = serverClass.getAnnotation(mcpServerAnn);
-			if (serverAnnotation == null) {
-				continue;
-			}
-			String devServer = annotationName(serverAnnotation);
-			if (devServer == null || devServer.isBlank()) {
-				continue;
-			}
-			Set<String> tools = devToTools.computeIfAbsent(devServer, k -> new LinkedHashSet<>());
+			Set<String> tools = devToTools.computeIfAbsent(server.name(), k -> new LinkedHashSet<>());
 			for (Method method : serverClass.getDeclaredMethods()) {
-				Annotation toolAnnotation = method.getAnnotation(toolAnn);
-				if (toolAnnotation == null) {
-					continue;
+				Tool tool = method.getAnnotation(Tool.class);
+				if (tool != null) {
+					// @Tool.name() defaults to the method name when blank (see the annotation).
+					tools.add(tool.name().isBlank() ? method.getName() : tool.name());
 				}
-				String toolName = annotationName(toolAnnotation);
-				// @Tool.name() defaults to the method name when blank (see the annotation).
-				if (toolName == null || toolName.isBlank()) {
-					toolName = method.getName();
-				}
-				tools.add(toolName);
 			}
 		}
 		return devToTools;
-	}
-
-	/**
-	 * @return the {@code String name()} value of an
-	 *         {@code @McpServer}/{@code @Tool} annotation, reflected by method
-	 *         name, or {@code null} when absent
-	 */
-	private static String annotationName(Annotation annotation) throws Exception {
-		Method nameMethod = annotation.annotationType().getMethod("name"); //$NON-NLS-1$
-		Object value = nameMethod.invoke(annotation);
-		return value instanceof String ? (String) value : null;
 	}
 }

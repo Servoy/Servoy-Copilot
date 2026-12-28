@@ -23,9 +23,12 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+import org.json.JSONObject;
+
 import com.servoy.eclipse.opencode.skilltest.ArgMatcher;
 import com.servoy.j2db.persistence.AbstractBase;
 import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.IBasicWebObject;
 import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.ISupportChilds;
 import com.servoy.j2db.persistence.ISupportName;
@@ -648,19 +651,16 @@ public final class PersistOutcomeChecker {
 	 * Reports whether a persist's {@code getFlattenedJson()} is {@code null},
 	 * {@code absent} (not a web object) or the comma-separated set of keys it holds
 	 * - so a null/empty component JSON (the "not populated yet" race) is visible in
-	 * the diagnostic. Best-effort via reflection; never throws.
+	 * the diagnostic. Best-effort; never throws.
 	 */
 	private static String flattenedJsonState(IPersist persist) {
+		if (!(persist instanceof IBasicWebObject webObject)) {
+			return "absent"; //$NON-NLS-1$
+		}
 		try {
-			java.lang.reflect.Method m = persist.getClass().getMethod("getFlattenedJson"); //$NON-NLS-1$
-			Object json = m.invoke(persist);
-			if (json == null) {
-				return "null"; //$NON-NLS-1$
-			}
-			java.lang.reflect.Method names = json.getClass().getMethod("keySet"); //$NON-NLS-1$
-			Object keys = names.invoke(json);
-			return "keys=" + keys; //$NON-NLS-1$
-		} catch (ReflectiveOperationException | RuntimeException ignore) {
+			JSONObject json = webObject.getFlattenedJson();
+			return json == null ? "null" : "keys=" + json.keySet(); //$NON-NLS-1$ //$NON-NLS-2$
+		} catch (RuntimeException ignore) {
 			return "absent"; //$NON-NLS-1$
 		}
 	}
@@ -1088,20 +1088,16 @@ public final class PersistOutcomeChecker {
 
 	/**
 	 * Best-effort read of a property from a persist's flattened component JSON
-	 * (e.g. a web component's {@code dataProviderID}/{@code text}), using
-	 * reflection so this bundle does not hard-depend on the component JSON API.
+	 * (e.g. a web component's {@code dataProviderID}/{@code text}).
 	 */
 	private static Object readFromFlattenedJson(AbstractBase base, String propertyName) {
 		try {
-			java.lang.reflect.Method m = base.getClass().getMethod("getFlattenedJson"); //$NON-NLS-1$
-			Object json = m.invoke(base);
-			if (json != null) {
-				java.lang.reflect.Method opt = json.getClass().getMethod("opt", String.class); //$NON-NLS-1$
-				Object value = opt.invoke(json, propertyName);
-				return value;
+			if (base instanceof IBasicWebObject webObject) {
+				JSONObject json = webObject.getFlattenedJson();
+				return json == null ? null : json.opt(propertyName);
 			}
-		} catch (ReflectiveOperationException | RuntimeException ignore) {
-			// persist has no component JSON, or the key is absent - not an error
+		} catch (RuntimeException ignore) {
+			// the component JSON cannot be read - not an error
 		}
 		return null;
 	}
