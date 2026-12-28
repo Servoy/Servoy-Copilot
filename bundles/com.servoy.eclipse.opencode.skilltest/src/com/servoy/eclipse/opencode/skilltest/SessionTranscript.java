@@ -46,6 +46,14 @@ public final class SessionTranscript {
 	private final String directory;
 	private final RunMetrics.TokenUsage tokens;
 	private final List<RunMetrics.RequestTokens> requestTokens;
+	private final List<FollowUp> followUps;
+
+	/**
+	 * A user message after the first one in a session (SVY-21965): the reply and
+	 * the last assistant text it answered ({@code ""} when there was none).
+	 */
+	public record FollowUp(String question, String reply) {
+	}
 
 	public SessionTranscript(String prompt, List<McpToolCall> toolCalls) {
 		this(prompt, toolCalls, 0L, null, null, null, null);
@@ -81,6 +89,21 @@ public final class SessionTranscript {
 	public SessionTranscript(String prompt, List<McpToolCall> toolCalls, long durationMillis, String agent,
 			String model, String directory, RunMetrics.TokenUsage tokens,
 			List<RunMetrics.RequestTokens> requestTokens) {
+		this(prompt, toolCalls, durationMillis, agent, model, directory, tokens, requestTokens, null);
+	}
+
+	/**
+	 * Full constructor that also carries the golden's follow-up user replies
+	 * (SVY-21965).
+	 *
+	 * @param followUps the user messages after the first, in order; {@code null}
+	 *                  /empty when none
+	 */
+	public SessionTranscript(String prompt, List<McpToolCall> toolCalls, long durationMillis, String agent,
+			String model, String directory, RunMetrics.TokenUsage tokens, List<RunMetrics.RequestTokens> requestTokens,
+			List<FollowUp> followUps) {
+		this.followUps = followUps == null ? Collections.emptyList()
+				: Collections.unmodifiableList(new ArrayList<>(followUps));
 		this.prompt = prompt;
 		this.toolCalls = toolCalls == null ? Collections.emptyList()
 				: Collections.unmodifiableList(new ArrayList<>(toolCalls));
@@ -98,6 +121,14 @@ public final class SessionTranscript {
 	 */
 	public String getPrompt() {
 		return prompt;
+	}
+
+	/**
+	 * @return the user messages after the first one, each with the assistant text
+	 *         it answered, in order (never {@code null}; empty when there are none)
+	 */
+	public List<FollowUp> getFollowUps() {
+		return followUps;
 	}
 
 	/**
@@ -219,6 +250,11 @@ public final class SessionTranscript {
 		// calls/skill collected for it. Built UNCONDITIONALLY from each message's own
 		// tokens object, independent of the session-vs-per-message summing above.
 		List<RunMetrics.RequestTokens> requestTokens = new ArrayList<>();
+		// User turns after the first, paired with the assistant text they answered
+		// (SVY-21965).
+		List<FollowUp> followUps = new ArrayList<>();
+		boolean firstUserSeen = false;
+		String lastAssistantText = ""; //$NON-NLS-1$
 		// Did the session level actually supply non-zero token data? Track that in a
 		// SEPARATE flag so the "sum per-message tokens" decision does not depend on
 		// the accumulator itself - otherwise the first non-zero message would flip the
@@ -253,6 +289,22 @@ public final class SessionTranscript {
 				}
 				if (role == null && info != null) {
 					role = textValue(info, "role"); //$NON-NLS-1$
+				}
+				if ("user".equalsIgnoreCase(role)) { //$NON-NLS-1$
+					String userText = userText(message);
+					if (!userText.isBlank()) {
+						if (firstUserSeen) {
+							followUps.add(new FollowUp(lastAssistantText, userText));
+						} else {
+							firstUserSeen = true;
+						}
+					}
+				} else if ("assistant".equalsIgnoreCase(role)) { //$NON-NLS-1$
+					String assistantText = textParts(message.get("content") != null ? message.get("content") //$NON-NLS-1$ //$NON-NLS-2$
+							: message.get("parts")); //$NON-NLS-1$
+					if (!assistantText.isBlank()) {
+						lastAssistantText = assistantText;
+					}
 				}
 				JsonNode timeNode = info != null ? info.get("time") : message.get("time"); //$NON-NLS-1$ //$NON-NLS-2$
 				long created = longValue(timeNode, "created"); //$NON-NLS-1$
@@ -341,7 +393,33 @@ public final class SessionTranscript {
 		RunMetrics.TokenUsage tokens = isAllZero(tokenTotals) ? null
 				: new RunMetrics.TokenUsage(tokenTotals[0], tokenTotals[1], tokenTotals[2], tokenTotals[3],
 						tokenTotals[4]);
-		return new SessionTranscript(promptHolder[0], calls, duration, agent, model, directory, tokens, requestTokens);
+		return new SessionTranscript(promptHolder[0], calls, duration, agent, model, directory, tokens, requestTokens,
+				followUps);
+	}
+
+	/** The text of a user message: top-level {@code text}, else its text parts. */
+	private static String userText(JsonNode message) {
+		String top = textValue(message, "text"); //$NON-NLS-1$
+		if (top != null && !top.isBlank()) {
+			return top;
+		}
+		return textParts(message.get("content") != null ? message.get("content") : message.get("parts")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+	}
+
+	/** Concatenates the {@code text} parts of a content/parts array. */
+	private static String textParts(JsonNode parts) {
+		if (parts == null || !parts.isArray()) {
+			return ""; //$NON-NLS-1$
+		}
+		StringBuilder sb = new StringBuilder();
+		for (JsonNode part : parts) {
+			String type = textValue(part, "type"); //$NON-NLS-1$
+			String text = textValue(part, "text"); //$NON-NLS-1$
+			if (type != null && type.equalsIgnoreCase("text") && text != null) { //$NON-NLS-1$
+				sb.append(text);
+			}
+		}
+		return sb.toString();
 	}
 
 	/**

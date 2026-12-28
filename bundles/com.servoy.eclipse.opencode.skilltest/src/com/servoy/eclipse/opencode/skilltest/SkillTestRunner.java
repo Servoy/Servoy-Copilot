@@ -286,6 +286,8 @@ public final class SkillTestRunner {
 				// minutes, which a single held-open request cannot wait out.
 				client.promptAsync(sessionId, prompt, effectiveAgent, effectiveModel);
 				client.waitForCompletion(sessionId, POLL_INTERVAL, cancel);
+				// SVY-21965
+				answerGoAheadGates(client, sessionId, baseline, effectiveAgent, effectiveModel, cancel);
 
 				SessionTranscript actual;
 				try {
@@ -790,6 +792,49 @@ public final class SkillTestRunner {
 			return from.startsWith("inputs/") ? from.substring("inputs/".length()) : from; //$NON-NLS-1$ //$NON-NLS-2$
 		}
 		return null;
+	}
+
+	/**
+	 * Answers the Orchestrator's spec go-ahead gates (SVY-21965): while the run's
+	 * last assistant text asks for approval, sends the matching golden reply (or
+	 * the default) on the same session and waits again. A fresh {@link GoAheadGate}
+	 * per attempt bounds the number of replies.
+	 */
+	private void answerGoAheadGates(OpencodeHttpClient client, String sessionId, Baseline baseline,
+			String effectiveAgent, String effectiveModel, java.util.function.BooleanSupplier cancel)
+			throws IOException, InterruptedException {
+		if (effectiveAgent != null && !effectiveAgent.toLowerCase(java.util.Locale.ROOT).contains("orchestrator")) { //$NON-NLS-1$
+			return;
+		}
+		SessionTranscript golden = baseline.goldenTranscript();
+		GoAheadGate gate = new GoAheadGate(golden != null ? golden.getFollowUps() : List.of());
+		while (!cancel.getAsBoolean()) {
+			String text;
+			try {
+				JsonNode envelope;
+				try {
+					envelope = client.getExport(sessionId);
+				} catch (IOException exportEx) {
+					envelope = client.getMessages(sessionId);
+				}
+				text = com.servoy.eclipse.opencode.skilltest.outcome.AcceptanceJudge.lastAssistantText(envelope);
+			} catch (IOException | RuntimeException ex) {
+				logger.log("[skilltest] " + baseline.id() + " could not read the last answer for the go-ahead check: " //$NON-NLS-1$ //$NON-NLS-2$
+						+ ex.getMessage());
+				break;
+			}
+			java.util.Optional<String> reply = gate.nextReply(text);
+			if (reply.isEmpty()) {
+				break;
+			}
+			logger.log("[skilltest] " + baseline.id() + " answered go-ahead gate " + gate.answered() + ": \"" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+					+ reply.get() + "\""); //$NON-NLS-1$
+			client.promptAsync(sessionId, reply.get(), effectiveAgent, effectiveModel);
+			client.waitForCompletion(sessionId, POLL_INTERVAL, cancel);
+		}
+		if (gate.answered() > 0) {
+			logger.log("[skilltest] " + baseline.id() + " go-ahead turns: " + gate.answered()); //$NON-NLS-1$ //$NON-NLS-2$
+		}
 	}
 
 	/**

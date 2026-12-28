@@ -542,4 +542,103 @@ class SessionTranscriptTest {
 					() -> assertEquals(inputSum, summed.input(), "per-request inputs sum to the session total"));
 		}
 	}
+
+	@Nested
+	@DisplayName("getFollowUps")
+	class FollowUps {
+
+		private static final String INFO_PARTS_EXPORT = "{\"messages\":["
+				+ "{\"info\":{\"role\":\"user\"},\"parts\":[{\"type\":\"text\",\"text\":\"Build the form and a unit test.\"}]},"
+				+ "{\"info\":{\"role\":\"assistant\"},\"parts\":[{\"type\":\"text\",\"text\":\"Spec written. \"},{\"type\":\"tool\",\"tool\":\"x\"},{\"type\":\"text\",\"text\":\"Reply \\\"go\\\" to continue.\"}]},"
+				+ "{\"info\":{\"role\":\"user\"},\"parts\":[{\"type\":\"text\",\"text\":\"go\"}]},"
+				+ "{\"info\":{\"role\":\"assistant\"},\"parts\":[{\"type\":\"text\",\"text\":\"Developer dispatched.\"}]}]}";
+
+		private static final String V2_EXPORT = "{\"messages\":[" + "{\"type\":\"user\",\"text\":\"First prompt\"},"
+				+ "{\"type\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Gate one. Approve?\"}]},"
+				+ "{\"type\":\"user\",\"text\":\"approve\"},"
+				+ "{\"type\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Gate two. Confirm?\"}]},"
+				+ "{\"type\":\"user\",\"text\":\"yes\"}]}";
+
+		@Test
+		@DisplayName("info.role + parts shape: reply and the assistant text it answered")
+		void infoRoleAndParts() {
+			List<SessionTranscript.FollowUp> followUps = SessionTranscript.fromExport(parse(INFO_PARTS_EXPORT))
+					.getFollowUps();
+			assertEquals(List.of(new SessionTranscript.FollowUp("Spec written. Reply \"go\" to continue.", "go")),
+					followUps);
+		}
+
+		@Test
+		@DisplayName("v2 shape: several follow-ups in order, each with its own question")
+		void v2Shape() {
+			List<SessionTranscript.FollowUp> followUps = SessionTranscript.fromExport(parse(V2_EXPORT)).getFollowUps();
+			assertEquals(List.of(new SessionTranscript.FollowUp("Gate one. Approve?", "approve"),
+					new SessionTranscript.FollowUp("Gate two. Confirm?", "yes")), followUps);
+		}
+
+		@Test
+		@DisplayName("the first user message stays the prompt, not a follow-up")
+		void firstUserIsPrompt() {
+			SessionTranscript transcript = SessionTranscript.fromExport(parse(V2_EXPORT));
+			assertEquals("First prompt", transcript.getPrompt());
+		}
+
+		@Test
+		@DisplayName("synthetic and idle messages are not replies")
+		void syntheticAndIdleExcluded() {
+			String json = "{\"messages\":[" + "{\"type\":\"user\",\"text\":\"prompt\"},"
+					+ "{\"type\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Gate. Approve?\"}]},"
+					+ "{\"type\":\"synthetic\",\"text\":\"<background-result id=1>done</background-result>\"},"
+					+ "{\"type\":\"idle\",\"text\":\"idle\"}," + "{\"type\":\"user\",\"text\":\"go\"}]}";
+			assertEquals(List.of(new SessionTranscript.FollowUp("Gate. Approve?", "go")),
+					SessionTranscript.fromExport(parse(json)).getFollowUps());
+		}
+
+		@Test
+		@DisplayName("a blank reply is skipped")
+		void blankReplySkipped() {
+			String json = "{\"messages\":[" + "{\"type\":\"user\",\"text\":\"prompt\"},"
+					+ "{\"type\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Approve?\"}]},"
+					+ "{\"type\":\"user\",\"text\":\"   \"}]}";
+			assertTrue(SessionTranscript.fromExport(parse(json)).getFollowUps().isEmpty());
+		}
+
+		@Test
+		@DisplayName("the question is the last non-blank assistant text, also when the last assistant message has no text")
+		void questionIsLastNonBlankAssistantText() {
+			String json = "{\"messages\":[" + "{\"type\":\"user\",\"text\":\"prompt\"},"
+					+ "{\"type\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Older text\"}]},"
+					+ "{\"type\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"The gate text\"}]},"
+					+ "{\"type\":\"assistant\",\"content\":[{\"type\":\"tool\",\"name\":\"x\"}]},"
+					+ "{\"type\":\"user\",\"text\":\"go\"}]}";
+			assertEquals("The gate text", SessionTranscript.fromExport(parse(json)).getFollowUps().get(0).question());
+		}
+
+		@Test
+		@DisplayName("a follow-up without any assistant text before it has an empty question")
+		void noAssistantTextBefore() {
+			String json = "{\"messages\":[{\"type\":\"user\",\"text\":\"prompt\"},{\"type\":\"user\",\"text\":\"go\"}]}";
+			assertEquals(List.of(new SessionTranscript.FollowUp("", "go")),
+					SessionTranscript.fromExport(parse(json)).getFollowUps());
+		}
+
+		@Test
+		@DisplayName("a single-user export has no follow-ups")
+		void singleUser() {
+			assertTrue(SessionTranscript.fromExport(parse(GOLDEN_EXPORT)).getFollowUps().isEmpty());
+		}
+
+		@Test
+		@DisplayName("a null export has no follow-ups")
+		void nullExport() {
+			assertTrue(SessionTranscript.fromExport(null).getFollowUps().isEmpty());
+		}
+
+		@Test
+		@DisplayName("the returned list is unmodifiable")
+		void unmodifiable() {
+			List<SessionTranscript.FollowUp> followUps = SessionTranscript.fromExport(parse(V2_EXPORT)).getFollowUps();
+			org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, followUps::clear);
+		}
+	}
 }
