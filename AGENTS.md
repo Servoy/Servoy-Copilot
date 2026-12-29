@@ -478,7 +478,7 @@ Finding a tool: the catalog lists namespaces, not every tool. Call `search("find
 | `grep` for a symbol | `findReferences` (all usages), `getMethodCallHierarchy` (callers/callees), `getTypeHierarchy` (super/subtypes) |
 | `glob` / `grep` for a class or method | `searchTypes` / `searchMethods`; orientation: `getWorkspaceOverview` / `getPackageSummary` |
 | shell `git` | `tools["eclipse-git"].*` |
-| shell test commands | `eclipse-ide` `runJUnitTests` / `runClassTests` / `runTestMethod`; `eclipse-pde` `runJUnitPluginTests`; poll with `getOperationStatus` |
+| shell test commands | `eclipse-ide` `runJUnitTests` (`className` / `methodName`); `eclipse-pde` `runJUnitPluginTests`; poll with `getOperationStatus` |
 | Maven run only to see coverage of a class | `runJUnitTests` / `runJUnitPluginTests` with `withCoverage: "true"` (per-file uncovered lines) |
 | manual rename | `tools["eclipse-coder"].refactorRename*` / `refactorMoveJavaType` |
 
@@ -486,6 +486,20 @@ Rules of thumb:
 - `grep` is for plain text, config values and non-Java files. A question about a Java symbol ("who calls this", "where is this used") goes to `findReferences` or `getMethodCallHierarchy` first, because they answer it exactly and in one call.
 - After every Java change, run `getCompilationErrors` in the **same script** as the edit, and apply `executeQuickFix` when it fits (section 4).
 - At the start of a session call `memory_listMemories`.
+
+### Build, problems, logs and test runs (`eclipse-ide`)
+
+- **Build:** `buildWorkspace` (`buildKind`, optional `refreshBeforeBuild`) builds the workspace and reports problems; `cleanProjects` cleans and rebuilds the named projects.
+- **Only the new problems:** call `markProblems` before your change, then `getCompilationErrors` with `sinceMark: true` to see just the problems introduced since the mark.
+- **Eclipse error log:** `getErrorLogStatus`, `markErrorLog` then `getErrorLog` with `sinceMark: true` (`severity`, `includeStack` filter), `clearErrorLog`. Mark before launching or testing, then read the log to catch exceptions the Developer logged.
+- **Console:** `getConsoleOutput` (`consoleName`, `maxLines`, `includeAllConsoles`) reads console output of launched applications and Maven builds.
+- **Past test runs:** `listTestRuns` and `getTestRunResults` (`runId` or `file`) re-read the results of earlier runs without re-running. `findTestNGTests`/`runTestNGTests` exist but this repo uses JUnit 6 only.
+- **Editor / project state:** `getCurrentlyOpenedFile`, `getEditorSelection`, `openFile` (open a file at a line/column), `listProjects`, `openProject`, `closeProject`, `deleteProject` (destructive: ask first). `exportJar` (`projectNames`, `outputPath`) exports projects to a jar.
+- **Git:** `eclipse-git` also has `gitRemove` (stage a deletion).
+
+### Edit safety parameters (`eclipse-coder`)
+
+`replaceString`, `applyPatch`, `applyTextEdits`, `insertIntoFile`, `deleteLinesInFile`, `replaceFileContent` and `normalizeLineDelimiters` accept `preview` (show the result without writing it) and `expectedModificationStamp` (the edit is rejected if the file changed since you read it, so it will not overwrite a concurrent edit by the user or another tool). `applyPatch` also accepts `showDialog`. When `oldString` of `replaceString` occurs more than once, narrow it with `startLine`/`endLine` or pick a match with `occurrence`/`occurrenceIndex`. `refactorRenameJavaElement` locates the element by `filePath` + `line` + `column` and has `updateReferences`, `updateTextualOccurrences` and `updateGettersAndSetters`; `refactorChangeMethodSignature` can also rename the method, change `visibility`, add or remove exceptions and keep the old method as a delegate.
 
 ### Refactoring
 - **Use `eclipse-coder_refactorRenameJavaType`** to rename classes, interfaces, enums, or records — this updates all references across the workspace.
@@ -524,7 +538,7 @@ To maintain clarity and transparency about the origin of codebase changes, any G
 
 After making any code modifications or creating files using the Eclipse MCP tools, you must execute a self-verification compile loop:
 
-1. **Check for errors:** Call `eclipse-ide_getCompilationErrors()` immediately to check the build state.
+1. **Check for errors:** Call `eclipse-ide_getCompilationErrors()` immediately to check the build state. Pair it with an earlier `markProblems` and `sinceMark: true` to isolate your own errors.
 2. **Review quick fixes:** If any compilation errors are introduced or identified, look at the returned quick fixes list.
 3. **Apply quick fixes:** If a quick fix is applicable and safe, immediately apply it using `eclipse-ide_executeQuickFix` by passing the corresponding `markerId` and `proposalIndex`.
 4. **Re-check:** Verify compilation again to ensure the workspace is clean.
