@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -53,9 +54,19 @@ final class GoAheadGate {
 	/** Words shorter than this are ignored when comparing texts. */
 	static final int MIN_WORD_LENGTH = 3;
 
-	private static final List<String> APPROVAL_CUES = List.of("go-ahead", "go ahead", "reply \"go\"", "reply with", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+	private static final List<String> APPROVAL_PHRASES = List.of("go-ahead", "go ahead", "reply \"go\"", "reply with", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 			"say \"go\"", "approve", "approval", "confirm", "ok to proceed", "shall i proceed", "want me to proceed", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$
 			"before the build"); //$NON-NLS-1$
+
+	/**
+	 * The approval phrases as whole-word patterns: "confirm" must not match
+	 * "confirmed" (build 120: a finished review said "the property name wasn't
+	 * confirmed", was taken for a request and answered with "go").
+	 */
+	private static final List<Pattern> APPROVAL_CUES = APPROVAL_PHRASES.stream().map(GoAheadGate::wholePhrase).toList();
+
+	/** A blank line between two paragraphs. */
+	private static final Pattern PARAGRAPH_BREAK = Pattern.compile("\\R\\s*\\R"); //$NON-NLS-1$
 
 	/**
 	 * Words that mark a commit gate or a finished run's report. A text that
@@ -146,14 +157,35 @@ final class GoAheadGate {
 		return false;
 	}
 
+	/**
+	 * A run asks for approval when its last paragraph contains an approval phrase
+	 * as whole words or ends with a question mark. Only the last paragraph counts:
+	 * a finished report mentions words such as "confirmed" in its body, while a gate
+	 * ends with its request.
+	 */
 	private static boolean asksForApproval(String text) {
-		String tail = tail(text).toLowerCase(Locale.ROOT);
-		for (String cue : APPROVAL_CUES) {
-			if (tail.contains(cue)) {
+		String last = lastParagraph(tail(text)).toLowerCase(Locale.ROOT);
+		for (Pattern cue : APPROVAL_CUES) {
+			if (cue.matcher(last).find()) {
 				return true;
 			}
 		}
-		return tail.stripTrailing().endsWith("?"); //$NON-NLS-1$
+		return last.stripTrailing().endsWith("?"); //$NON-NLS-1$
+	}
+
+	private static Pattern wholePhrase(String phrase) {
+		return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(phrase) + "(?![\\p{L}\\p{N}])"); //$NON-NLS-1$ //$NON-NLS-2$
+	}
+
+	/** @return the text after the last blank line (the whole text without one) */
+	static String lastParagraph(String text) {
+		String trimmed = text.stripTrailing();
+		int start = 0;
+		Matcher breaks = PARAGRAPH_BREAK.matcher(trimmed);
+		while (breaks.find()) {
+			start = breaks.end();
+		}
+		return trimmed.substring(start);
 	}
 
 	private static String tail(String text) {

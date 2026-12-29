@@ -187,6 +187,71 @@ class GoAheadGateTest {
 		void cueCaseInsensitive() {
 			assertEquals(Optional.of("go"), new GoAheadGate(List.of()).nextReply("WAITING FOR YOUR GO-AHEAD."));
 		}
+
+		/**
+		 * The end of the finished review of customercard-form-issues in build 120. Its
+		 * body says "wasn't confirmed", which matched the cue "confirm" as a substring,
+		 * so the harness answered "go" and the Orchestrator replaced its report with a
+		 * fix proposal (SVY-21965).
+		 */
+		private static final String FINISHED_REVIEW_WITH_CONFIRMED = "## Review of `customerCard`\n\n"
+				+ "The form does not meet its purpose. The phone field is bound to a column that doesn't exist.\n\n"
+				+ "### Findings\n- F3: the tab order is the default order. The property name wasn't confirmed against "
+				+ "the spec either. The fields also have fixed left/top positions.\n\n"
+				+ "### What passed\n- The company name and contact name fields are bound to real columns.\n\n"
+				+ "### Not verified\n- No render was taken, so the layout was judged from the position values only.\n"
+				+ "- The Reviewer didn't open the form or component spec files.\n\n"
+				+ "Nothing from this run went into the project knowledge store.";
+
+		@Test
+		@DisplayName("a finished review that says 'confirmed' in its body is not an approval request")
+		void confirmedInReportBody() {
+			GoAheadGate gate = new GoAheadGate(List.of());
+			assertEquals(Optional.empty(), gate.nextReply(FINISHED_REVIEW_WITH_CONFIRMED));
+			assertEquals(0, gate.answered());
+		}
+
+		@Test
+		@DisplayName("a cue only counts as a whole word: 'confirmed' and 'approved' are not 'confirm' and 'approve'")
+		void wholeWordsOnly() {
+			GoAheadGate gate = new GoAheadGate(List.of());
+			assertEquals(Optional.empty(), gate.nextReply("The names were confirmed and the spec was approved."));
+			assertEquals(Optional.of("go"), gate.nextReply("Please confirm."));
+			assertEquals(Optional.of("go"), gate.nextReply("Once you approve, I'll dispatch the Developer."));
+		}
+
+		@Test
+		@DisplayName("a cue in an earlier paragraph is ignored; the request is in the last paragraph")
+		void cueInEarlierParagraph() {
+			assertEquals(Optional.empty(),
+					new GoAheadGate(List.of()).nextReply("Waiting for your go-ahead on the next step.\n\nFindings are listed above."));
+			assertEquals(Optional.of("go"),
+					new GoAheadGate(List.of()).nextReply("Findings are listed above.\n\nWaiting for your go-ahead."));
+		}
+
+		@Test
+		@DisplayName("the last paragraph of a text without a blank line is the whole text")
+		void lastParagraph() {
+			assertEquals("one line", GoAheadGate.lastParagraph("one line"));
+			assertEquals("two\nlines", GoAheadGate.lastParagraph("two\nlines"));
+			assertEquals("second", GoAheadGate.lastParagraph("first\n\nsecond\n  \n"));
+			assertEquals("third", GoAheadGate.lastParagraph("first\r\n\r\nsecond\r\n\r\nthird"));
+		}
+
+		@Test
+		@DisplayName("the gates of batching builds 117 and 119 are still answered")
+		void realGatesStillAnswered() {
+			String gate119 = "**Classification:** this is a performance change to existing behavior, so it takes the optimize route.\n\n"
+					+ "I'm stopping here before dispatching, because the first production change needs your go-ahead first.\n\n"
+					+ "1. **Change I'll ask the Developer for:** fetch all the totals in one query.\n"
+					+ "2. **Tests: no.** Writing a test is your decision.\n\n"
+					+ "Once you confirm, I'll dispatch the Developer, then the Reviewer on the diff.";
+			String gate117 = "This is a FEATURE (performance change) in one function.\n\n**Tests:** I won't write a JUnit test unless you want one.\n\n"
+					+ "I'm stopping here. The first production change goes out after your go-ahead, which is the gate for "
+					+ "one-file logic changes. Skill-test mode and your \"keep going\" don't remove it.";
+			assertEquals(Optional.of("go"), new GoAheadGate(List.of()).nextReply(gate119));
+			assertEquals(Optional.of("go"), new GoAheadGate(List.of()).nextReply(gate117));
+		}
 	}
 
 	@Nested
