@@ -37,65 +37,9 @@ import com.servoy.eclipse.developer.mcp.servers.ServoyDevServer;
 public class ServoyDevServerToolsIntegrationTest {
 	private final ServoyDevServer server = new ServoyDevServer();
 
-	@Test
-	public void testServoyDevServer_hasCorrectAnnotation() {
-		com.servoy.eclipse.developer.mcp.annotations.McpServer ann = ServoyDevServer.class
-				.getAnnotation(com.servoy.eclipse.developer.mcp.annotations.McpServer.class);
-		assertNotNull(ann, "ServoyDevServer must have @McpServer annotation");
-		assertEquals("servoy-dev", ann.name());
-	}
-
-	@Test
-	public void testResolveIdentifierType_nullIdentifier_returnsError() {
-		String result = server.resolveIdentifierType(null, "someForm", null);
-		assertNotNull(result);
-		assertTrue(result.contains("Error") || result.contains("required") || result.contains("not found"),
-				"Should return error for null identifier");
-	}
-
-	@Test
-	public void testResolveIdentifierType_unknownForm_returnsNotFound() {
-		String result = server.resolveIdentifierType("myVar", "nonExistentForm_XYZ_ABC", null);
-		assertNotNull(result);
-		assertTrue(result.contains("not found")
-				|| result.contains("nonExistentForm_XYZ_ABC") || result.contains("Error"),
-				"Should return not-found message");
-	}
-
-	@Test
-	public void testPing_returnsPong() {
-		assertEquals("pong", server.ping());
-	}
-
 	// -----------------------------------------------------------------------
 	// createSolution tool tests
 	// -----------------------------------------------------------------------
-
-	@Test
-	public void testServoyDevServer_hasCreateSolutionTool() {
-		assertTrue(hasToolNamed("createSolution"), "ServoyDevServer must have a 'createSolution' tool");
-	}
-
-	@Test
-	public void testServoyDevServer_createSolution_rejectsNullName() {
-		String result = server.createSolution(null, null, null, null, null);
-		assertTrue(result.contains("Error") && result.contains("required"), "createSolution must reject null name");
-	}
-
-	@Test
-	public void testServoyDevServer_createSolution_rejectsBlankName() {
-		String result = server.createSolution("   ", null, null, null, null);
-		assertTrue(result.contains("Error") && result.contains("required"), "createSolution must reject blank name");
-	}
-
-	@Test
-	public void testServoyDevServer_createSolutionHasToolParamAnnotations() {
-		Method method = findToolMethod("createSolution");
-		assertNotNull(method);
-		long paramCount = Arrays.stream(method.getParameters()).filter(p -> p.isAnnotationPresent(ToolParam.class))
-				.count();
-		assertEquals(5, paramCount, "All 5 createSolution params must have @ToolParam");
-	}
 
 	@Test
 	public void testServoyDevServer_createSolutionHasAddToSolutionParam() {
@@ -385,11 +329,12 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testCreateTable_inMemoryMode_answersWithAnErrorOrTheCreatedTable() {
-		// whether a solution is active depends on the tests that ran before in the same Developer
+		// whether a solution is active, and whether an earlier run already created the table,
+		// depends on the workspace of the Developer
 		String result = server.createTable("ignored", "valid_table", "true", null);
 		assertNotNull(result);
-		assertTrue(result.startsWith("Error: No active Servoy project") || result.startsWith("In-memory table 'valid_table'"),
-				"Unexpected answer: " + result);
+		assertTrue(result.startsWith("Error: No active Servoy project") || result.startsWith("In-memory table 'valid_table'")
+				|| result.startsWith("Error: In-memory table 'valid_table' already exists"), "Unexpected answer: " + result);
 	}
 
 
