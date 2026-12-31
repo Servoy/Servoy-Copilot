@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -111,8 +112,8 @@ class SkillTestReporterMetricsTest {
 			// The serialized form must not carry a tokens/kiro object for this result.
 			String json = Files.readString(lastResults.toPath(), StandardCharsets.UTF_8);
 			assertAll(() -> assertTrue(json.contains("\"toolCalls\" : 7"), "toolCalls written"),
-					() -> assertTrue(!json.contains("\"tokens\""), "tokens object omitted when unknown"),
-					() -> assertTrue(!json.contains("\"kiro\""), "kiro object omitted when unknown"));
+					() -> assertFalse(json.contains("\"tokens\""), "tokens object omitted when unknown"),
+					() -> assertFalse(json.contains("\"kiro\""), "kiro object omitted when unknown"));
 
 			RunMetrics m = SkillTestReporter.loadLastResults().get("partial-metrics").getMetrics();
 			assertAll(() -> assertNotNull(m, "metrics restored"), () -> assertEquals(7, m.toolCalls()),
@@ -174,8 +175,8 @@ class SkillTestReporterMetricsTest {
 
 			SkillTestReporter.writeLastResults(List.of(result));
 			String json = Files.readString(lastResults.toPath(), StandardCharsets.UTF_8);
-			assertAll(() -> assertTrue(!json.contains("\"creditsDelta\""), "creditsDelta omitted when unknown"),
-					() -> assertTrue(!json.contains("\"requestTokens\""), "requestTokens omitted when unknown"));
+			assertAll(() -> assertFalse(json.contains("\"creditsDelta\""), "creditsDelta omitted when unknown"),
+					() -> assertFalse(json.contains("\"requestTokens\""), "requestTokens omitted when unknown"));
 
 			RunMetrics m = SkillTestReporter.loadLastResults().get("expansion-unknown").getMetrics();
 			assertAll(() -> assertNotNull(m), () -> assertNull(m.creditsDelta(), "creditsDelta null (unknown)"),
@@ -212,9 +213,9 @@ class SkillTestReporterMetricsTest {
 
 			SkillTestReporter.writeLastResults(List.of(result));
 			String json = Files.readString(lastResults.toPath(), StandardCharsets.UTF_8);
-			assertAll(() -> assertTrue(!json.contains("\"creditsBefore\""), "creditsBefore omitted when unknown"),
-					() -> assertTrue(!json.contains("\"creditsAfter\""), "creditsAfter omitted when unknown"),
-					() -> assertTrue(!json.contains("\"creditsLimit\""), "creditsLimit omitted when unknown"));
+			assertAll(() -> assertFalse(json.contains("\"creditsBefore\""), "creditsBefore omitted when unknown"),
+					() -> assertFalse(json.contains("\"creditsAfter\""), "creditsAfter omitted when unknown"),
+					() -> assertFalse(json.contains("\"creditsLimit\""), "creditsLimit omitted when unknown"));
 
 			RunMetrics m = SkillTestReporter.loadLastResults().get("bracket-unknown").getMetrics();
 			assertAll(() -> assertNotNull(m), () -> assertNull(m.creditsBefore(), "creditsBefore null (unknown)"),

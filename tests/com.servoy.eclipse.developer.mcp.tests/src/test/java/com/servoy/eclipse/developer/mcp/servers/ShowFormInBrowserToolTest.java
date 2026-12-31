@@ -11,6 +11,7 @@ package com.servoy.eclipse.developer.mcp.servers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.lang.reflect.Method;
 
@@ -61,7 +62,7 @@ public class ShowFormInBrowserToolTest
 	public void testServerClass_isNotInterface()
 	{
 		// Unlike the old IShowFormInBrowserTool interface, ServoyTestingServer is a concrete class
-		assertTrue(!serverClass.isInterface(), "ServoyTestingServer should be a class, not an interface");
+		assertFalse(serverClass.isInterface(), "ServoyTestingServer should be a class, not an interface");
 	}
 
 	@Test

@@ -19,6 +19,7 @@ package com.servoy.eclipse.opencode.skilltest;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
 
@@ -266,8 +267,7 @@ class ArgMatcherTest {
 		@Test
 		@DisplayName("maskVolatile collapses a bare UUID to the placeholder")
 		void maskBareUuid() {
-			assertTrue(ArgMatcher.maskVolatile("550e8400-e29b-41d4-a716-446655440000")
-					.equals(ArgMatcher.maskVolatile("123e4567-e89b-12d3-a456-426614174000")));
+			assertEquals(ArgMatcher.maskVolatile("123e4567-e89b-12d3-a456-426614174000"), ArgMatcher.maskVolatile("550e8400-e29b-41d4-a716-446655440000"));
 		}
 	}
 }

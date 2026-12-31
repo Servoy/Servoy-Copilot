@@ -19,6 +19,7 @@ package com.servoy.eclipse.developer.mcp.integration;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -460,7 +461,7 @@ public class FormLayoutResponsiveStackingIntegrationTest extends AbstractTitaniu
 		// SVY-21577 follow-up / SVY-21767: html and appearance are always externalised. This test only
 		// needs the appearance map, so read it back from appearanceFile and fold it under "appearance".
 		JsonNode appearanceFile = envelope.path("appearanceFile");
-		assertTrue(!appearanceFile.isMissingNode() && !appearanceFile.isNull(),
+		assertFalse(appearanceFile.isMissingNode() || appearanceFile.isNull(),
 				"the envelope must carry an appearanceFile path: " + toolResult);
 		envelope.set("appearance",
 				mapper.readTree(Files.readString(Paths.get(appearanceFile.asText()), StandardCharsets.UTF_8)));

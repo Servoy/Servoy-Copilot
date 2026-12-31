@@ -17,6 +17,7 @@
 package com.servoy.eclipse.developer.mcp;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -109,7 +110,7 @@ public class StructuredToolDescriptionTest {
 				Tool tool = method.getAnnotation(Tool.class);
 				if (tool != null && tool.name().equals(name)) description = tool.description();
 			}
-			assertTrue(description != null, "tool not found: " + name);
+			assertNotNull(description, "tool not found: " + name);
 			assertTrue(description.contains("Returns:") && description.contains("structuredContent"),
 				"description of " + name + " must have a 'Returns:' line that mentions structuredContent");
 		}

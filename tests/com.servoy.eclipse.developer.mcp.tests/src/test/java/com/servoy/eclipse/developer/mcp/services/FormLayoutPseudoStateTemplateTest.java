@@ -10,6 +10,7 @@ package com.servoy.eclipse.developer.mcp.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 
 import org.junit.jupiter.api.BeforeAll;
@@ -76,7 +77,7 @@ class FormLayoutPseudoStateTemplateTest {
 		assertTrue(pseudo.contains("rs.getPropertyValue(prop)") && pseudo.contains("for (var d=0; d<rs.length; d++)"),
 				"each property is read individually from rule.style: " + pseudo);
 		// the old marker-<style> / specificity heuristic must be GONE (a regression to it would not be robust)
-		assertTrue(!pseudo.contains("createElement('style')") && !pseudo.contains("k + k + k"),
+		assertFalse(pseudo.contains("createElement('style')") || pseudo.contains("k + k + k"),
 				"the fragile injected-<style> / repeated-marker heuristic must be replaced by inline !important: " + pseudo);
 		// appliedProps counts how many inline declarations were set, reported in the result
 		assertTrue(pseudo.contains("appliedProps++") && pseudo.contains("appliedProps: appliedProps"),

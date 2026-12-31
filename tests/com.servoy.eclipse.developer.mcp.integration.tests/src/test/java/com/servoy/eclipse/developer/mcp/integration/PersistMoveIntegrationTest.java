@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -115,7 +116,7 @@ public class PersistMoveIntegrationTest extends TestUtilitiesClassCopy {
 		Form moved = flattened().getForm(base);
 		assertNotNull(moved, "the flattened solution should still resolve the moved form");
 		assertEquals(shared, moved.getRootObject().getName(), "the form should now belong to the destination");
-		assertFalse(oldUuid.equals(moved.getUUID()), "the moved form gets a new UUID, as in MovePersistAction");
+		assertNotEquals(moved.getUUID(), oldUuid, "the moved form gets a new UUID, as in MovePersistAction");
 		Form childForm = flattened().getForm(child);
 		assertEquals(moved.getUUID().toString(), childForm.getExtendsID(), "the extending form must point at the new UUID");
 		// SVY-21954: the runtime flattened solution keeps a stale extendsForm after the parent got a new UUID, so the builder

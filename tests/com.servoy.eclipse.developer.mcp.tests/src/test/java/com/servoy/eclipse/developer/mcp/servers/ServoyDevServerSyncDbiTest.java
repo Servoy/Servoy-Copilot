@@ -415,7 +415,7 @@ class ServoyDevServerSyncDbiTest
 			verify(orders).createNewColumn(any(), eq("amount"), eq(INTEGER));
 			verify(server, times(1)).syncTableObjWithDB(orders, false, true);
 			verify(dmm, times(1)).loadAllColumnInfo(orders);
-			assertTrue(!result.contains("Re-run with allowDrop=true"), result);
+			assertFalse(result.contains("Re-run with allowDrop=true"), result);
 		}
 
 		@Test

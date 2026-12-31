@@ -18,6 +18,7 @@ package com.servoy.eclipse.developer.mcp.integration;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.IResource;
@@ -202,7 +203,7 @@ public class CodeAnalysisIntegrationTest extends TestUtilitiesClassCopy
 			
 			assertNotNull(result);
 			// Verify the element was actually resolved (not a "Could not resolve" error)
-			assertTrue(!result.contains("Could not resolve"),
+			assertFalse(result.contains("Could not resolve"),
 					"Method should be resolved — should not return 'Could not resolve': " + result);
 			// The output must be the structured references header, not a "No active solution" error
 			assertTrue(result.startsWith("# References to method"),
@@ -234,7 +235,7 @@ public class CodeAnalysisIntegrationTest extends TestUtilitiesClassCopy
 
 			assertNotNull(result);
 			// Verify the element was actually resolved
-			assertTrue(!result.contains("Could not resolve"),
+			assertFalse(result.contains("Could not resolve"),
 				"Variable should be resolved — should not return 'Could not resolve': " + result);
 			assertTrue(result.startsWith("# References to variable"),
 				"Should return structured references output: " + result);
@@ -268,7 +269,7 @@ public class CodeAnalysisIntegrationTest extends TestUtilitiesClassCopy
 
 			assertNotNull(result);
 			// Verify the method was actually resolved — not a "Could not resolve" error
-			assertTrue(!result.contains("Could not resolve"),
+			assertFalse(result.contains("Could not resolve"),
 				"Method should be resolved — should not return 'Could not resolve': " + result);
 			// The output must be the structured call hierarchy header
 			assertTrue(result.startsWith("# Call Hierarchy (callers) for:"),
@@ -357,7 +358,7 @@ public class CodeAnalysisIntegrationTest extends TestUtilitiesClassCopy
 		assertNotNull(listResult);
 		assertTrue(listResult.contains("Quick Fix Proposals") || listResult.contains("Remove"),
 			"List mode should return proposal list: " + listResult);
-		assertTrue(!listResult.contains("not found"),
+		assertFalse(listResult.contains("not found"),
 			"Should not return not-found for a real marker: " + listResult);
 
 		// Apply mode — apply proposal [0] (Remove the fake module)
@@ -383,7 +384,7 @@ public class CodeAnalysisIntegrationTest extends TestUtilitiesClassCopy
 					break;
 				}
 			}
-			assertTrue(!stillPresent, "Marker should be gone after applying the quick fix");
+			assertFalse(stillPresent, "Marker should be gone after applying the quick fix");
 		});
 	}
 
@@ -454,7 +455,7 @@ public class CodeAnalysisIntegrationTest extends TestUtilitiesClassCopy
 	{
 		String result = service.getMethodCallHierarchy("forms.nonExistentForm_XYZ", "someMethod", null, "notANumber");
 		assertNotNull(result);
-		assertTrue(!result.contains("NumberFormatException"), "Should not contain stack trace");
+		assertFalse(result.contains("NumberFormatException"), "Should not contain stack trace");
 	}
 
 	@Test

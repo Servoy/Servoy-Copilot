@@ -126,7 +126,7 @@ public class OpencodeIndexIgnorerTest {
 		assertEquals(3, result.size(), "one line appended");
 		assertEquals(OpencodeIndexIgnorer.GITIGNORE_PATTERN, result.get(result.size() - 1),
 				"the index pattern is appended last");
-		assertTrue(result.subList(0, 2).equals(lines), "existing lines preserved in order");
+		assertEquals(lines, result.subList(0, 2), "existing lines preserved in order");
 	}
 
 	@Test

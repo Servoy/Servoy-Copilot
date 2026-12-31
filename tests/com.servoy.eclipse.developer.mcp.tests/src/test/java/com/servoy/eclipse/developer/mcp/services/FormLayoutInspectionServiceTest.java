@@ -313,7 +313,7 @@ class FormLayoutInspectionServiceTest
 				if (body.charAt(i) == '"')
 				{
 					boolean escaped = i > 0 && body.charAt(i - 1) == '\\';
-					assertFalse(!escaped, "found an unescaped double quote at index " + i + " in: " + body);
+					assertTrue(escaped, "found an unescaped double quote at index " + i + " in: " + body);
 				}
 			}
 		}

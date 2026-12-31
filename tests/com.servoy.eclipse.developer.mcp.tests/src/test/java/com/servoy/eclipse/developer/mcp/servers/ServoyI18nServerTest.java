@@ -114,7 +114,7 @@ public class ServoyI18nServerTest {
 		void setTableCreateIfMissingParamIsOptional() throws Exception {
 			ToolParam param = findToolParam("i18nSetTable", "createIfMissing");
 			assertAll(() -> assertNotNull(param, "createIfMissing @ToolParam must exist"),
-					() -> assertTrue(!param.required(), "createIfMissing must not be required"));
+					() -> assertFalse(param.required(), "createIfMissing must not be required"));
 		}
 
 		@Test

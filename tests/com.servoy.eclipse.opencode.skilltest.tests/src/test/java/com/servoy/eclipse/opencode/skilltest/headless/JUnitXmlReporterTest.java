@@ -50,7 +50,7 @@ public class JUnitXmlReporterTest {
 		Path report = JUnitXmlReporter.writeReport(dir, "skilltest", results);
 
 		assertTrue(Files.isRegularFile(report), "report file written");
-		assertTrue(report.getFileName().toString().equals("TEST-skilltest.xml"), "named TEST-<suite>.xml");
+		assertEquals("TEST-skilltest.xml", report.getFileName().toString(), "named TEST-<suite>.xml");
 
 		String xml = Files.readString(report);
 		assertAll(() -> assertTrue(xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"), "xml decl"),
@@ -85,7 +85,7 @@ public class JUnitXmlReporterTest {
 		// name)
 		// AND keep the raw name XML-escaped in the <testsuite name=...> attribute.
 		java.nio.file.Path report = JUnitXmlReporter.writeReport(dir, "suite&<name>", List.of(err));
-		assertTrue(report.getFileName().toString().equals("TEST-suite__name_.xml"), "filename sanitized");
+		assertEquals("TEST-suite__name_.xml", report.getFileName().toString(), "filename sanitized");
 		String xml = Files.readString(report);
 		assertAll(() -> assertTrue(xml.contains("name=\"suite&amp;&lt;name&gt;\""), "suite name escaped in attr"),
 				() -> assertTrue(xml.contains("skilltest.a&lt;b&gt;&amp;&quot;&apos;c"), "id escaped in classname"),

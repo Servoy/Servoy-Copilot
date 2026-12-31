@@ -107,7 +107,7 @@ public class ServoyWpmServerIntegrationTest extends DialogGuardBaseCopy
 
 		JSONObject first = comps.getJSONObject(0);
 		assertTrue(first.has("name") && !first.optString("name", "").isEmpty(), "each component carries a name");
-		assertTrue(!first.optString("packageName", "").isEmpty(), "each component reports its package");
+		assertFalse(first.optString("packageName", "").isEmpty(), "each component reports its package");
 		assertTrue(first.has("propertyCount") && first.has("handlerCount") && first.has("apiCount"),
 			"each component carries property/handler/api counts");
 	}

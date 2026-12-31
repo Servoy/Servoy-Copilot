@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.util.Set;
 
@@ -56,8 +56,8 @@ class ServicesProviderTest
 		ServletInstance only = instances.iterator().next();
 		assertAll(() -> assertEquals("/servoy_ai/*", only.getUrlPattern()),
 			() -> assertNotNull(only.getServletInstance(), "servlet instance must be constructed"),
-			() -> assertTrue(only.getServletInstance() instanceof OpencodeChatServlet,
-				"the registered servlet must be an OpencodeChatServlet, was: "
+			() -> assertInstanceOf(OpencodeChatServlet.class,
+				only.getServletInstance(), "the registered servlet must be an OpencodeChatServlet, was: "
 					+ only.getServletInstance().getClass().getName()));
 	}
 

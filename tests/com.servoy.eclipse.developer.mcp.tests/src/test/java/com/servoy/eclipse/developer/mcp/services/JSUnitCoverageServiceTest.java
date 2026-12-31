@@ -2,6 +2,7 @@ package com.servoy.eclipse.developer.mcp.services;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -267,7 +268,7 @@ public class JSUnitCoverageServiceTest {
 
 		assertTrue(result.contains("s1.fn1"));
 		assertTrue(result.contains("showing top 1"));
-		assertTrue(!result.contains("s1.fn3"));
+		assertFalse(result.contains("s1.fn3"));
 	}
 
 	@Test

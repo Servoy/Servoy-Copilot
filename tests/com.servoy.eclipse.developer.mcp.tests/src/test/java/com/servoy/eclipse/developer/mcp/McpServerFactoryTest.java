@@ -441,7 +441,7 @@ public class McpServerFactoryTest {
 
 		JsonSchemaValidator.ValidationResponse response = validator.validate(schema, invalidStructuredContent);
 
-		assertTrue(!response.valid(), "Real validator must reject content that violates the schema");
+		assertFalse(response.valid(), "Real validator must reject content that violates the schema");
 		assertNotNull(response.errorMessage(), "Invalid response should carry an error message");
 	}
 
@@ -483,7 +483,7 @@ public class McpServerFactoryTest {
 			JsonSchemaValidator.ValidationResponse response = validator.validate(outputSchema,
 				Map.of("count", "oops-a-string"));
 
-			assertTrue(!response.valid(),
+			assertFalse(response.valid(),
 				"Schema validation for the tool's outputSchema must still catch type mismatches");
 		} finally {
 			syncServer.closeGracefully();

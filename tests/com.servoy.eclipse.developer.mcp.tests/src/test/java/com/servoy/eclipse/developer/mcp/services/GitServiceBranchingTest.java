@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -687,7 +688,7 @@ public class GitServiceBranchingTest
 				() -> assertTrue(result.contains("Revert APPLIED"), "Should report it applied: " + result),
 				() -> assertFalse(Files.exists(tempDir.resolve("added.txt")),
 					"The reverted file must be gone from the working tree"),
-				() -> assertTrue(repository.resolve(toUndo.getName()) != null,
+				() -> assertNotNull(repository.resolve(toUndo.getName()),
 					"The original commit must still be in the repository - a revert keeps history"));
 		}
 

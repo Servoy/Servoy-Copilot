@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -1190,7 +1191,7 @@ class ServoyIdeServerTest
 	@SuppressWarnings("unchecked")
 	private static java.util.Map<String, Object> structured(Object toolReturn)
 	{
-		assertTrue(toolReturn instanceof McpToolResult, "a structured tool returns an McpToolResult");
+		assertInstanceOf(McpToolResult.class, toolReturn, "a structured tool returns an McpToolResult");
 		return (java.util.Map<String, Object>)((McpToolResult)toolReturn).structured();
 	}
 

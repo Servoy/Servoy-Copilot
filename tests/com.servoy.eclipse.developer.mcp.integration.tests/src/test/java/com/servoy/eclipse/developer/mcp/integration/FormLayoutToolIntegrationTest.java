@@ -497,8 +497,8 @@ public class FormLayoutToolIntegrationTest extends AbstractTitaniumIntegrationTe
 		// SVY-21577 follow-up: the html and appearance are ALWAYS externalised, never inline.
 		JsonNode htmlFile = envelope.path("htmlFile");
 		JsonNode appearanceFile = envelope.path("appearanceFile");
-		assertTrue(!htmlFile.isMissingNode() && !htmlFile.isNull(), "the envelope must carry an htmlFile path: " + envelope);
-		assertTrue(!appearanceFile.isMissingNode() && !appearanceFile.isNull(),
+		assertFalse(htmlFile.isMissingNode() || htmlFile.isNull(), "the envelope must carry an htmlFile path: " + envelope);
+		assertFalse(appearanceFile.isMissingNode() || appearanceFile.isNull(),
 				"the envelope must carry an appearanceFile path: " + envelope);
 		assertFalse(envelope.has("html"), "the html must NOT be inlined in the envelope: " + envelope);
 		assertFalse(envelope.has("appearance"), "the appearance must NOT be inlined in the envelope: " + envelope);

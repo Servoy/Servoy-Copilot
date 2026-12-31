@@ -18,6 +18,8 @@ package com.servoy.eclipse.developer.mcp.integration;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.List;
 
@@ -122,7 +124,7 @@ public class FormNavigationGraphServiceIntegrationTest extends TestUtilitiesClas
 
 		List<NavigationEdge> edges = graph.getEdgesFrom(SOURCE_FORM);
 		assertNotNull(edges, "Edges list from the source form must not be null");
-		assertTrue(!edges.isEmpty(),
+		assertFalse(edges.isEmpty(),
 				"Script analysis should produce at least one navigation edge from " + SOURCE_FORM + ": " + edges);
 
 		assertTrue(hasEdgeTo(edges, "navDetail"),
@@ -144,10 +146,10 @@ public class FormNavigationGraphServiceIntegrationTest extends TestUtilitiesClas
 			}
 		}
 		assertNotNull(dialogEdge, "Expected a dialog edge to navDialog");
-		assertTrue("dynamic".equals(dialogEdge.getConfidence()),
-				"Script-derived edges are dynamic-confidence: " + dialogEdge.getConfidence());
-		assertTrue("dialog".equals(dialogEdge.getContainerType()),
-				"Dialog edge should have containerType 'dialog': " + dialogEdge.getContainerType());
+		assertEquals("dynamic",
+				dialogEdge.getConfidence(), "Script-derived edges are dynamic-confidence: " + dialogEdge.getConfidence());
+		assertEquals("dialog",
+				dialogEdge.getContainerType(), "Dialog edge should have containerType 'dialog': " + dialogEdge.getContainerType());
 	}
 
 	private static boolean hasEdgeTo(List<NavigationEdge> edges, String target) {

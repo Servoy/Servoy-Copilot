@@ -19,6 +19,7 @@ package com.servoy.eclipse.developer.mcp.servers;
 import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -1328,7 +1329,7 @@ class ServoyDevServerSecurityMenuBranchesTest
 
 			assertTrue(result.startsWith("Bulk access update on form 'orders' for permission 'perm':"), "got: " + result);
 			assertTrue(result.contains("1/1 entries applied successfully."), "got: " + result);
-			assertTrue(!result.contains("Errors:"), "got: " + result);
+			assertFalse(result.contains("Errors:"), "got: " + result);
 			verify(um).setFormSecurityAccess(org.mockito.ArgumentMatchers.eq(CLIENT),
 				org.mockito.ArgumentMatchers.eq("perm"), mask.capture(),
 				org.mockito.ArgumentMatchers.eq(formUid), org.mockito.ArgumentMatchers.eq("sol"));

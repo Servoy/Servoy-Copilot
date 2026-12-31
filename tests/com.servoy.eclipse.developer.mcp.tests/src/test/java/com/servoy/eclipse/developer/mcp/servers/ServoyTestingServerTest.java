@@ -330,7 +330,7 @@ public class ServoyTestingServerTest {
 		// SVY-21171: description must reference the new workspace-relative location
 		assertTrue(tool.description().contains("jenkins-custom/e2e-test-scripts/cypress/cy-form"),
 				"generateFormSpec description must reference the new cy-form location");
-		assertTrue(!tool.description().contains("medias/tests"),
+		assertFalse(tool.description().contains("medias/tests"),
 				"generateFormSpec description must no longer reference medias/tests");
 	}
 

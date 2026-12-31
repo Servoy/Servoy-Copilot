@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -432,8 +433,8 @@ public class GitServiceRemoteTest
 					"The local commit must be replayed on top"),
 				() -> assertEquals(onRemote.getName(), head.getParent(0).getName(),
 					"Its parent must be the remote commit"),
-				() -> assertFalse(localOnly.getName().equals(head.getName()),
-					"A replayed commit gets a new sha"));
+				() -> assertNotEquals(head.getName(),
+					localOnly.getName(), "A replayed commit gets a new sha"));
 		}
 
 		@Test

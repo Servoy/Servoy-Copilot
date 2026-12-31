@@ -20,8 +20,8 @@ package com.servoy.eclipse.opencode.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -134,7 +134,7 @@ class NoActiveSolutionWorkingDirectoryTest {
 		assertNotNull(instances, "ServicesProvider registers no servlet for the root context");
 		assertEquals(1, instances.size(), "ServicesProvider servlets: " + instances);
 		Object servlet = instances.iterator().next().getServletInstance();
-		assertTrue(servlet instanceof OpencodeChatServlet, "unexpected servlet " + servlet);
+		assertInstanceOf(OpencodeChatServlet.class, servlet, "unexpected servlet " + servlet);
 		return (OpencodeChatServlet) servlet;
 	}
 

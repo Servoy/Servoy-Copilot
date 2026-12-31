@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.runtime.CoreException;
@@ -195,7 +196,7 @@ public class ScriptContextServiceIntegrationTest extends TestUtilitiesClassCopy 
 
 	@Test
 	public void testGetModelElements_nullFilePath_returnsNull() {
-		assertTrue(service.getModelElements(null, 0) == null, "null filePath must yield null");
+		assertNull(service.getModelElements(null, 0), "null filePath must yield null");
 	}
 
 	@Test

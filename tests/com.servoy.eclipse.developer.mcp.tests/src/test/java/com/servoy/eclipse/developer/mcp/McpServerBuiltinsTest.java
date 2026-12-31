@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.List;
 
@@ -82,7 +83,7 @@ public class McpServerBuiltinsTest
 		{
 			McpServer ann = cls.getAnnotation(McpServer.class);
 			assertNotNull(ann, cls.getSimpleName() + " must have @McpServer annotation");
-			assertTrue(!ann.name().isBlank(), cls.getSimpleName() + " @McpServer name must not be blank");
+			assertFalse(ann.name().isBlank(), cls.getSimpleName() + " @McpServer name must not be blank");
 		}
 	}
 

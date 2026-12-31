@@ -175,7 +175,7 @@ public class CypressFormTestingIntegrationTest extends AbstractTitaniumIntegrati
 	@Test
 	public void testSpecExists_falseBeforeGeneration() {
 		boolean exists = specGenerator.specExists("nonExistentForm_XYZ", TEST_SOLUTION);
-		assertTrue(!exists, "specExists should return false for non-existent form");
+		assertFalse(exists, "specExists should return false for non-existent form");
 	}
 
 	@Test
@@ -380,7 +380,7 @@ public class CypressFormTestingIntegrationTest extends AbstractTitaniumIntegrati
 		assertTrue(path.contains("jenkins-custom") && path.contains("e2e-test-scripts") && path.contains("cypress")
 						&& path.contains("cy-form"),
 				"Cypress spec should be in jenkins-custom/e2e-test-scripts/cypress/cy-form/ directory: " + path);
-		assertTrue(!path.contains("medias"), "Cypress spec must no longer live under medias/tests: " + path);
+		assertFalse(path.contains("medias"), "Cypress spec must no longer live under medias/tests: " + path);
 	}
 
 	@Test
@@ -919,8 +919,8 @@ public class CypressFormTestingIntegrationTest extends AbstractTitaniumIntegrati
 		String r1 = specRunner.executeTestSetup(CYPRESS_TEST_SERVER, CYPRESS_TEST_TABLE, row1);
 		String r2 = specRunner.executeTestSetup(CYPRESS_TEST_SERVER, CYPRESS_TEST_TABLE, row2);
 		assertTrue(r1.contains("inserted"), "First insert should succeed: " + r1);
-		assertTrue(r1.equals("Test setup: inserted 1 row into " + CYPRESS_TEST_SERVER + "." + CYPRESS_TEST_TABLE),
-				"First insert should have correct message format: " + r1);
+		assertEquals("Test setup: inserted 1 row into " + CYPRESS_TEST_SERVER + "." + CYPRESS_TEST_TABLE,
+				r1, "First insert should have correct message format: " + r1);
 		assertTrue(r2.contains("inserted"), "Second insert should succeed: " + r2);
 
 		String teardown = specRunner.executeTestTeardown(CYPRESS_TEST_SERVER, CYPRESS_TEST_TABLE, "shipcity",

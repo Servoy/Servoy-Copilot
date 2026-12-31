@@ -11,6 +11,7 @@ package com.servoy.eclipse.developer.mcp.integration;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
@@ -237,8 +238,8 @@ public class CreateTestFileIntegrationTest extends DialogGuardBaseCopy
 		service.createTestFile(TEST_FILE_NAME, SOLUTION_NAME);
 
 		IFile file = servoyProject.getProject().getFile(TEST_FILE_NAME);
-		assertTrue(file.getParent().equals(servoyProject.getProject()),
-			"File should be a direct child of the project root (not in a subdirectory)");
+		assertEquals(servoyProject.getProject(),
+			file.getParent(), "File should be a direct child of the project root (not in a subdirectory)");
 	}
 
 	// -----------------------------------------------------------------------

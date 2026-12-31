@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -187,9 +188,9 @@ public class GitServiceStructuredResultTest
 		Map<String, Object> origin = list(result, "remotes").get(0);
 		assertAll(
 			() -> assertEquals("origin", origin.get("name")),
-			() -> assertTrue(!String.valueOf(origin.get("fetchUrl")).contains("secret"), "fetchUrl must be redacted: " + origin),
-			() -> assertTrue(!String.valueOf(origin.get("pushUrl")).contains("secret"), "pushUrl must be redacted: " + origin),
-			() -> assertTrue(!result.text().contains("secret")));
+			() -> assertFalse(String.valueOf(origin.get("fetchUrl")).contains("secret"), "fetchUrl must be redacted: " + origin),
+			() -> assertFalse(String.valueOf(origin.get("pushUrl")).contains("secret"), "pushUrl must be redacted: " + origin),
+			() -> assertFalse(result.text().contains("secret")));
 	}
 
 	@Test

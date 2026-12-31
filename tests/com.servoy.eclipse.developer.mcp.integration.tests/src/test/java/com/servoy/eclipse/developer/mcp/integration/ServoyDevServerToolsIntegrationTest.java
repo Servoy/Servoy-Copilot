@@ -446,10 +446,12 @@ public class ServoyDevServerToolsIntegrationTest {
 	}
 
 	@Test
-	public void testCreateTable_inMemoryMode_handlesNoWorkspace() {
+	public void testCreateTable_inMemoryMode_answersWithAnErrorOrTheCreatedTable() {
+		// whether a solution is active depends on the tests that ran before in the same Developer
 		String result = server.createTable("ignored", "valid_table", "true", null);
 		assertNotNull(result);
-		assertTrue(result.contains("Error"));
+		assertTrue(result.startsWith("Error: No active Servoy project") || result.startsWith("In-memory table 'valid_table'"),
+				"Unexpected answer: " + result);
 	}
 
 
@@ -818,13 +820,9 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testRenamePersist_toolNotRegistered() {
-		for (java.lang.reflect.Method candidate : ServoyDevServer.class.getDeclaredMethods()) {
-			Tool ann = candidate.getAnnotation(Tool.class);
-			if (ann != null && "renamePersist".equals(ann.name())) {
-				assertTrue(false, "renamePersist must NOT be registered as a @Tool on ServoyDevServer");
-			}
-		}
-		// reaching here means no renamePersist @Tool found â correct
-		assertTrue(true);
+		boolean registered = Arrays.stream(ServoyDevServer.class.getDeclaredMethods())
+				.map(candidate -> candidate.getAnnotation(Tool.class))
+				.anyMatch(ann -> ann != null && "renamePersist".equals(ann.name()));
+		assertFalse(registered, "renamePersist must NOT be registered as a @Tool on ServoyDevServer");
 	}
 }
