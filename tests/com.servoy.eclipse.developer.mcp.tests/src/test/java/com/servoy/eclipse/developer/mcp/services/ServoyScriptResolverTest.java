@@ -102,6 +102,7 @@ public class ServoyScriptResolverTest {
 		String message = resolver.buildNotFoundMessage("customers", "crm_module");
 		assertTrue(message.startsWith("Script not found: 'customers'"));
 		assertTrue(message.contains("in module 'crm_module'"));
+	}
 
 	// ---- the workspace and the Servoy model are mocked through the seams of the resolver ----
 
@@ -220,7 +221,8 @@ public class ServoyScriptResolverTest {
 	public void testBuildNotFoundMessage_withoutModuleNamesTheActiveSolutionAndItsModules() {
 		activeProject(emptyProject("crm"));
 		ServoyProject moduleProject = mock(ServoyProject.class);
-		when(moduleProject.getProject()).thenReturn(emptyProject("crm_module"));
+		IProject crm = emptyProject("crm_module");
+		when(moduleProject.getProject()).thenReturn(crm);
 		when(model.getModulesOfActiveProject()).thenReturn(new ServoyProject[] { moduleProject });
 
 		String message = mocked.buildNotFoundMessage("someScript", null);

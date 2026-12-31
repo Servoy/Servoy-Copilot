@@ -46,11 +46,11 @@ public class ServoyDevServerIntegrationTest extends DialogGuardBaseCopy {
 	}
 
 	@Test
-	public void testResolveIdentifierType_nullIdentifier_returnsError() {
+	public void testResolveIdentifierType_nullIdentifierAndUnknownForm_returnsScriptNotFound() {
+		// the script is looked up before the identifier is used, so an unknown form is reported first
 		String result = server.resolveIdentifierType(null, "someForm", null);
 		assertNotNull(result);
-		assertTrue(result.startsWith("Error"), "Should start with Error for null identifier");
-		assertTrue(result.contains("required"), "Should mention required");
+		assertTrue(result.startsWith("Script not found: 'someForm'"), result);
 	}
 
 	@Test

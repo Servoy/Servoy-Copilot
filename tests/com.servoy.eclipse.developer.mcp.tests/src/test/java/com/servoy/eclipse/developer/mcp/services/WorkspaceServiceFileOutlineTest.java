@@ -3,6 +3,7 @@ package com.servoy.eclipse.developer.mcp.services;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -103,7 +104,8 @@ public class WorkspaceServiceFileOutlineTest {
 		IProject project = mock(IProject.class);
 		when(project.exists()).thenReturn(true);
 		when(project.isOpen()).thenReturn(true);
-		when(project.getFile(any(IPath.class))).thenReturn(missingFile());
+		IFile missing = missingFile();
+		when(project.getFile(any(IPath.class))).thenReturn(missing);
 		when(project.hasNature("com.servoy.eclipse.core.ServoyProject")).thenReturn(true);
 		IFile formsFile = mock(IFile.class);
 		when(formsFile.exists()).thenReturn(true);
@@ -122,9 +124,10 @@ public class WorkspaceServiceFileOutlineTest {
 		IProject project = mock(IProject.class);
 		when(project.exists()).thenReturn(true);
 		when(project.isOpen()).thenReturn(true);
-		when(project.getFile(any(IPath.class))).thenReturn(missingFile());
+		IFile missing = missingFile();
+		when(project.getFile(any(IPath.class))).thenReturn(missing);
 		when(project.hasNature("com.servoy.eclipse.core.ServoyProject")).thenReturn(true);
-		when(project.getFile(anyString())).thenReturn(missingFile());
+		when(project.getFile(anyString())).thenReturn(missing);
 
 		ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class,
 				() -> serviceWith(project).getFileOutline("anyProject", "utils.js"));
@@ -137,7 +140,8 @@ public class WorkspaceServiceFileOutlineTest {
 		IProject project = mock(IProject.class);
 		when(project.exists()).thenReturn(true);
 		when(project.isOpen()).thenReturn(true);
-		when(project.getFile(any(IPath.class))).thenReturn(missingFile());
+		IFile missing = missingFile();
+		when(project.getFile(any(IPath.class))).thenReturn(missing);
 
 		ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class,
 				() -> serviceWith(project).getFileOutline("anyProject", "readme.md"));
@@ -162,7 +166,7 @@ public class WorkspaceServiceFileOutlineTest {
 	public void testGlobPatternsToRegex_starJavaMatchesJavaFiles() {
 		Pattern p = WorkspaceService.globPatternsToRegex("*.java");
 		assertTrue(p.matcher("Foo.java").matches());
-		assertTrue(!p.matcher("Foo.js").matches());
+		assertFalse(p.matcher("Foo.js").matches());
 	}
 
 	@Test
@@ -170,7 +174,7 @@ public class WorkspaceServiceFileOutlineTest {
 		Pattern p = WorkspaceService.globPatternsToRegex("*.java", "*.xml");
 		assertTrue(p.matcher("Foo.java").matches());
 		assertTrue(p.matcher("pom.xml").matches());
-		assertTrue(!p.matcher("readme.md").matches());
+		assertFalse(p.matcher("readme.md").matches());
 	}
 
 	@Test
@@ -178,13 +182,13 @@ public class WorkspaceServiceFileOutlineTest {
 		Pattern p = WorkspaceService.globPatternsToRegex("test?.js");
 		assertTrue(p.matcher("test1.js").matches());
 		assertTrue(p.matcher("testA.js").matches());
-		assertTrue(!p.matcher("test12.js").matches());
+		assertFalse(p.matcher("test12.js").matches());
 	}
 
 	@Test
 	public void testGlobPatternsToRegex_specialCharsEscaped() {
 		Pattern p = WorkspaceService.globPatternsToRegex("file.name.js");
 		assertTrue(p.matcher("file.name.js").matches());
-		assertTrue(!p.matcher("fileXnameXjs").matches());
+		assertFalse(p.matcher("fileXnameXjs").matches());
 	}
 }

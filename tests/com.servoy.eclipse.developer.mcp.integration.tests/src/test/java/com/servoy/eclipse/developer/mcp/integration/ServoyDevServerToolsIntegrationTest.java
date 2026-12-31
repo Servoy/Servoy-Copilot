@@ -268,85 +268,84 @@ public class ServoyDevServerToolsIntegrationTest {
 		assertTrue(result.contains("sql is required"));
 	}
 
-// -----------------------------------------------------------------------
-// addColumn tests
-// -----------------------------------------------------------------------
+	// -----------------------------------------------------------------------
+	// addColumn tests
+	// -----------------------------------------------------------------------
 
-@Test
-public void testAddColumn_toolAnnotationExists() {
-	assertTrue(hasToolNamed("addColumn"), "addColumn tool must be registered");
-}
+	@Test
+	public void testAddColumn_toolAnnotationExists() {
+		assertTrue(hasToolNamed("addColumn"), "addColumn tool must be registered");
+	}
 
-@Test
-public void testAddColumn_hasCorrectParameters() {
-	Method m = findToolMethod("addColumn");
-	assertNotNull(m, "addColumn method must exist");
-	ToolParam[] params = Arrays.stream(m.getParameters()).map(p -> p.getAnnotation(ToolParam.class))
-			.filter(a -> a != null).toArray(ToolParam[]::new);
-	assertEquals(7, params.length);
-	assertEquals("serverName", params[0].name());
-	assertEquals("tableName", params[1].name());
-	assertEquals("columnName", params[2].name());
-	assertEquals("type", params[3].name());
-	assertEquals("length", params[4].name());
-	assertEquals("allowNull", params[5].name());
-	assertEquals("inMemory", params[6].name());
-	assertTrue(params[0].required());
-	assertTrue(params[1].required());
-	assertTrue(params[2].required());
-}
+	@Test
+	public void testAddColumn_hasCorrectParameters() {
+		Method m = findToolMethod("addColumn");
+		assertNotNull(m, "addColumn method must exist");
+		ToolParam[] params = Arrays.stream(m.getParameters()).map(p -> p.getAnnotation(ToolParam.class))
+				.filter(a -> a != null).toArray(ToolParam[]::new);
+		assertEquals(7, params.length);
+		assertEquals("serverName", params[0].name());
+		assertEquals("tableName", params[1].name());
+		assertEquals("columnName", params[2].name());
+		assertEquals("type", params[3].name());
+		assertEquals("length", params[4].name());
+		assertEquals("allowNull", params[5].name());
+		assertEquals("inMemory", params[6].name());
+		assertTrue(params[0].required());
+		assertTrue(params[1].required());
+		assertTrue(params[2].required());
+	}
 
-@Test
-public void testAddColumn_nullServerName_returnsError() {
-	String result = server.addColumn(null, "mytable", "mycol", null, null, null, null);
-	assertNotNull(result);
-	assertTrue(result.contains("Error"));
-	assertTrue(result.contains("serverName is required"));
-}
+	@Test
+	public void testAddColumn_nullServerName_returnsError() {
+		String result = server.addColumn(null, "mytable", "mycol", null, null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
+		assertTrue(result.contains("serverName is required"));
+	}
 
-@Test
-public void testAddColumn_nullTableName_returnsError() {
-	String result = server.addColumn("myserver", null, "mycol", null, null, null, null);
-	assertNotNull(result);
-	assertTrue(result.contains("Error"));
-	assertTrue(result.contains("tableName is required"));
-}
+	@Test
+	public void testAddColumn_nullTableName_returnsError() {
+		String result = server.addColumn("myserver", null, "mycol", null, null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
+		assertTrue(result.contains("tableName is required"));
+	}
 
-@Test
-public void testAddColumn_nullColumnName_returnsError() {
-	String result = server.addColumn("myserver", "mytable", null, null, null, null, null);
-	assertNotNull(result);
-	assertTrue(result.contains("Error"));
-	assertTrue(result.contains("columnName is required"));
-}
+	@Test
+	public void testAddColumn_nullColumnName_returnsError() {
+		String result = server.addColumn("myserver", "mytable", null, null, null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
+		assertTrue(result.contains("columnName is required"));
+	}
 
-@Test
-public void testAddColumn_invalidColumnName_returnsError() {
-	String result = server.addColumn("myserver", "mytable", "123bad", null, null, null, null);
-	assertNotNull(result);
-	assertTrue(result.contains("Error"));
-	assertTrue(result.contains("not a valid SQL identifier"));
-}
+	@Test
+	public void testAddColumn_invalidColumnName_returnsError() {
+		String result = server.addColumn("myserver", "mytable", "123bad", null, null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
+		assertTrue(result.contains("not a valid SQL identifier"));
+	}
 
-@Test
-public void testAddColumn_invalidType_returnsError() {
-	String result = server.addColumn("myserver", "mytable", "valid_col", "BOGUS", null, null, null);
-	assertNotNull(result);
-	assertTrue(result.contains("Error"));
-	assertTrue(result.contains("Invalid column type"));
-}
+	@Test
+	public void testAddColumn_invalidType_returnsError() {
+		String result = server.addColumn("myserver", "mytable", "valid_col", "BOGUS", null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
+		assertTrue(result.contains("Invalid column type"));
+	}
 
-@Test
-public void testAddColumn_invalidLength_returnsError() {
-	String result = server.addColumn("myserver", "mytable", "valid_col", "TEXT", "abc", null, null);
-	assertNotNull(result);
-	assertTrue(result.contains("Error"));
-	assertTrue(result.contains("Invalid length value"));
-}
+	@Test
+	public void testAddColumn_invalidLength_returnsError() {
+		String result = server.addColumn("myserver", "mytable", "valid_col", "TEXT", "abc", null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
+		assertTrue(result.contains("Invalid length value"));
+	}
 
-@Test
-public void testAddColumn_dbMode_handlesNoWorkspace() {
-	try {
+	@Test
+	public void testAddColumn_dbMode_handlesNoWorkspace() {
 		String result = server.addColumn("nonexistent_server", "mytable", "valid_col", "TEXT", null, null, null);
 		assertNotNull(result);
 		assertTrue(result.contains("Error"));
@@ -648,7 +647,7 @@ public void testAddColumn_dbMode_handlesNoWorkspace() {
 		ToolParam param = method.getParameters()[0].getAnnotation(ToolParam.class);
 		assertNotNull(param);
 		assertEquals("scope", param.name());
-		assertEquals(false, param.required());
+		assertFalse(param.required());
 	}
 
 	@Test
