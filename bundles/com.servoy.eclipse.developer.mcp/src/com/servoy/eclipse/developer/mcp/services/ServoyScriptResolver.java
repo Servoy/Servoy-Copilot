@@ -20,6 +20,7 @@ import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.e4.core.di.annotations.Creatable;
@@ -74,7 +75,7 @@ public class ServoyScriptResolver
 			return null;
 		}
 
-		IServoyModel model = ServoyModelManager.getServoyModelManager().getServoyModel();
+		IServoyModel model = getServoyModel();
 		ServoyProject[] modules = model.getModulesOfActiveProject();
 		if (modules != null)
 		{
@@ -112,7 +113,7 @@ public class ServoyScriptResolver
 			else
 				sb.append(" - no active Servoy solution found");
 
-			IServoyModel model = ServoyModelManager.getServoyModelManager().getServoyModel();
+			IServoyModel model = getServoyModel();
 			ServoyProject[] modules = model.getModulesOfActiveProject();
 			if (modules != null && modules.length > 0)
 			{
@@ -158,15 +159,30 @@ public class ServoyScriptResolver
 		return null;
 	}
 
+	/**
+	 * Seam: the Servoy model. The model manager exists only in a running Eclipse, so a unit test overrides this
+	 * method and returns a mock.
+	 */
+	IServoyModel getServoyModel()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel();
+	}
+
+	/** Seam: the workspace root. The workspace exists only in a running Eclipse, so a unit test overrides this method. */
+	IWorkspaceRoot getWorkspaceRoot()
+	{
+		return ResourcesPlugin.getWorkspace().getRoot();
+	}
+
 	IProject resolveProject(String moduleName)
 	{
 		if (moduleName != null && !moduleName.isBlank())
 		{
-			IProject project = ResourcesPlugin.getWorkspace().getRoot().getProject(moduleName);
+			IProject project = getWorkspaceRoot().getProject(moduleName);
 			return (project != null && project.exists()) ? project : null;
 		}
 
-		IServoyModel model = ServoyModelManager.getServoyModelManager().getServoyModel();
+		IServoyModel model = getServoyModel();
 		ServoyProject activeProject = model.getActiveProject();
 		return (activeProject != null) ? activeProject.getProject() : null;
 	}

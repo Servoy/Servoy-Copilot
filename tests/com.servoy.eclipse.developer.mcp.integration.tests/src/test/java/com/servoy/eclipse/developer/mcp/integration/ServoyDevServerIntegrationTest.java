@@ -47,26 +47,18 @@ public class ServoyDevServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testResolveIdentifierType_nullIdentifier_returnsError() {
-		try {
-			String result = server.resolveIdentifierType(null, "someForm", null);
-			assertNotNull(result);
-			assertTrue(result.startsWith("Error"), "Should start with Error for null identifier");
-			assertTrue(result.contains("required"), "Should mention required");
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.resolveIdentifierType(null, "someForm", null);
+		assertNotNull(result);
+		assertTrue(result.startsWith("Error"), "Should start with Error for null identifier");
+		assertTrue(result.contains("required"), "Should mention required");
 	}
 
 	@Test
 	public void testResolveIdentifierType_unknownForm_returnsNotFound() {
-		try {
-			String result = server.resolveIdentifierType("myVar", "nonExistentForm_XYZ_ABC", null);
-			assertNotNull(result);
-			assertTrue(result.contains("not found") || result.contains("nonExistentForm_XYZ_ABC"),
-					"Should return not-found message");
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.resolveIdentifierType("myVar", "nonExistentForm_XYZ_ABC", null);
+		assertNotNull(result);
+		assertTrue(result.contains("not found") || result.contains("nonExistentForm_XYZ_ABC"),
+				"Should return not-found message");
 	}
 
 	@Test

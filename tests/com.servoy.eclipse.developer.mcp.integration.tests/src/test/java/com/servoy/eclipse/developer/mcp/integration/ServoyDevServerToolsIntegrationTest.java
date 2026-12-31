@@ -47,27 +47,19 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testResolveIdentifierType_nullIdentifier_returnsError() {
-		try {
-			String result = server.resolveIdentifierType(null, "someForm", null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error") || result.contains("required") || result.contains("not found"),
-					"Should return error for null identifier");
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.resolveIdentifierType(null, "someForm", null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error") || result.contains("required") || result.contains("not found"),
+				"Should return error for null identifier");
 	}
 
 	@Test
 	public void testResolveIdentifierType_unknownForm_returnsNotFound() {
-		try {
-			String result = server.resolveIdentifierType("myVar", "nonExistentForm_XYZ_ABC", null);
-			assertNotNull(result);
-			assertTrue(result.contains("not found")
-					|| result.contains("nonExistentForm_XYZ_ABC") || result.contains("Error"),
-					"Should return not-found message");
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.resolveIdentifierType("myVar", "nonExistentForm_XYZ_ABC", null);
+		assertNotNull(result);
+		assertTrue(result.contains("not found")
+				|| result.contains("nonExistentForm_XYZ_ABC") || result.contains("Error"),
+				"Should return not-found message");
 	}
 
 	@Test
@@ -146,22 +138,14 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testServoyDevServer_createSolution_moduleTypeWithNullParent_noError() {
-		try {
-			String result = server.createSolution("test_mod_xyz", "ng_module", "false", "false", null);
-			assertNotNull(result);
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit (no active project)");
-		}
+		String result = server.createSolution("test_mod_xyz", "ng_module", "false", "false", null);
+		assertNotNull(result);
 	}
 
 	@Test
 	public void testServoyDevServer_createSolution_moduleTypeWithExplicitParent_noError() {
-		try {
-			String result = server.createSolution("test_mod_abc", "ng_module", "false", "false", "nonExistentParent");
-			assertNotNull(result);
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit (no workspace)");
-		}
+		String result = server.createSolution("test_mod_abc", "ng_module", "false", "false", "nonExistentParent");
+		assertNotNull(result);
 	}
 
 	@Test
@@ -214,32 +198,20 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testServoyDevServer_createServer_withValidName_handlesNoWorkspace() {
-		try {
-			String result = server.createServer("test_db", null, null);
-			assertNotNull(result);
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected NPE when no workspace available");
-		}
+		String result = server.createServer("test_db", null, null);
+		assertNotNull(result);
 	}
 
 	@Test
 	public void testServoyDevServer_createServer_createDatabaseFalse_handlesNoWorkspace() {
-		try {
-			String result = server.createServer("test_db", null, "false");
-			assertNotNull(result);
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected NPE when no workspace available");
-		}
+		String result = server.createServer("test_db", null, "false");
+		assertNotNull(result);
 	}
 
 	@Test
 	public void testServoyDevServer_createServer_customDatabaseName_handlesNoWorkspace() {
-		try {
-			String result = server.createServer("my_server", "my_database", "true");
-			assertNotNull(result);
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected NPE when no workspace available");
-		}
+		String result = server.createServer("my_server", "my_database", "true");
+		assertNotNull(result);
 	}
 
 	// -----------------------------------------------------------------------
@@ -296,113 +268,95 @@ public class ServoyDevServerToolsIntegrationTest {
 		assertTrue(result.contains("sql is required"));
 	}
 
-//	@Test
-//	public void testExecuteSQL_handlesNoWorkspace() {
-//		try {
-//			String result = McpToolResult.textOf(server.executeSQL("nonexistent_server", "SELECT 1"));
-//			assertNotNull(result);
-//			assertTrue(result.contains("Error"));
-//		} catch (Throwable e) {
-//			assertNotNull(e, "Expected workspace error in plain JUnit");
-//		}
-//	}
+// -----------------------------------------------------------------------
+// addColumn tests
+// -----------------------------------------------------------------------
 
-	// -----------------------------------------------------------------------
-	// addColumn tests
-	// -----------------------------------------------------------------------
+@Test
+public void testAddColumn_toolAnnotationExists() {
+	assertTrue(hasToolNamed("addColumn"), "addColumn tool must be registered");
+}
 
-	@Test
-	public void testAddColumn_toolAnnotationExists() {
-		assertTrue(hasToolNamed("addColumn"), "addColumn tool must be registered");
-	}
+@Test
+public void testAddColumn_hasCorrectParameters() {
+	Method m = findToolMethod("addColumn");
+	assertNotNull(m, "addColumn method must exist");
+	ToolParam[] params = Arrays.stream(m.getParameters()).map(p -> p.getAnnotation(ToolParam.class))
+			.filter(a -> a != null).toArray(ToolParam[]::new);
+	assertEquals(7, params.length);
+	assertEquals("serverName", params[0].name());
+	assertEquals("tableName", params[1].name());
+	assertEquals("columnName", params[2].name());
+	assertEquals("type", params[3].name());
+	assertEquals("length", params[4].name());
+	assertEquals("allowNull", params[5].name());
+	assertEquals("inMemory", params[6].name());
+	assertTrue(params[0].required());
+	assertTrue(params[1].required());
+	assertTrue(params[2].required());
+}
 
-	@Test
-	public void testAddColumn_hasCorrectParameters() {
-		Method m = findToolMethod("addColumn");
-		assertNotNull(m, "addColumn method must exist");
-		ToolParam[] params = Arrays.stream(m.getParameters()).map(p -> p.getAnnotation(ToolParam.class))
-				.filter(a -> a != null).toArray(ToolParam[]::new);
-		assertEquals(7, params.length);
-		assertEquals("serverName", params[0].name());
-		assertEquals("tableName", params[1].name());
-		assertEquals("columnName", params[2].name());
-		assertEquals("type", params[3].name());
-		assertEquals("length", params[4].name());
-		assertEquals("allowNull", params[5].name());
-		assertEquals("inMemory", params[6].name());
-		assertTrue(params[0].required());
-		assertTrue(params[1].required());
-		assertTrue(params[2].required());
-	}
+@Test
+public void testAddColumn_nullServerName_returnsError() {
+	String result = server.addColumn(null, "mytable", "mycol", null, null, null, null);
+	assertNotNull(result);
+	assertTrue(result.contains("Error"));
+	assertTrue(result.contains("serverName is required"));
+}
 
-	@Test
-	public void testAddColumn_nullServerName_returnsError() {
-		String result = server.addColumn(null, "mytable", "mycol", null, null, null, null);
+@Test
+public void testAddColumn_nullTableName_returnsError() {
+	String result = server.addColumn("myserver", null, "mycol", null, null, null, null);
+	assertNotNull(result);
+	assertTrue(result.contains("Error"));
+	assertTrue(result.contains("tableName is required"));
+}
+
+@Test
+public void testAddColumn_nullColumnName_returnsError() {
+	String result = server.addColumn("myserver", "mytable", null, null, null, null, null);
+	assertNotNull(result);
+	assertTrue(result.contains("Error"));
+	assertTrue(result.contains("columnName is required"));
+}
+
+@Test
+public void testAddColumn_invalidColumnName_returnsError() {
+	String result = server.addColumn("myserver", "mytable", "123bad", null, null, null, null);
+	assertNotNull(result);
+	assertTrue(result.contains("Error"));
+	assertTrue(result.contains("not a valid SQL identifier"));
+}
+
+@Test
+public void testAddColumn_invalidType_returnsError() {
+	String result = server.addColumn("myserver", "mytable", "valid_col", "BOGUS", null, null, null);
+	assertNotNull(result);
+	assertTrue(result.contains("Error"));
+	assertTrue(result.contains("Invalid column type"));
+}
+
+@Test
+public void testAddColumn_invalidLength_returnsError() {
+	String result = server.addColumn("myserver", "mytable", "valid_col", "TEXT", "abc", null, null);
+	assertNotNull(result);
+	assertTrue(result.contains("Error"));
+	assertTrue(result.contains("Invalid length value"));
+}
+
+@Test
+public void testAddColumn_dbMode_handlesNoWorkspace() {
+	try {
+		String result = server.addColumn("nonexistent_server", "mytable", "valid_col", "TEXT", null, null, null);
 		assertNotNull(result);
 		assertTrue(result.contains("Error"));
-		assertTrue(result.contains("serverName is required"));
-	}
-
-	@Test
-	public void testAddColumn_nullTableName_returnsError() {
-		String result = server.addColumn("myserver", null, "mycol", null, null, null, null);
-		assertNotNull(result);
-		assertTrue(result.contains("Error"));
-		assertTrue(result.contains("tableName is required"));
-	}
-
-	@Test
-	public void testAddColumn_nullColumnName_returnsError() {
-		String result = server.addColumn("myserver", "mytable", null, null, null, null, null);
-		assertNotNull(result);
-		assertTrue(result.contains("Error"));
-		assertTrue(result.contains("columnName is required"));
-	}
-
-	@Test
-	public void testAddColumn_invalidColumnName_returnsError() {
-		String result = server.addColumn("myserver", "mytable", "123bad", null, null, null, null);
-		assertNotNull(result);
-		assertTrue(result.contains("Error"));
-		assertTrue(result.contains("not a valid SQL identifier"));
-	}
-
-	@Test
-	public void testAddColumn_invalidType_returnsError() {
-		String result = server.addColumn("myserver", "mytable", "valid_col", "BOGUS", null, null, null);
-		assertNotNull(result);
-		assertTrue(result.contains("Error"));
-		assertTrue(result.contains("Invalid column type"));
-	}
-
-	@Test
-	public void testAddColumn_invalidLength_returnsError() {
-		String result = server.addColumn("myserver", "mytable", "valid_col", "TEXT", "abc", null, null);
-		assertNotNull(result);
-		assertTrue(result.contains("Error"));
-		assertTrue(result.contains("Invalid length value"));
-	}
-
-	@Test
-	public void testAddColumn_dbMode_handlesNoWorkspace() {
-		try {
-			String result = server.addColumn("nonexistent_server", "mytable", "valid_col", "TEXT", null, null, null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
 	}
 
 	@Test
 	public void testAddColumn_inMemoryMode_handlesNoWorkspace() {
-		try {
-			String result = server.addColumn("ignored", "mytable", "valid_col", "INTEGER", null, null, "true");
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.addColumn("ignored", "mytable", "valid_col", "INTEGER", null, null, "true");
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	// -----------------------------------------------------------------------
@@ -487,24 +441,16 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testCreateTable_dbMode_handlesNoWorkspace() {
-		try {
-			String result = server.createTable("nonexistent_server", "valid_table", null, null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.createTable("nonexistent_server", "valid_table", null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testCreateTable_inMemoryMode_handlesNoWorkspace() {
-		try {
-			String result = server.createTable("ignored", "valid_table", "true", null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.createTable("ignored", "valid_table", "true", null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 
@@ -764,101 +710,65 @@ public class ServoyDevServerToolsIntegrationTest {
 
 	@Test
 	public void testCreateMenu_rejectsNullName() {
-		try {
-			String result = server.createMenu(null, null, null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.createMenu(null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testCreateMenu_rejectsBlankName() {
-		try {
-			String result = server.createMenu("  ", null, null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.createMenu("  ", null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testGetMenuStructure_rejectsNullName() {
-		try {
-			String result = McpToolResult.textOf(server.getMenuStructure(null));
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = McpToolResult.textOf(server.getMenuStructure(null));
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testDeleteMenu_rejectsNullName() {
-		try {
-			String result = server.deleteMenu(null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.deleteMenu(null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testCreateMenuItem_rejectsNullMenuName() {
-		try {
-			String result = server.createMenuItem(null, "item1", null, null, null, null, null, null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.createMenuItem(null, "item1", null, null, null, null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testCreateMenuItem_rejectsNullItemName() {
-		try {
-			String result = server.createMenuItem("mainMenu", null, null, null, null, null, null, null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.createMenuItem("mainMenu", null, null, null, null, null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testUpdateMenu_rejectsNullName() {
-		try {
-			String result = server.updateMenu(null, null, null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.updateMenu(null, null, null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testDeleteMenuItem_rejectsNullMenuName() {
-		try {
-			String result = server.deleteMenuItem(null, "item1");
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.deleteMenuItem(null, "item1");
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	@Test
 	public void testDeleteMenuItem_rejectsNullItemName() {
-		try {
-			String result = server.deleteMenuItem("mainMenu", null);
-			assertNotNull(result);
-			assertTrue(result.contains("Error"));
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected workspace error in plain JUnit");
-		}
+		String result = server.deleteMenuItem("mainMenu", null);
+		assertNotNull(result);
+		assertTrue(result.contains("Error"));
 	}
 
 	// -----------------------------------------------------------------------

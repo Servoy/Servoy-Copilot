@@ -251,32 +251,6 @@ public class ServoyMediaServerToolsTest {
 	}
 
 	// -----------------------------------------------------------------------
-	// mediaRename error handling (without OSGi - exercises top-level catch)
-	// -----------------------------------------------------------------------
-
-	@Test
-	public void testMediaRename_withoutOsgi_returnsError() {
-		try {
-			String result = server.mediaRename("NonExistentSolution", "old.png", "new.png");
-			assertNotNull(result);
-			assertTrue(result.startsWith("Error"), "Should return an error when ServoyModel is unavailable");
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected error when ServoyModel class not available");
-		}
-	}
-
-	@Test
-	public void testMediaRename_folderRename_withoutOsgi_returnsError() {
-		try {
-			String result = server.mediaRename("NonExistentSolution", "images/", "icons/");
-			assertNotNull(result);
-			assertTrue(result.startsWith("Error"), "Should return an error when ServoyModel is unavailable");
-		} catch (Throwable e) {
-			assertNotNull(e, "Expected error when ServoyModel class not available");
-		}
-	}
-
-	// -----------------------------------------------------------------------
 	// Registration test
 	// -----------------------------------------------------------------------
 

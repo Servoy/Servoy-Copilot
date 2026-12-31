@@ -1,27 +1,31 @@
 package com.servoy.eclipse.developer.mcp.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
 
-import org.junit.jupiter.api.BeforeEach;
+import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IWorkspaceRoot;
+import org.eclipse.core.runtime.IPath;
 import org.junit.jupiter.api.Test;
 
+import com.servoy.eclipse.developer.mcp.ResourceNotFoundException;
 import com.servoy.eclipse.developer.mcp.services.WorkspaceService;
 import com.servoy.eclipse.developer.mcp.services.WorkspaceService.OutlineEntry;
 
 public class WorkspaceServiceFileOutlineTest {
-	private WorkspaceService service;
-
-	@BeforeEach
-	public void setUp() {
-		service = new WorkspaceService();
-	}
-
 	@Test
 	public void testGetFileOutline_outlineEntryHasExpectedFields() {
 		OutlineEntry entry = new OutlineEntry(42, "myFunction");
@@ -44,50 +48,102 @@ public class WorkspaceServiceFileOutlineTest {
 		assertTrue(str.contains("calculate"));
 	}
 
-	@Test
-	public void testGetFileOutlineWithoutWorkspace_throwsWithoutWorkspace() {
-		try {
-			service.getFileOutline("anyProject", "test.js");
-			fail("Expected exception");
-		} catch (Throwable ex) {
-			assertNotNull(ex);
-		}
-	}
-
-	@Test
-	public void testGetFileOutlineWithoutWorkspace_nullProjectThrows() {
-		try {
-			service.getFileOutline(null, "test.js");
-			fail("Expected exception");
-		} catch (Throwable ex) {
-			assertNotNull(ex);
-		}
-	}
-
-	@Test
-	public void testServoyAwareFallback_jsFilesTriggerWorkspaceAccess() {
-		String[] jsFiles = { "myform.js", "scmmanager.js", "utils.js" };
-		for (String resourcePath : jsFiles) {
-			try {
-				service.getFileOutline("anyProject", resourcePath);
-				fail("Expected exception for " + resourcePath);
-			} catch (Throwable ex) {
-				assertNotNull(ex);
+	/** A service whose workspace root hands out the given project for every project name. */
+	private static WorkspaceService serviceWith(IProject project) {
+		IWorkspaceRoot root = mock(IWorkspaceRoot.class);
+		when(root.getProject(any())).thenReturn(project);
+		return new WorkspaceService() {
+			@Override
+			protected IWorkspaceRoot getWorkspaceRoot() {
+				return root;
 			}
-		}
+		};
+	}
+
+	private static IFile missingFile() {
+		IFile file = mock(IFile.class);
+		when(file.exists()).thenReturn(false);
+		return file;
 	}
 
 	@Test
-	public void testServoyAwareFallback_nonJsFilesAlsoTriggerWorkspaceAccess() {
-		String[] nonJsFiles = { "myform.ts", "readme.md", "config.xml" };
-		for (String resourcePath : nonJsFiles) {
-			try {
-				service.getFileOutline("anyProject", resourcePath);
-				fail("Expected exception for " + resourcePath);
-			} catch (Throwable ex) {
-				assertNotNull(ex);
-			}
-		}
+	public void testGetFileOutline_unknownProjectIsNotFound() {
+		IProject project = mock(IProject.class);
+		when(project.exists()).thenReturn(false);
+
+		ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class,
+				() -> serviceWith(project).getFileOutline("anyProject", "test.js"));
+
+		assertTrue(e.getMessage().contains("Project 'anyProject' not found"), e.getMessage());
+	}
+
+	@Test
+	public void testGetFileOutline_nullProjectIsNotFound() {
+		// the root answers null for a project name it does not know
+		ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class,
+				() -> serviceWith(null).getFileOutline(null, "test.js"));
+
+		assertTrue(e.getMessage().contains("not found"), e.getMessage());
+	}
+
+	@Test
+	public void testGetFileOutline_closedProjectIsReported() {
+		IProject project = mock(IProject.class);
+		when(project.exists()).thenReturn(true);
+		when(project.isOpen()).thenReturn(false);
+
+		ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class,
+				() -> serviceWith(project).getFileOutline("anyProject", "test.js"));
+
+		assertTrue(e.getMessage().contains("is closed"), e.getMessage());
+	}
+
+	@Test
+	public void testServoyAwareFallback_jsFileIsFoundInTheFormsFolder() throws Exception {
+		IProject project = mock(IProject.class);
+		when(project.exists()).thenReturn(true);
+		when(project.isOpen()).thenReturn(true);
+		when(project.getFile(any(IPath.class))).thenReturn(missingFile());
+		when(project.hasNature("com.servoy.eclipse.core.ServoyProject")).thenReturn(true);
+		IFile formsFile = mock(IFile.class);
+		when(formsFile.exists()).thenReturn(true);
+		when(formsFile.getCharset()).thenReturn("UTF-8");
+		when(formsFile.getContents())
+				.thenAnswer(inv -> new ByteArrayInputStream("function myFunction() {}".getBytes(StandardCharsets.UTF_8)));
+		when(project.getFile("forms/myform.js")).thenReturn(formsFile);
+
+		List<OutlineEntry> outline = serviceWith(project).getFileOutline("anyProject", "myform.js");
+
+		assertEquals(List.of(new OutlineEntry(1, "myFunction")), outline);
+	}
+
+	@Test
+	public void testServoyAwareFallback_jsFileMissingInFormsAndScopesIsNotFound() throws Exception {
+		IProject project = mock(IProject.class);
+		when(project.exists()).thenReturn(true);
+		when(project.isOpen()).thenReturn(true);
+		when(project.getFile(any(IPath.class))).thenReturn(missingFile());
+		when(project.hasNature("com.servoy.eclipse.core.ServoyProject")).thenReturn(true);
+		when(project.getFile(anyString())).thenReturn(missingFile());
+
+		ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class,
+				() -> serviceWith(project).getFileOutline("anyProject", "utils.js"));
+
+		assertTrue(e.getMessage().contains("File 'utils.js' does not exist in project 'anyProject'"), e.getMessage());
+	}
+
+	@Test
+	public void testServoyAwareFallback_nonJsFileIsNotLookedUpInTheServoyFolders() throws Exception {
+		IProject project = mock(IProject.class);
+		when(project.exists()).thenReturn(true);
+		when(project.isOpen()).thenReturn(true);
+		when(project.getFile(any(IPath.class))).thenReturn(missingFile());
+
+		ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class,
+				() -> serviceWith(project).getFileOutline("anyProject", "readme.md"));
+
+		assertTrue(e.getMessage().contains("File 'readme.md' does not exist"), e.getMessage());
+		verify(project, never()).hasNature(anyString());
 	}
 
 	@Test
