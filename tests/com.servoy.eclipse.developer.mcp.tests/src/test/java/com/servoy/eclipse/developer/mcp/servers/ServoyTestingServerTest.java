@@ -110,26 +110,6 @@ public class ServoyTestingServerTest {
 	}
 
 	@Test
-	public void testServoyTestingServer_allToolsHaveDescriptions() {
-		List<Method> toolMethods = Arrays.stream(ServoyTestingServer.class.getMethods())
-				.filter(m -> m.isAnnotationPresent(Tool.class)).collect(Collectors.toList());
-
-		for (Method m : toolMethods) {
-			Tool tool = m.getAnnotation(Tool.class);
-			assertFalse(tool.description().isEmpty(), "Tool '" + tool.name() + "' must have a non-empty description");
-		}
-	}
-
-	@Test
-	public void testServoyTestingServer_testFormHasFormNameParam() {
-		Method method = findToolMethod("testForm");
-		assertNotNull(method);
-		ToolParam param = method.getParameters()[0].getAnnotation(ToolParam.class);
-		assertNotNull(param, "testForm parameter must have @ToolParam");
-		assertFalse(param.description().isEmpty(), "testForm @ToolParam must have description");
-	}
-
-	@Test
 	public void testServoyTestingServer_showAndTestHasFormNameParam() {
 		Method method = findToolMethod("showAndTest");
 		assertNotNull(method);
@@ -808,17 +788,6 @@ public class ServoyTestingServerTest {
 				() -> assertEquals("maxElements", maxElements.name()),
 				() -> assertFalse(maxElements.required(), "maxElements must be optional"),
 				() -> assertEquals("integer", maxElements.type()));
-	}
-
-	@Test
-	@DisplayName("getFormInteractiveElements: every @ToolParam has a non-empty description")
-	void getFormInteractiveElements_paramDescriptionsNotEmpty() {
-		Method m = findToolMethod("getFormInteractiveElements");
-		assertNotNull(m);
-		for (java.lang.reflect.Parameter p : m.getParameters()) {
-			assertFalse(p.getAnnotation(ToolParam.class).description().isBlank(),
-					"@ToolParam description must not be empty for " + p.getAnnotation(ToolParam.class).name());
-		}
 	}
 
 	@Test

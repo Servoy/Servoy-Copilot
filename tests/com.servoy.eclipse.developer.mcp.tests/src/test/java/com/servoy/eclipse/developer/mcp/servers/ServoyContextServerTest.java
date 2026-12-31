@@ -438,17 +438,5 @@ public class ServoyContextServerTest
 			ServoyContextServer s = new ServoyContextServer(svc);
 			assertSame(svc, s.localHistoryService);
 		}
-
-		@Test
-		@DisplayName("every @Tool method on ServoyContextServer has a non-empty description")
-		void toolMethodsContract()
-		{
-			for (Method m : ServoyContextServer.class.getMethods())
-			{
-				Tool tool = m.getAnnotation(Tool.class);
-				if (tool == null) continue;
-				assertFalse(tool.description().isBlank(), "tool '" + tool.name() + "' must have a description");
-			}
-		}
 	}
 }

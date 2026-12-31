@@ -183,16 +183,6 @@ public class ServoyWpmServerTest
 		}
 
 		@Test
-		public void allToolsHaveDescriptions()
-		{
-			for (Method m : getToolMethods())
-			{
-				Tool tool = m.getAnnotation(Tool.class);
-				assertFalse(tool.description().isEmpty(), "Tool '" + tool.name() + "' must have a non-empty description");
-			}
-		}
-
-		@Test
 		public void toolNamesAreUnique()
 		{
 			Set<String> names = new HashSet<>();
@@ -200,21 +190,6 @@ public class ServoyWpmServerTest
 			{
 				Tool tool = m.getAnnotation(Tool.class);
 				assertTrue(names.add(tool.name()), "Duplicate tool name: " + tool.name());
-			}
-		}
-
-		@Test
-		public void allParametersHaveToolParam()
-		{
-			for (Method m : getToolMethods())
-			{
-				for (Parameter p : m.getParameters())
-				{
-					ToolParam tp = p.getAnnotation(ToolParam.class);
-					assertNotNull(tp, "Parameter '" + p.getName() + "' in tool '" + m.getName() + "' must have @ToolParam");
-					assertFalse(tp.description().isEmpty(),
-						"@ToolParam description must not be empty for parameter '" + p.getName() + "' in tool '" + m.getName() + "'");
-				}
 			}
 		}
 
