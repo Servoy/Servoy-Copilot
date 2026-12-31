@@ -86,7 +86,8 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 
 		// A repository root OUTSIDE the workspace, with the project nested under bundles/ - so the
 		// mapping has a real prefix instead of the empty one a project-at-the-root produces.
-		repoRoot = Files.createTempDirectory("svy21303-nested-repo");
+		// toRealPath: on macOS the temp folder is under the symlink /var -> /private/var, and EGit compares the real path
+		repoRoot = Files.createTempDirectory("svy21303-nested-repo").toRealPath();
 		projectDir = repoRoot.resolve(PREFIX);
 		Files.createDirectories(projectDir);
 
