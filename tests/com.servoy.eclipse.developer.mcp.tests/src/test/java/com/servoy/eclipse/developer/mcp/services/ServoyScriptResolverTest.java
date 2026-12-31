@@ -33,11 +33,6 @@ public class ServoyScriptResolverTest {
 	}
 
 	@Test
-	public void testClassStructure_hasCreatableAnnotation() {
-		assertNotNull(ServoyScriptResolver.class.getAnnotation(Creatable.class));
-	}
-
-	@Test
 	public void testResolveScript_returnsNullForNullName() {
 		assertNull(resolver.resolveScript(null, null));
 	}

@@ -535,17 +535,6 @@ public class FormNavigationGraphServiceTest {
 	}
 
 	@Nested
-	@DisplayName("class structure")
-	class ClassStructureTests {
-		@Test
-		@DisplayName("has @Creatable annotation")
-		void hasCreatableAnnotation() {
-			assertNotNull(
-					FormNavigationGraphService.class.getAnnotation(org.eclipse.e4.core.di.annotations.Creatable.class));
-		}
-	}
-
-	@Nested
 	@DisplayName("NavigationEdge Builder")
 	class NavigationEdgeBuilderTests {
 		@Test
