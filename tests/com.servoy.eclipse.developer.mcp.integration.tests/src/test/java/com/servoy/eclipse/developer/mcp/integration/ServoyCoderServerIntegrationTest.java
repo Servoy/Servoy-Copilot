@@ -19,6 +19,7 @@ package com.servoy.eclipse.developer.mcp.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -122,12 +123,8 @@ public class ServoyCoderServerIntegrationTest extends DialogGuardBaseCopy {
 	public void testCreateFile_duplicateReturnsError() {
 		coderServer.createFile(PROJECT_NAME, "dup.txt", "first");
 
-		try {
-			coderServer.createFile(PROJECT_NAME, "dup.txt", "second");
-			assertTrue(false, "Should have thrown for duplicate file");
-		} catch (RuntimeException e) {
-			assertTrue(e.getMessage().contains("already exists"), "Should mention already exists: " + e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> coderServer.createFile(PROJECT_NAME, "dup.txt", "second"));
+		assertTrue(e.getMessage().contains("already exists"), "Should mention already exists: " + e.getMessage());
 	}
 
 	@Test
@@ -185,12 +182,8 @@ public class ServoyCoderServerIntegrationTest extends DialogGuardBaseCopy {
 		String original = "foo();\nx = 1;\nfoo();\n";
 		createTestFile("replace_ambiguous.txt", original);
 
-		try {
-			coderServer.replaceString(PROJECT_NAME, "replace_ambiguous.txt", "foo();", "bar();", null, null, null);
-			assertTrue(false, "Should have refused an ambiguous oldString");
-		} catch (RuntimeException e) {
-			assertTrue(e.getMessage().contains("lines 1, 3"), "Should name both lines: " + e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> coderServer.replaceString(PROJECT_NAME, "replace_ambiguous.txt", "foo();", "bar();", null, null, null));
+		assertTrue(e.getMessage().contains("lines 1, 3"), "Should name both lines: " + e.getMessage());
 		assertEquals(original, readFile("replace_ambiguous.txt"), "A refused call must not touch the file");
 
 		String result = coderServer.replaceString(PROJECT_NAME, "replace_ambiguous.txt", "foo();", "bar();", null, null, "ALL");
@@ -225,12 +218,8 @@ public class ServoyCoderServerIntegrationTest extends DialogGuardBaseCopy {
 	public void testReplaceString_notFound() {
 		createTestFile("replace_nf.txt", "hello world");
 
-		try {
-			coderServer.replaceString(PROJECT_NAME, "replace_nf.txt", "nonexistent", "new", null, null, null);
-			assertTrue(false, "Should have thrown for not-found string");
-		} catch (RuntimeException e) {
-			assertTrue(e.getMessage().contains("not found"), "Should mention not found: " + e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> coderServer.replaceString(PROJECT_NAME, "replace_nf.txt", "nonexistent", "new", null, null, null));
+		assertTrue(e.getMessage().contains("not found"), "Should mention not found: " + e.getMessage());
 	}
 
 	/**
@@ -243,14 +232,10 @@ public class ServoyCoderServerIntegrationTest extends DialogGuardBaseCopy {
 	public void testReplaceString_endLineBeyondFileIsRefused() throws Exception {
 		createTestFile("replace_oob_end.txt", "aaa\nbbb\nccc");
 
-		try {
-			coderServer.replaceString(PROJECT_NAME, "replace_oob_end.txt", "bbb", "BBB", "2", "99", null);
-			assertTrue(false, "Should have refused an out-of-range endLine");
-		} catch (RuntimeException e) {
-			assertTrue(e.getMessage().contains("End line 99"), "Should name the bad line: " + e.getMessage());
-			assertTrue(e.getMessage().contains("beyond the end of the file"),
-				"Should say why it was refused: " + e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> coderServer.replaceString(PROJECT_NAME, "replace_oob_end.txt", "bbb", "BBB", "2", "99", null));
+		assertTrue(e.getMessage().contains("End line 99"), "Should name the bad line: " + e.getMessage());
+		assertTrue(e.getMessage().contains("beyond the end of the file"),
+			"Should say why it was refused: " + e.getMessage());
 		assertEquals("aaa\nbbb\nccc", readFile("replace_oob_end.txt"), "The file must be untouched");
 	}
 
@@ -259,12 +244,8 @@ public class ServoyCoderServerIntegrationTest extends DialogGuardBaseCopy {
 	public void testReplaceString_startLineBeyondFileIsRefused() throws Exception {
 		createTestFile("replace_oob_start.txt", "aaa\nbbb\nccc");
 
-		try {
-			coderServer.replaceString(PROJECT_NAME, "replace_oob_start.txt", "aaa", "AAA", "99", null, null);
-			assertTrue(false, "Should have refused an out-of-range startLine");
-		} catch (RuntimeException e) {
-			assertTrue(e.getMessage().contains("Start line 99"), "Should name the bad line: " + e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> coderServer.replaceString(PROJECT_NAME, "replace_oob_start.txt", "aaa", "AAA", "99", null, null));
+		assertTrue(e.getMessage().contains("Start line 99"), "Should name the bad line: " + e.getMessage());
 		assertEquals("aaa\nbbb\nccc", readFile("replace_oob_start.txt"), "The file must be untouched");
 	}
 
@@ -273,12 +254,8 @@ public class ServoyCoderServerIntegrationTest extends DialogGuardBaseCopy {
 	public void testReplaceString_zeroLineIsRefused() throws Exception {
 		createTestFile("replace_zero.txt", "aaa\nbbb");
 
-		try {
-			coderServer.replaceString(PROJECT_NAME, "replace_zero.txt", "aaa", "AAA", "0", null, null);
-			assertTrue(false, "Should have refused line 0");
-		} catch (RuntimeException e) {
-			assertTrue(e.getMessage().contains("1-based"), "Should say lines are 1-based: " + e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> coderServer.replaceString(PROJECT_NAME, "replace_zero.txt", "aaa", "AAA", "0", null, null));
+		assertTrue(e.getMessage().contains("1-based"), "Should say lines are 1-based: " + e.getMessage());
 		assertEquals("aaa\nbbb", readFile("replace_zero.txt"), "The file must be untouched");
 	}
 
@@ -390,13 +367,9 @@ public class ServoyCoderServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@Test
 	public void testMoveResource_sourceNotFound() {
-		try {
-			coderServer.moveResource(PROJECT_NAME, "nonexistent.txt", "somewhere");
-			assertTrue(false, "Should have thrown for missing source");
-		} catch (RuntimeException e) {
-			assertTrue(e.getMessage().contains("does not exist") || e.getMessage().contains("not found"),
-					"Should mention not exist: " + e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> coderServer.moveResource(PROJECT_NAME, "nonexistent.txt", "somewhere"));
+		assertTrue(e.getMessage().contains("does not exist") || e.getMessage().contains("not found"),
+				"Should mention not exist: " + e.getMessage());
 	}
 
 	@Test

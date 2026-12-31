@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -106,12 +106,8 @@ public class McpServerFactoryTest {
 				.jsonMapper(new io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapperSupplier().get())
 				.mcpEndpoint("/test/no-ann").build();
 
-		try {
-			McpServerFactory.getInstance().createSyncServer(new NoAnnotationServer(), transport);
-			fail("Should throw IllegalArgumentException for missing @McpServer");
-		} catch (IllegalArgumentException e) {
-			assertTrue(e.getMessage().contains("missing @McpServer"));
-		}
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> McpServerFactory.getInstance().createSyncServer(new NoAnnotationServer(), transport));
+		assertTrue(e.getMessage().contains("missing @McpServer"));
 	}
 
 	@Test

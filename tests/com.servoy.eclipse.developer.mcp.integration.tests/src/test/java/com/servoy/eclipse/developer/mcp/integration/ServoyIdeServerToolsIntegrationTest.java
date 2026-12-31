@@ -20,8 +20,8 @@ import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
 
@@ -127,86 +127,44 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testReadProjectResource_missingProject()
 	{
-		try
-		{
-			server.readProjectResource("NonExistentProject_XYZ", "some/file.txt", null, null, null);
-			fail("Should throw RuntimeException for missing project");
-		}
-		catch (RuntimeException e)
-		{
-			assertNotNull(e.getMessage());
-			assertTrue(e.getMessage().contains("not found"));
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> server.readProjectResource("NonExistentProject_XYZ", "some/file.txt", null, null, null));
+		assertNotNull(e.getMessage());
+		assertTrue(e.getMessage().contains("not found"));
 	}
 
 	@Test
 	public void testFileSearch_nullText_throws()
 	{
-		try
-		{
-			McpToolResult.textOf(server.fileSearch(null, null, null));
-			fail("Should throw on null containingText");
-		}
-		catch (IllegalArgumentException e)
-		{
-			assertNotNull(e.getMessage());
-		}
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> McpToolResult.textOf(server.fileSearch(null, null, null)));
+		assertNotNull(e.getMessage());
 	}
 
 	@Test
 	public void testFileSearch_blankText_throws()
 	{
-		try
-		{
-			McpToolResult.textOf(server.fileSearch("   ", null, null));
-			fail("Should throw on blank containingText");
-		}
-		catch (IllegalArgumentException e)
-		{
-			assertNotNull(e.getMessage());
-		}
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> McpToolResult.textOf(server.fileSearch("   ", null, null)));
+		assertNotNull(e.getMessage());
 	}
 
 	@Test
 	public void testFileSearchRegExp_nullPattern_throws()
 	{
-		try
-		{
-			McpToolResult.textOf(server.fileSearchRegExp(null, null, null));
-			fail("Should throw on null pattern");
-		}
-		catch (IllegalArgumentException e)
-		{
-			assertNotNull(e.getMessage());
-		}
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> McpToolResult.textOf(server.fileSearchRegExp(null, null, null)));
+		assertNotNull(e.getMessage());
 	}
 
 	@Test
 	public void testSearchAndReplace_nullText_throws()
 	{
-		try
-		{
-			McpToolResult.textOf(server.searchAndReplace(null, "replacement", null));
-			fail("Should throw on null containingText");
-		}
-		catch (IllegalArgumentException e)
-		{
-			assertNotNull(e.getMessage());
-		}
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> McpToolResult.textOf(server.searchAndReplace(null, "replacement", null)));
+		assertNotNull(e.getMessage());
 	}
 
 	@Test
 	public void testSearchAndReplace_nullReplacement_throws()
 	{
-		try
-		{
-			McpToolResult.textOf(server.searchAndReplace("text", null, null));
-			fail("Should throw on null replacementText");
-		}
-		catch (IllegalArgumentException e)
-		{
-			assertNotNull(e.getMessage());
-		}
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> McpToolResult.textOf(server.searchAndReplace("text", null, null)));
+		assertNotNull(e.getMessage());
 	}
 
 	// --- getMarkdownOutline/getMarkdownSection error paths ---
@@ -214,30 +172,16 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testGetMarkdownOutline_missingProject()
 	{
-		try
-		{
-			server.getMarkdownOutline("NonExistentProject_XYZ", "README.md");
-			fail("Should throw for missing project");
-		}
-		catch (RuntimeException e)
-		{
-			assertNotNull(e.getMessage());
-			assertTrue(e.getMessage().contains("not found") || e.getMessage().contains("Project"));
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> server.getMarkdownOutline("NonExistentProject_XYZ", "README.md"));
+		assertNotNull(e.getMessage());
+		assertTrue(e.getMessage().contains("not found") || e.getMessage().contains("Project"));
 	}
 
 	@Test
 	public void testGetMarkdownSection_missingProject()
 	{
-		try
-		{
-			server.getMarkdownSection("NonExistentProject_XYZ", "README.md", "1", null);
-			fail("Should throw for missing project");
-		}
-		catch (RuntimeException e)
-		{
-			assertNotNull(e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> server.getMarkdownSection("NonExistentProject_XYZ", "README.md", "1", null));
+		assertNotNull(e.getMessage());
 	}
 
 	// --- getCompilationErrors ---
@@ -263,60 +207,33 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testReadFileContext_missingProject()
 	{
-		try
-		{
-			McpToolResult.textOf(server.readFileContext("NonExistentProject_XYZ", "some/file.js", "10", null));
-			fail("Should throw for missing project");
-		}
-		catch (RuntimeException e)
-		{
-			assertNotNull(e.getMessage());
-			assertTrue(e.getMessage().contains("not found"));
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> McpToolResult.textOf(server.readFileContext("NonExistentProject_XYZ", "some/file.js", "10", null)));
+		assertNotNull(e.getMessage());
+		assertTrue(e.getMessage().contains("not found"));
 	}
 
 	@Test
 	public void testReadFileContext_nullCenterLine_throws()
 	{
-		try
-		{
-			McpToolResult.textOf(server.readFileContext("SomeProject", "some/file.js", null, null));
-			fail("Should throw NullPointerException for null centerLine");
-		}
-		catch (NullPointerException | NumberFormatException e)
-		{
-			// expected
-		}
+		RuntimeException e = assertThrows(RuntimeException.class,
+			() -> McpToolResult.textOf(server.readFileContext("SomeProject", "some/file.js", null, null)));
+		assertTrue(e instanceof NullPointerException || e instanceof NumberFormatException, "null centerLine: " + e);
 	}
 
 	@Test
 	public void testGetFileOutline_missingProject()
 	{
-		try
-		{
-			McpToolResult.textOf(server.getFileOutline("NonExistentProject_XYZ", "some/file.js"));
-			fail("Should throw for missing project");
-		}
-		catch (RuntimeException e)
-		{
-			assertNotNull(e.getMessage());
-			assertTrue(e.getMessage().contains("not found"));
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> McpToolResult.textOf(server.getFileOutline("NonExistentProject_XYZ", "some/file.js")));
+		assertNotNull(e.getMessage());
+		assertTrue(e.getMessage().contains("not found"));
 	}
 
 	@Test
 	public void testReadFunction_missingProject()
 	{
-		try
-		{
-			server.readFunction("NonExistentProject_XYZ", "some/file.js", "myFunction");
-			fail("Should throw for missing project");
-		}
-		catch (RuntimeException e)
-		{
-			assertNotNull(e.getMessage());
-			assertTrue(e.getMessage().contains("not found"));
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> server.readFunction("NonExistentProject_XYZ", "some/file.js", "myFunction"));
+		assertNotNull(e.getMessage());
+		assertTrue(e.getMessage().contains("not found"));
 	}
 
 	// --- getFileInfo ---
@@ -335,15 +252,8 @@ public class ServoyIdeServerToolsIntegrationTest
 	@Test
 	public void testReadFileRanges_missingProject()
 	{
-		try
-		{
-			McpToolResult.textOf(server.readFileRanges("NonExistentProject_XYZ", "some/file.js", "1-10"));
-			fail("Should throw for missing project");
-		}
-		catch (RuntimeException e)
-		{
-			assertNotNull(e.getMessage());
-			assertTrue(e.getMessage().contains("not found"));
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> McpToolResult.textOf(server.readFileRanges("NonExistentProject_XYZ", "some/file.js", "1-10")));
+		assertNotNull(e.getMessage());
+		assertTrue(e.getMessage().contains("not found"));
 	}
 }

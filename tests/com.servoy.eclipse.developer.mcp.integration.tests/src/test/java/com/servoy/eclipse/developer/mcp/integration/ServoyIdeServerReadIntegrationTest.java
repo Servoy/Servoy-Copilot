@@ -19,6 +19,7 @@ package com.servoy.eclipse.developer.mcp.integration;
 import com.servoy.eclipse.developer.mcp.McpToolResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -134,13 +135,9 @@ public class ServoyIdeServerReadIntegrationTest extends TestUtilitiesClassCopy {
 
 	@Test
 	public void testGetSource_blankName_throws() {
-		try {
-			server.getSource("   ", null);
-			assertTrue(false, "Expected RuntimeException for blank name");
-		} catch (RuntimeException e) {
-			assertTrue(e.getMessage() != null && e.getMessage().contains("name"),
-					"Message should mention 'name' is required: " + e.getMessage());
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> server.getSource("   ", null));
+		assertTrue(e.getMessage() != null && e.getMessage().contains("name"),
+				"Message should mention 'name' is required: " + e.getMessage());
 	}
 
 	// -----------------------------------------------------------------------

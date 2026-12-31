@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import java.lang.reflect.Method;
 import java.util.HashMap;
@@ -132,33 +131,16 @@ public class ToolExecutorTest
 	@Test
 	public void testCall_unknownTool()
 	{
-		try
-		{
-			executor.call("unknown", new HashMap<>());
-			fail("Should throw for unknown tool");
-		}
-		catch (RuntimeException e)
-		{
-			assertTrue(e.getMessage().contains("Tool not found"));
-		}
+		RuntimeException e = assertThrows(RuntimeException.class, () -> executor.call("unknown", new HashMap<>()));
+		assertTrue(e.getMessage().contains("Tool not found"));
 	}
 
 	@Test
 	public void testCall_throwingTool()
 	{
-		try
-		{
-			executor.call("throwingTool", new HashMap<>()).get();
-			fail("Should throw");
-		}
-		catch (ExecutionException e)
-		{
-			assertNotNull(e.getCause());
-		}
-		catch (InterruptedException e)
-		{
-			fail("Unexpected interruption");
-		}
+		ExecutionException e = assertThrows(ExecutionException.class,
+			() -> executor.call("throwingTool", new HashMap<>()).get());
+		assertNotNull(e.getCause());
 	}
 
 	@Test
