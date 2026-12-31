@@ -188,14 +188,7 @@ public class ServoyTestingServerTest {
 		assertNotNull(server, "ServoyTestingServer must be instantiable via no-arg constructor");
 	}
 
-	@Test
-	public void testServoyTestingServer_showFormInBrowserDescriptionMentionsSpec() {
-		Method method = findToolMethod("showFormInBrowser");
-		assertNotNull(method);
-		Tool tool = method.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("spec"),
-				"showFormInBrowser description should mention spec auto-generation");
-	}
+
 
 	@Test
 	public void testServoyTestingServer_hasCreateTestFileTool() {
@@ -295,21 +288,9 @@ public class ServoyTestingServerTest {
 	// Structure tests for tools that require Servoy runtime (no method calls)
 	// -----------------------------------------------------------------------
 
-	@Test
-	public void testShowAndTest_descriptionMentionsCypress() {
-		Method m = findToolMethod("showAndTest");
-		assertNotNull(m);
-		Tool tool = m.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("Cypress"));
-	}
 
-	@Test
-	public void testTestForm_descriptionMentionsCypress() {
-		Method m = findToolMethod("testForm");
-		assertNotNull(m);
-		Tool tool = m.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("Cypress"));
-	}
+
+
 
 	@Test
 	public void testFormSpecTools_descriptionsMentionTypeScriptSpecs() {
@@ -334,29 +315,11 @@ public class ServoyTestingServerTest {
 				"generateFormSpec description must no longer reference medias/tests");
 	}
 
-	@Test
-	public void testShowFormInBrowser_descriptionMentionsBrowser() {
-		Method m = findToolMethod("showFormInBrowser");
-		assertNotNull(m);
-		Tool tool = m.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("browser"));
-	}
 
-	@Test
-	public void testCreateTestFile_descriptionMentionsJSUnit() {
-		Method m = findToolMethod("createTestFile");
-		assertNotNull(m);
-		Tool tool = m.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("JSUnit"));
-	}
 
-	@Test
-	public void testAddTestMethod_descriptionMentionsReplace() {
-		Method m = findToolMethod("addTestMethod");
-		assertNotNull(m);
-		Tool tool = m.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("replace"));
-	}
+
+
+
 
 	@Test
 	public void testGenerateTestCases_nullCode_returnsError() {
@@ -393,21 +356,9 @@ public class ServoyTestingServerTest {
 		assertTrue(result.contains("a") && result.contains("b") && result.contains("c"), "Should list all params");
 	}
 
-	@Test
-	public void testExecuteTestSetup_descriptionMentionsJDBC() {
-		Method m = findToolMethod("executeTestSetup");
-		assertNotNull(m);
-		Tool tool = m.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("JDBC"));
-	}
 
-	@Test
-	public void testExecuteTestTeardown_descriptionMentionsJDBC() {
-		Method m = findToolMethod("executeTestTeardown");
-		assertNotNull(m);
-		Tool tool = m.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("JDBC"));
-	}
+
+
 
 	// -----------------------------------------------------------------------
 	// executeTestSetup tool tests

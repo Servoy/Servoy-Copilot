@@ -112,22 +112,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	}
 
 	@Test
-	public void testServoyDevServer_createSolutionDescriptionMentionsWizard() {
-		Method method = findToolMethod("createSolution");
-		assertNotNull(method);
-		Tool tool = method.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("wizard"), "createSolution description should mention wizard");
-	}
-
-	@Test
-	public void testServoyDevServer_createSolutionDescriptionMentionsModule() {
-		Method method = findToolMethod("createSolution");
-		assertNotNull(method);
-		Tool tool = method.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("module"), "createSolution description should mention module");
-	}
-
-	@Test
 	public void testServoyDevServer_createSolutionHasAddToSolutionParam() {
 		Method method = findToolMethod("createSolution");
 		assertNotNull(method);

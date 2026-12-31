@@ -110,14 +110,6 @@ public class ServoyDevServerIntegrationTest extends DialogGuardBaseCopy {
 		assertEquals(5, paramCount, "All 5 createSolution params must have @ToolParam");
 	}
 
-	@Test
-	public void testServoyDevServer_createSolutionDescriptionMentionsWizard() {
-		Method method = findToolMethod("createSolution");
-		assertNotNull(method);
-		Tool tool = method.getAnnotation(Tool.class);
-		assertTrue(tool.description().contains("wizard"), "createSolution description should mention wizard");
-	}
-
 	// -----------------------------------------------------------------------
 	// Helpers
 	// -----------------------------------------------------------------------

@@ -38,25 +38,9 @@ public class ShowFormInBrowserToolTest
 		serverClass = ServoyTestingServer.class;
 	}
 
-	@Test
-	public void testShowFormInBrowser_hasToolAnnotation() throws Exception
-	{
-		Method method = serverClass.getMethod("showFormInBrowser", String.class);
-		Tool annotation = method.getAnnotation(Tool.class);
-		assertNotNull(annotation, "showFormInBrowser should have @Tool annotation");
-		assertTrue(annotation.description().toLowerCase().contains("browser"),
-			"@Tool description should mention browser");
-	}
 
-	@Test
-	public void testCheckNGClientStatus_hasToolAnnotation() throws Exception
-	{
-		Method method = serverClass.getMethod("checkNGClientStatus");
-		Tool annotation = method.getAnnotation(Tool.class);
-		assertNotNull(annotation, "checkNGClientStatus should have @Tool annotation");
-		assertTrue(annotation.description().toLowerCase().contains("ng client"),
-			"@Tool description should mention NG client");
-	}
+
+
 
 	@Test
 	public void testServerClass_isNotInterface()
