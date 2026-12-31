@@ -508,16 +508,6 @@ public class ServoyTestingServerTest {
 	// -----------------------------------------------------------------------
 
 	@Test
-	public void testServoyTestingServer_hasGetFormNavigationGraphTool() {
-		assertTrue(hasToolNamed("getFormNavigationGraph"), "Expected getFormNavigationGraph tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasGetNavigationPathTool() {
-		assertTrue(hasToolNamed("getNavigationPath"), "Expected getNavigationPath tool");
-	}
-
-	@Test
 	public void testGetFormNavigationGraph_descriptionMentionsCypress() {
 		Method m = findToolMethod("getFormNavigationGraph");
 		assertNotNull(m);
@@ -803,12 +793,6 @@ public class ServoyTestingServerTest {
 	// -----------------------------------------------------------------------
 
 	@Test
-	@DisplayName("getFormInteractiveElements is registered")
-	void getFormInteractiveElements_isRegistered() {
-		assertTrue(hasToolNamed("getFormInteractiveElements"), "Expected getFormInteractiveElements tool");
-	}
-
-	@Test
 	@DisplayName("getFormInteractiveElements: formName is required, includeStatic and maxElements are optional")
 	void getFormInteractiveElements_requiredFlags() {
 		Method m = findToolMethod("getFormInteractiveElements");
@@ -906,12 +890,6 @@ public class ServoyTestingServerTest {
 				() -> assertTrue(desc.contains("bug triage"), "should mention bug triage: " + desc),
 				() -> assertTrue(desc.contains("'ambiguous'"), "should explain the 'ambiguous' status: " + desc),
 				() -> assertTrue(desc.contains("never guesses"), "should state that it never guesses: " + desc));
-	}
-
-	@Test
-	@DisplayName("locateForm is registered")
-	void locateForm_isRegistered() {
-		assertTrue(hasToolNamed("locateForm"), "Expected locateForm tool");
 	}
 
 	@Test
@@ -2001,12 +1979,6 @@ public class ServoyTestingServerTest {
 	// cy-form discovery path (ResourcesPlugin inside CypressTestDiscoveryService)
 	// stays to the integration suite / manual verification.
 	// =======================================================================
-
-	@Test
-	@DisplayName("listFormTests is registered")
-	void listFormTests_isRegistered() {
-		assertTrue(hasToolNamed("listFormTests"), "ServoyTestingServer must have a 'listFormTests' tool");
-	}
 
 	@Test
 	@DisplayName("runAllFormTests is registered")

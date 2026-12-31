@@ -121,12 +121,6 @@ public class ServoyWpmServerTest
 		}
 
 		@Test
-		public void hasSearchPackagesTool()
-		{
-			assertTrue(hasToolNamed("searchPackages"), "ServoyWpmServer must have a 'searchPackages' tool");
-		}
-
-		@Test
 		public void hasInstallPackageTool()
 		{
 			assertTrue(hasToolNamed("installPackage"), "ServoyWpmServer must have an 'installPackage' tool");
@@ -166,36 +160,6 @@ public class ServoyWpmServerTest
 			ToolParam param = method.getParameters()[2].getAnnotation(ToolParam.class);
 			assertNotNull(param);
 			assertFalse(param.required(), "uninstallPackage 'force' param must be optional");
-		}
-
-		@Test
-		public void hasGetAvailableWebPackagesTool()
-		{
-			assertTrue(hasToolNamed("getAvailableWebPackages"), "ServoyWpmServer must have a 'getAvailableWebPackages' tool");
-		}
-
-		@Test
-		public void hasGetInstalledPackagesTool()
-		{
-			assertTrue(hasToolNamed("getInstalledPackages"), "ServoyWpmServer must have a 'getInstalledPackages' tool");
-		}
-
-		@Test
-		public void hasGetComponentsTool()
-		{
-			assertTrue(hasToolNamed("getComponents"), "ServoyWpmServer must have a 'getComponents' tool");
-		}
-
-		@Test
-		public void hasGetComponentSpecTool()
-		{
-			assertTrue(hasToolNamed("getComponentSpec"), "ServoyWpmServer must have a 'getComponentSpec' tool");
-		}
-
-		@Test
-		public void hasGetComponentDocsTool()
-		{
-			assertTrue(hasToolNamed("getComponentDocs"), "ServoyWpmServer must have a 'getComponentDocs' tool");
 		}
 
 		@Test

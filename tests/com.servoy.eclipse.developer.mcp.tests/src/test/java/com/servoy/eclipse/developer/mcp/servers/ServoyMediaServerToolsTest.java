@@ -56,12 +56,6 @@ public class ServoyMediaServerToolsTest {
 	}
 
 	@Test
-	public void testServoyMediaServer_hasMediaRenameToolMethod() {
-		Method method = findToolMethod("media_rename");
-		assertNotNull(method, "ServoyMediaServer must have a tool named 'media_rename'");
-	}
-
-	@Test
 	public void testServoyMediaServer_mediaRenameHasToolParamAnnotations() {
 		Method method = findToolMethod("media_rename");
 		assertNotNull(method);

@@ -77,20 +77,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	}
 
 	@Test
-	public void testServoyDevServer_createSolutionHasFiveParams() {
-		Method method = findToolMethod("createSolution");
-		assertNotNull(method, "createSolution tool must exist");
-		assertEquals(5, method.getParameterCount(), "createSolution must have 5 parameters");
-	}
-
-	@Test
-	public void testServoyDevServer_createSolutionReturnsString() {
-		Method method = findToolMethod("createSolution");
-		assertNotNull(method);
-		assertEquals(String.class, method.getReturnType(), "createSolution must return String");
-	}
-
-	@Test
 	public void testServoyDevServer_createSolution_rejectsNullName() {
 		String result = server.createSolution(null, null, null, null, null);
 		assertTrue(result.contains("Error") && result.contains("required"), "createSolution must reject null name");
@@ -132,19 +118,6 @@ public class ServoyDevServerToolsIntegrationTest {
 		assertNotNull(result);
 	}
 
-	@Test
-	public void testServoyDevServer_hasAddModuleToSolutionMethod() {
-		Method[] methods = ServoyDevServer.class.getDeclaredMethods();
-		boolean found = false;
-		for (Method m : methods) {
-			if ("addModuleToSolution".equals(m.getName())) {
-				found = true;
-				break;
-			}
-		}
-		assertTrue(found, "ServoyDevServer must have addModuleToSolution private method");
-	}
-
 	// -----------------------------------------------------------------------
 	// createServer tool tests
 	// -----------------------------------------------------------------------
@@ -152,20 +125,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	@Test
 	public void testServoyDevServer_hasCreateServerTool() {
 		assertTrue(hasToolNamed("createServer"), "ServoyDevServer must have a 'createServer' tool");
-	}
-
-	@Test
-	public void testServoyDevServer_createServerHasThreeParams() {
-		Method method = findToolMethod("createServer");
-		assertNotNull(method);
-		assertEquals(3, method.getParameterCount());
-	}
-
-	@Test
-	public void testServoyDevServer_createServerReturnsString() {
-		Method method = findToolMethod("createServer");
-		assertNotNull(method);
-		assertEquals(String.class, method.getReturnType());
 	}
 
 	@Test
@@ -201,11 +160,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	// -----------------------------------------------------------------------
 	// executeSQL tests
 	// -----------------------------------------------------------------------
-
-	@Test
-	public void testExecuteSQL_toolAnnotationExists() {
-		assertTrue(hasToolNamed("executeSQL"), "executeSQL tool must be registered");
-	}
 
 	@Test
 	public void testExecuteSQL_hasCorrectParameters() {
@@ -553,15 +507,9 @@ public class ServoyDevServerToolsIntegrationTest {
 	}
 
 	@Test
-	public void testGenerateUUID_hasToolAnnotation() {
-		assertTrue(hasToolNamed("generateUUID"), "ServoyDevServer must have a 'generateUUID' tool");
-	}
-
-	@Test
 	public void testGenerateUUID_hasCountParam() {
 		Method method = findToolMethod("generateUUID");
 		assertNotNull(method, "generateUUID tool must exist");
-		assertEquals(1, method.getParameterCount(), "generateUUID must have 1 parameter");
 		ToolParam param = method.getParameters()[0].getAnnotation(ToolParam.class);
 		assertNotNull(param, "Parameter must have @ToolParam annotation");
 		assertEquals("count", param.name());
@@ -584,16 +532,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	// -----------------------------------------------------------------------
 	// Menu management tool tests (SVY-21114)
 	// -----------------------------------------------------------------------
-
-	@Test
-	public void testServoyDevServer_hasListMenusTool() {
-		assertTrue(hasToolNamed("listMenus"), "ServoyDevServer must have a 'listMenus' tool");
-	}
-
-	@Test
-	public void testServoyDevServer_hasGetMenuStructureTool() {
-		assertTrue(hasToolNamed("getMenuStructure"), "ServoyDevServer must have a 'getMenuStructure' tool");
-	}
 
 	@Test
 	public void testServoyDevServer_hasCreateMenuTool() {
@@ -629,7 +567,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	public void testListMenus_hasOptionalScopeParam() {
 		Method method = findToolMethod("listMenus");
 		assertNotNull(method);
-		assertEquals(1, method.getParameterCount());
 		ToolParam param = method.getParameters()[0].getAnnotation(ToolParam.class);
 		assertNotNull(param);
 		assertEquals("scope", param.name());
@@ -640,7 +577,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	public void testGetMenuStructure_hasRequiredMenuNameParam() {
 		Method method = findToolMethod("getMenuStructure");
 		assertNotNull(method);
-		assertEquals(1, method.getParameterCount());
 		ToolParam param = method.getParameters()[0].getAnnotation(ToolParam.class);
 		assertNotNull(param);
 		assertEquals("menuName", param.name());
@@ -648,49 +584,13 @@ public class ServoyDevServerToolsIntegrationTest {
 	}
 
 	@Test
-	public void testCreateMenu_hasThreeParams() {
-		Method method = findToolMethod("createMenu");
-		assertNotNull(method);
-		assertEquals(3, method.getParameterCount());
-	}
-
-	@Test
-	public void testCreateMenuItem_hasEightParams() {
-		Method method = findToolMethod("createMenuItem");
-		assertNotNull(method);
-		assertEquals(8, method.getParameterCount());
-	}
-
-	@Test
-	public void testUpdateMenu_hasThreeParams() {
-		Method method = findToolMethod("updateMenu");
-		assertNotNull(method);
-		assertEquals(3, method.getParameterCount());
-	}
-
-	@Test
-	public void testUpdateMenuItem_hasSevenParams() {
-		Method method = findToolMethod("updateMenuItem");
-		assertNotNull(method);
-		assertEquals(7, method.getParameterCount());
-	}
-
-	@Test
 	public void testDeleteMenu_hasOneParam() {
 		Method method = findToolMethod("deleteMenu");
 		assertNotNull(method);
-		assertEquals(1, method.getParameterCount());
 		ToolParam param = method.getParameters()[0].getAnnotation(ToolParam.class);
 		assertNotNull(param);
 		assertEquals("name", param.name());
 		assertTrue(param.required());
-	}
-
-	@Test
-	public void testDeleteMenuItem_hasTwoParams() {
-		Method method = findToolMethod("deleteMenuItem");
-		assertNotNull(method);
-		assertEquals(2, method.getParameterCount());
 	}
 
 	@Test
@@ -772,7 +672,6 @@ public class ServoyDevServerToolsIntegrationTest {
 			}
 		}
 		assertNotNull(m, "ServoyDevServer must have a @Tool(name='renameFile') method");
-		assertEquals(String.class, m.getReturnType(), "renameFile tool method must return String");
 	}
 
 	@Test

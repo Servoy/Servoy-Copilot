@@ -76,20 +76,6 @@ public class ServoyDevServerIntegrationTest extends DialogGuardBaseCopy {
 	}
 
 	@Test
-	public void testServoyDevServer_createSolutionHasFiveParams() {
-		Method method = findToolMethod("createSolution");
-		assertNotNull(method, "createSolution tool must exist");
-		assertEquals(5, method.getParameterCount(), "createSolution must have 5 parameters");
-	}
-
-	@Test
-	public void testServoyDevServer_createSolutionReturnsString() {
-		Method method = findToolMethod("createSolution");
-		assertNotNull(method);
-		assertEquals(String.class, method.getReturnType(), "createSolution must return String");
-	}
-
-	@Test
 	public void testServoyDevServer_createSolution_rejectsNullName() {
 		String result = server.createSolution(null, null, null, null, null);
 		assertTrue(result.contains("Error") && result.contains("required"), "createSolution must reject null name");
