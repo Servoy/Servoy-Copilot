@@ -36,11 +36,10 @@ import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.opencode.tomcat.FileCall.Reply;
 
@@ -66,25 +65,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * @since 2026.06
  */
 class OpencodeChatServletStaticTest {
-	private Path distRoot;
-
-	@BeforeEach
-	void createDist() throws IOException {
-		distRoot = Files.createTempDirectory("opencode-dist-");
-	}
-
-	@AfterEach
-	void cleanupDist() throws IOException {
-		if (distRoot != null) {
-			Files.walk(distRoot).sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
-				try {
-					Files.deleteIfExists(p);
-				} catch (IOException ignored) {
-					// best effort temp cleanup
-				}
-			});
-		}
-	}
+	@TempDir
+	Path distRoot;
 
 	/** Writes a file under {@code /webui-dist/<rel>} and returns its path. */
 	private File writeAsset(String rel, byte[] content) throws IOException {

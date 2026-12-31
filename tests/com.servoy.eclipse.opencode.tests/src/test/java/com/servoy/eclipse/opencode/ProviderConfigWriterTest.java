@@ -334,13 +334,9 @@ class ProviderConfigWriterTest {
 				"  \"mcp\": {}\n" + //$NON-NLS-1$
 				"}\n"; //$NON-NLS-1$
 		Files.writeString(configFile, existing, StandardCharsets.UTF_8);
+		// an old modification time: a rewrite would change it, with no need to wait for the clock to move
+		Files.setLastModifiedTime(configFile, java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(60)));
 		long modifiedBefore = Files.getLastModifiedTime(configFile).toMillis();
-
-		try {
-			Thread.sleep(50);
-		} catch (InterruptedException ie) {
-			Thread.currentThread().interrupt();
-		}
 
 		ProviderConfigWriter.mergeProviderConfig(configFile);
 

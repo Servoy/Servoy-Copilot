@@ -34,6 +34,7 @@ import org.eclipse.swt.widgets.Display;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
@@ -391,19 +392,15 @@ public class ServoyMediaServerInstallTokensIntegrationTest extends TestUtilities
 	}
 
 	@Test
-	public void testInstall_sourcePathOutsideWorkspace_returnsError_noMediaCreated() throws Exception {
+	public void testInstall_sourcePathOutsideWorkspace_returnsError_noMediaCreated(@TempDir Path dir) throws Exception {
 		String fileName = "tokens_outside_" + System.currentTimeMillis() + ".css";
-		Path outside = Files.createTempFile("svy21615-outside-", ".css");
-		try {
-			Files.write(outside, ":root { --o: 1px; }".getBytes(StandardCharsets.UTF_8));
+		Path outside = dir.resolve("svy21615-outside.css");
+		Files.write(outside, ":root { --o: 1px; }".getBytes(StandardCharsets.UTF_8));
 
-			String result = mediaServer.installDesignTokens(null, fileName, outside.toString());
+		String result = mediaServer.installDesignTokens(null, fileName, outside.toString());
 
-			assertTrue(result.startsWith("Error: sourcePath must be inside the workspace"), result);
-			assertNull(activeProject.getEditingSolution().getMedia(fileName), "no media on error");
-		} finally {
-			Files.deleteIfExists(outside);
-		}
+		assertTrue(result.startsWith("Error: sourcePath must be inside the workspace"), result);
+		assertNull(activeProject.getEditingSolution().getMedia(fileName), "no media on error");
 	}
 
 	@Test

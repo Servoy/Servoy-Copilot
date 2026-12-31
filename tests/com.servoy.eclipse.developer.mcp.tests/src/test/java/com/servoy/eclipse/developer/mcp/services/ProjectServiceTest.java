@@ -35,6 +35,7 @@ import org.eclipse.core.resources.IWorkspaceRoot;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.developer.mcp.services.ProjectService;
 
@@ -469,9 +470,8 @@ class ProjectServiceTest {
 
 		@Test
 		@DisplayName("a file path (not a directory) yields a not-a-directory error")
-		void pathIsAFile() throws Exception {
-			java.io.File tmp = java.io.File.createTempFile("projsvc", ".tmp");
-			tmp.deleteOnExit();
+		void pathIsAFile(@TempDir java.nio.file.Path dir) throws Exception {
+			java.io.File tmp = java.nio.file.Files.createFile(dir.resolve("projsvc.tmp")).toFile();
 			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 
 			String out = serviceWith(root).openProject(tmp.getAbsolutePath());

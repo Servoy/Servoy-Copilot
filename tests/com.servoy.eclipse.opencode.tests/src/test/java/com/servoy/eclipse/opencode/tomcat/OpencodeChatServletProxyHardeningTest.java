@@ -261,7 +261,6 @@ class OpencodeChatServletProxyHardeningTest {
 	void blockedNeverReachUpstream(String pathInfo) throws Exception {
 		Reply r = call("GET", pathInfo, evilHeaders(), "directory=" + EVIL, null);
 		Reply post = call("POST", pathInfo, evilHeaders(), null, "{}");
-		Thread.sleep(150);
 		assertAll(() -> assertEquals(403, r.status), () -> assertEquals(403, post.status),
 				() -> assertEquals("{\"error\":\"forbidden\"}", r.body()), () -> assertEquals(0, seen.size()));
 	}

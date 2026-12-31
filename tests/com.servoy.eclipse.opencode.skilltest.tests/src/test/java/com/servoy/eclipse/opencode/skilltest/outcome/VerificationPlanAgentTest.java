@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Unit tests for {@link VerificationPlanAgent} - the prompt building and plan
@@ -59,9 +60,8 @@ class VerificationPlanAgentTest {
 
 	@Test
 	@DisplayName("prompt embeds the builder's real prompt and the run's changed artifacts from the export")
-	void promptEmbedsRealRun() throws Exception {
-		java.io.File export = java.io.File.createTempFile("vpa-export", ".json");
-		export.deleteOnExit();
+	void promptEmbedsRealRun(@TempDir java.nio.file.Path dir) throws Exception {
+		java.io.File export = dir.resolve("vpa-export.json").toFile();
 		String json = """
 				{ "messages": [
 				  { "role": "user", "parts": [ { "type": "text", "text": "Create a database value list named customerNames based on db:/example_data/customers." } ] },

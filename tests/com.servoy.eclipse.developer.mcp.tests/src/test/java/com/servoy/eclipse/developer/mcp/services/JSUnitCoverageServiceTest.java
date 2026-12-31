@@ -9,32 +9,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.developer.mcp.services.JSUnitCoverageService;
 
 public class JSUnitCoverageServiceTest {
 	private JSUnitCoverageService service;
-	private Path tempDir;
+	@TempDir
+	Path tempDir;
 
 	@BeforeEach
 	public void setUp() throws Exception {
 		service = new JSUnitCoverageService();
-		tempDir = Files.createTempDirectory("coverageTest");
-	}
-
-	@AfterEach
-	public void tearDown() throws Exception {
-		if (tempDir != null && Files.exists(tempDir)) {
-			Files.walk(tempDir).sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
-				try {
-					Files.deleteIfExists(p);
-				} catch (Exception e) {
-				}
-			});
-		}
 	}
 
 	private Path writeCoverageJson(String content) throws IOException {

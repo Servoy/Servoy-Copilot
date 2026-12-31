@@ -5,17 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.developer.mcp.servers.ServoyTestingServer;
 
@@ -27,31 +23,12 @@ import com.servoy.eclipse.developer.mcp.servers.ServoyTestingServer;
 public class DiscoverCypressHelpersTest {
 
 	private ServoyTestingServer server;
-	private Path tempDir;
+	@TempDir
+	Path tempDir;
 
 	@BeforeEach
 	public void setUp() throws Exception {
 		server = new ServoyTestingServer();
-		tempDir = Files.createTempDirectory("discover-helpers-test");
-	}
-
-	@AfterEach
-	public void tearDown() throws Exception {
-		if (tempDir != null && Files.exists(tempDir)) {
-			Files.walkFileTree(tempDir, new SimpleFileVisitor<Path>() {
-				@Override
-				public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-					Files.delete(file);
-					return FileVisitResult.CONTINUE;
-				}
-
-				@Override
-				public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
-					Files.delete(dir);
-					return FileVisitResult.CONTINUE;
-				}
-			});
-		}
 	}
 
 	private String invoke(Path supportDir) throws Exception {

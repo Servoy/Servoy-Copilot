@@ -11,44 +11,13 @@ import java.nio.file.Path;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.revwalk.RevCommit;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class GitServiceInitTest
 {
-	private Path tempDir;
-
-	@BeforeEach
-	public void setUp() throws Exception
-	{
-		tempDir = Files.createTempDirectory("git-init-test");
-	}
-
-	@AfterEach
-	public void tearDown() throws Exception
-	{
-		if (tempDir != null)
-		{
-			deleteRecursive(tempDir.toFile());
-		}
-	}
-
-	private void deleteRecursive(File file)
-	{
-		if (file.isDirectory())
-		{
-			File[] children = file.listFiles();
-			if (children != null)
-			{
-				for (File child : children)
-				{
-					deleteRecursive(child);
-				}
-			}
-		}
-		file.delete();
-	}
+	@TempDir
+	Path tempDir;
 
 	@Test
 	public void initCreatesRepoWithGitignoreAndCommit() throws Exception

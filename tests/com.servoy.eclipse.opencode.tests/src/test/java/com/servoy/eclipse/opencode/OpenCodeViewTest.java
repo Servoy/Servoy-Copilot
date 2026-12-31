@@ -34,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.ui.browser.IBrowser;
 
@@ -142,16 +143,12 @@ class OpenCodeViewTest {
 
 		@Test
 		@DisplayName("configured when a valid key and an existing skills-zip file are both present")
-		void configuredWhenBothPresent() throws Exception {
-			java.nio.file.Path zip = java.nio.file.Files.createTempFile("skills-", ".zip");
-			try {
-				System.setProperty(ProviderConfigWriter.ENV_API_KEY, "test-key");
-				System.setProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY, zip.toString());
-				assertTrue(isServoyAiConfigured(),
-						"a non-blank key plus an existing skills-zip file should satisfy the gate");
-			} finally {
-				java.nio.file.Files.deleteIfExists(zip);
-			}
+		void configuredWhenBothPresent(@TempDir java.nio.file.Path dir) throws Exception {
+			java.nio.file.Path zip = java.nio.file.Files.createFile(dir.resolve("skills.zip"));
+			System.setProperty(ProviderConfigWriter.ENV_API_KEY, "test-key");
+			System.setProperty(SkillsZipExtractor.SKILLS_ZIP_PROPERTY, zip.toString());
+			assertTrue(isServoyAiConfigured(),
+					"a non-blank key plus an existing skills-zip file should satisfy the gate");
 		}
 	}
 

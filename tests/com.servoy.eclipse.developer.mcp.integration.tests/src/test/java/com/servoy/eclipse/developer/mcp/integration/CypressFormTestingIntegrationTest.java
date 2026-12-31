@@ -158,14 +158,14 @@ public class CypressFormTestingIntegrationTest extends AbstractTitaniumIntegrati
 			specGenerator.generateSpec(TEST_FORM);
 
 		Path cySpec = specGenerator.getSpecFilePath(TEST_FORM, TEST_SOLUTION);
+		// an old modification time: a regeneration would change it, with no need to wait for the clock to move
+		Files.setLastModifiedTime(cySpec, java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(60)));
 		long firstModified = Files.getLastModifiedTime(cySpec).toMillis();
 
-
 		testingServer.showFormInBrowser(TEST_FORM, false);
-		Thread.sleep(1100);
 		long secondModified = Files.getLastModifiedTime(cySpec).toMillis();
 
-		assertTrue(firstModified == secondModified, "Spec file should not be regenerated if it already exists");
+		assertEquals(firstModified, secondModified, "Spec file should not be regenerated if it already exists");
 	}
 
 	// -----------------------------------------------------------------------

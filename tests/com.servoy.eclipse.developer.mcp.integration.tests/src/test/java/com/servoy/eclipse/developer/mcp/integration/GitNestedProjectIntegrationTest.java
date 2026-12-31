@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +40,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.developer.mcp.integration.utils.DialogGuardBaseCopy;
 import com.servoy.eclipse.developer.mcp.integration.utils.TestUtilitiesClassCopy;
@@ -75,6 +75,8 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 	private ServoyGitServer gitServer;
 	private IProject project;
 	private Repository repository;
+	@TempDir
+	Path tempRoot;
 	private Path repoRoot;
 	private Path projectDir;
 
@@ -87,7 +89,7 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 		// A repository root OUTSIDE the workspace, with the project nested under bundles/ - so the
 		// mapping has a real prefix instead of the empty one a project-at-the-root produces.
 		// toRealPath: on macOS the temp folder is under the symlink /var -> /private/var, and EGit compares the real path
-		repoRoot = Files.createTempDirectory("svy21303-nested-repo").toRealPath();
+		repoRoot = tempRoot.toRealPath();
 		projectDir = repoRoot.resolve(PREFIX);
 		Files.createDirectories(projectDir);
 
@@ -145,14 +147,6 @@ public class GitNestedProjectIntegrationTest extends DialogGuardBaseCopy
 				}
 			}
 		}
-		if (repoRoot != null) deleteRecursively(repoRoot.toFile());
-	}
-
-	private static void deleteRecursively(File file)
-	{
-		File[] children = file.listFiles();
-		if (children != null) for (File child : children) deleteRecursively(child);
-		file.delete();
 	}
 
 	/** The whole point of this class: the mapping must report a non-empty prefix. */

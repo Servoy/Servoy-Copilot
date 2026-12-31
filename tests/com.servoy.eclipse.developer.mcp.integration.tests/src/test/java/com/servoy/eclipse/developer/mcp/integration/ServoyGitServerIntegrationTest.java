@@ -25,12 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
-import java.util.stream.Stream;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
@@ -48,6 +45,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.developer.mcp.integration.utils.DialogGuardBaseCopy;
 import com.servoy.eclipse.developer.mcp.integration.utils.TestUtilitiesClassCopy;
@@ -61,7 +59,8 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 	private ServoyGitServer gitServer;
 	private IProject project;
 	private Repository repository;
-	private Path tempRoot;
+	@TempDir
+	Path tempRoot;
 
 	@BeforeAll
 	public static void deleteProjectsBeforeClass() throws Exception
@@ -72,12 +71,11 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 
 	@BeforeEach
 	public void setUp() throws Exception {
-		// The project lives OUTSIDE the workspace root, in its own temp folder. Under the workspace
+		// The project lives OUTSIDE the workspace root, in its own temp folder (the @TempDir, removed by JUnit after the tearDown). Under the workspace
 		// root it would sit inside the working tree of the workspace-root repository ("data") that
 		// other integration classes leave behind (GitService.initRepository), and EGit could then
 		// map the project to that repo instead of the nested one created below - making status,
 		// untracked-file, stage-patch and repo-list results depend on timing and test order.
-		tempRoot = Files.createTempDirectory("git_server_suite_");
 		Path projectDirPath = Files.createDirectory(tempRoot.resolve(PROJECT_NAME));
 
 		ResourcesPlugin.getWorkspace().run((IWorkspaceRunnable) monitor -> {
@@ -137,21 +135,6 @@ public class ServoyGitServerIntegrationTest extends DialogGuardBaseCopy {
 					}
 					Thread.sleep(500);
 				}
-			}
-		}
-		deleteRecursively(tempRoot);
-		tempRoot = null;
-	}
-
-	private static void deleteRecursively(Path root) throws IOException {
-		if (root == null || !Files.exists(root)) {
-			return;
-		}
-		try (Stream<Path> walk = Files.walk(root)) {
-			for (Path p : (Iterable<Path>) walk.sorted(Comparator.reverseOrder())::iterator) {
-				// git object files are read-only on Windows
-				p.toFile().setWritable(true);
-				Files.deleteIfExists(p);
 			}
 		}
 	}
