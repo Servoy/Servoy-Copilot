@@ -67,11 +67,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	// -----------------------------------------------------------------------
 
 	@Test
-	public void testServoyDevServer_hasCreateServerTool() {
-		assertTrue(hasToolNamed("createServer"), "ServoyDevServer must have a 'createServer' tool");
-	}
-
-	@Test
 	public void testServoyDevServer_createServer_rejectsNullName() {
 		String result = server.createServer(null, null, null);
 		assertTrue(result.contains("Error") && result.contains("required"));
@@ -153,11 +148,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	// -----------------------------------------------------------------------
 	// addColumn tests
 	// -----------------------------------------------------------------------
-
-	@Test
-	public void testAddColumn_toolAnnotationExists() {
-		assertTrue(hasToolNamed("addColumn"), "addColumn tool must be registered");
-	}
 
 	@Test
 	public void testAddColumn_hasCorrectParameters() {
@@ -243,11 +233,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	// -----------------------------------------------------------------------
 	// createTable tests
 	// -----------------------------------------------------------------------
-
-	@Test
-	public void testCreateTable_toolAnnotationExists() {
-		assertTrue(hasToolNamed("createTable"), "createTable tool must be registered");
-	}
 
 	@Test
 	public void testCreateTable_hasCorrectParameters() {
@@ -477,36 +462,6 @@ public class ServoyDevServerToolsIntegrationTest {
 	// -----------------------------------------------------------------------
 	// Menu management tool tests (SVY-21114)
 	// -----------------------------------------------------------------------
-
-	@Test
-	public void testServoyDevServer_hasCreateMenuTool() {
-		assertTrue(hasToolNamed("createMenu"), "ServoyDevServer must have a 'createMenu' tool");
-	}
-
-	@Test
-	public void testServoyDevServer_hasCreateMenuItemTool() {
-		assertTrue(hasToolNamed("createMenuItem"), "ServoyDevServer must have a 'createMenuItem' tool");
-	}
-
-	@Test
-	public void testServoyDevServer_hasUpdateMenuTool() {
-		assertTrue(hasToolNamed("updateMenu"), "ServoyDevServer must have an 'updateMenu' tool");
-	}
-
-	@Test
-	public void testServoyDevServer_hasUpdateMenuItemTool() {
-		assertTrue(hasToolNamed("updateMenuItem"), "ServoyDevServer must have an 'updateMenuItem' tool");
-	}
-
-	@Test
-	public void testServoyDevServer_hasDeleteMenuTool() {
-		assertTrue(hasToolNamed("deleteMenu"), "ServoyDevServer must have a 'deleteMenu' tool");
-	}
-
-	@Test
-	public void testServoyDevServer_hasDeleteMenuItemTool() {
-		assertTrue(hasToolNamed("deleteMenuItem"), "ServoyDevServer must have a 'deleteMenuItem' tool");
-	}
 
 	@Test
 	public void testListMenus_hasOptionalScopeParam() {

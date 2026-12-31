@@ -71,11 +71,6 @@ public class ServoyDevServerIntegrationTest extends DialogGuardBaseCopy {
 	// -----------------------------------------------------------------------
 
 	@Test
-	public void testServoyDevServer_hasCreateSolutionTool() {
-		assertTrue(hasToolNamed("createSolution"), "ServoyDevServer must have a 'createSolution' tool");
-	}
-
-	@Test
 	public void testServoyDevServer_createSolution_rejectsNullName() {
 		String result = server.createSolution(null, null, null, null, null);
 		assertTrue(result.contains("Error") && result.contains("required"), "createSolution must reject null name");

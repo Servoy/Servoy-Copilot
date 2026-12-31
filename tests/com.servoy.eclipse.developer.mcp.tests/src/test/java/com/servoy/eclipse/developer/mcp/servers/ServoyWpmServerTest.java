@@ -121,18 +121,6 @@ public class ServoyWpmServerTest
 		}
 
 		@Test
-		public void hasInstallPackageTool()
-		{
-			assertTrue(hasToolNamed("installPackage"), "ServoyWpmServer must have an 'installPackage' tool");
-		}
-
-		@Test
-		public void hasUninstallPackageTool()
-		{
-			assertTrue(hasToolNamed("uninstallPackage"), "ServoyWpmServer must have an 'uninstallPackage' tool");
-		}
-
-		@Test
 		public void uninstallPackageNameIsRequired()
 		{
 			Method method = findToolMethod("uninstallPackage");

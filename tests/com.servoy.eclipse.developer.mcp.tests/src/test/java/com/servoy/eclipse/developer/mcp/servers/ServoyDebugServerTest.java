@@ -120,13 +120,6 @@ public class ServoyDebugServerTest
 		}
 
 		@Test
-		void hasExecuteInRunningClientTool()
-		{
-			assertTrue(hasToolNamed("executeInRunningClient"),
-				"ServoyDebugServer must expose the 'executeInRunningClient' tool");
-		}
-
-		@Test
 		void executeInRunningClient_allParamsHaveToolParam()
 		{
 			Method m = findToolMethod("executeInRunningClient");

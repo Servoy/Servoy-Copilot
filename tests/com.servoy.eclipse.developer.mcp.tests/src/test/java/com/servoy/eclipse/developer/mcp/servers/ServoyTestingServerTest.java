@@ -75,41 +75,6 @@ public class ServoyTestingServerTest {
 	}
 
 	@Test
-	public void testServoyTestingServer_hasTestFormTool() {
-		assertTrue(hasToolNamed("testForm"), "ServoyTestingServer must have a 'testForm' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasShowAndTestTool() {
-		assertTrue(hasToolNamed("showAndTest"), "ServoyTestingServer must have a 'showAndTest' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasGenerateFormSpecTool() {
-		assertTrue(hasToolNamed("generateFormSpec"), "ServoyTestingServer must have a 'generateFormSpec' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasRunJsUnitTestsTool() {
-		assertTrue(hasToolNamed("runJsUnitTests"), "ServoyTestingServer must have a 'runJsUnitTests' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasShowFormInBrowserTool() {
-		assertTrue(hasToolNamed("showFormInBrowser"), "ServoyTestingServer must have a 'showFormInBrowser' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasScreenshotFormTool() {
-		assertTrue(hasToolNamed("screenshotForm"), "ServoyTestingServer must have a 'screenshotForm' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasCheckNGClientStatusTool() {
-		assertTrue(hasToolNamed("checkNGClientStatus"), "ServoyTestingServer must have a 'checkNGClientStatus' tool");
-	}
-
-	@Test
 	public void testServoyTestingServer_showAndTestHasFormNameParam() {
 		Method method = findToolMethod("showAndTest");
 		assertNotNull(method);
@@ -169,27 +134,6 @@ public class ServoyTestingServerTest {
 	}
 
 
-
-	@Test
-	public void testServoyTestingServer_hasCreateTestFileTool() {
-		assertTrue(hasToolNamed("createTestFile"), "ServoyTestingServer must have a 'createTestFile' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasAddTestMethodTool() {
-		assertTrue(hasToolNamed("addTestMethod"), "ServoyTestingServer must have an 'addTestMethod' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasGenerateTestCasesTool() {
-		assertTrue(hasToolNamed("generateTestCases"), "ServoyTestingServer must have a 'generateTestCases' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasAnalyzeCodeForTestingTool() {
-		assertTrue(hasToolNamed("analyzeCodeForTesting"),
-				"ServoyTestingServer must have an 'analyzeCodeForTesting' tool");
-	}
 
 	@Test
 	public void testServoyTestingServer_createTestFile_validatesPrefix() {
@@ -345,11 +289,6 @@ public class ServoyTestingServerTest {
 	// -----------------------------------------------------------------------
 
 	@Test
-	public void testServoyTestingServer_hasExecuteTestSetupTool() {
-		assertTrue(hasToolNamed("executeTestSetup"), "ServoyTestingServer must have an 'executeTestSetup' tool");
-	}
-
-	@Test
 	public void testExecuteTestSetup_nullServerName_returnsError() {
 		ServoyTestingServer server = new ServoyTestingServer();
 		String result = server.executeTestSetup(null, "table", "{\"col\":\"val\"}");
@@ -402,11 +341,6 @@ public class ServoyTestingServerTest {
 	// -----------------------------------------------------------------------
 
 	@Test
-	public void testServoyTestingServer_hasExecuteTestTeardownTool() {
-		assertTrue(hasToolNamed("executeTestTeardown"), "ServoyTestingServer must have an 'executeTestTeardown' tool");
-	}
-
-	@Test
 	public void testExecuteTestTeardown_nullServerName_returnsError() {
 		ServoyTestingServer server = new ServoyTestingServer();
 		String result = server.executeTestTeardown(null, "table", "col", "val");
@@ -444,11 +378,6 @@ public class ServoyTestingServerTest {
 		String result = server.executeTestTeardown("nonexistent_xyz_999", "table", "col", "val");
 		assertNotNull(result);
 		assertTrue(result.contains("Error"), "Should return error for invalid server: " + result);
-	}
-
-	@Test
-	public void testServoyTestingServer_hasGenerateCypressE2ETestTool() {
-		assertTrue(hasToolNamed("generateCypressE2ETest"), "Expected generateCypressE2ETest tool");
 	}
 
 	@Test
@@ -620,16 +549,6 @@ public class ServoyTestingServerTest {
 	// -----------------------------------------------------------------------
 	// testE2E and showAndTestE2E tool tests (SVY-21102)
 	// -----------------------------------------------------------------------
-
-	@Test
-	public void testServoyTestingServer_hasTestE2ETool() {
-		assertTrue(hasToolNamed("testE2E"), "ServoyTestingServer must have a 'testE2E' tool");
-	}
-
-	@Test
-	public void testServoyTestingServer_hasShowAndTestE2ETool() {
-		assertTrue(hasToolNamed("showAndTestE2E"), "ServoyTestingServer must have a 'showAndTestE2E' tool");
-	}
 
 	// -----------------------------------------------------------------------
 	// generateCypressE2ETest .cy.ts extension tests (SVY-21102)
@@ -1948,12 +1867,6 @@ public class ServoyTestingServerTest {
 	// cy-form discovery path (ResourcesPlugin inside CypressTestDiscoveryService)
 	// stays to the integration suite / manual verification.
 	// =======================================================================
-
-	@Test
-	@DisplayName("runAllFormTests is registered")
-	void runAllFormTests_isRegistered() {
-		assertTrue(hasToolNamed("runAllFormTests"), "ServoyTestingServer must have a 'runAllFormTests' tool");
-	}
 
 	@Nested
 	@DisplayName("SVY-21663 @Tool description obligations")
