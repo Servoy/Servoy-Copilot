@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -24,7 +23,6 @@ import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.IWorkspaceRunnable;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.Path;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -32,7 +30,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.MockedStatic;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.developer.mcp.services.PersistMoveService;
@@ -55,8 +52,8 @@ import com.servoy.j2db.util.UUID;
 /**
  * Plain-JUnit tests for {@link PersistMoveService} (SVY-21866), through the public {@code movePersist} entry point.
  * <p>
- * Every platform touchpoint of the service is a protected seam, overridden in {@link TestService}, and the static
- * {@link SolutionSerializer} path helpers are mocked, so these tests run without OSGi (plain surefire on Jenkins).
+ * Every platform touchpoint of the service is a package-visible or protected seam, overridden in {@link TestService}
+ * (the {@link SolutionSerializer} path helpers included), so these tests run without OSGi (plain surefire on Jenkins).
  * Active solution {@code main} has the modules {@code orders} and {@code shared}; {@code orders} includes
  * {@code shared}; solution {@code other} (also a module of {@code main}) does not include {@code shared}.
  * </p>
@@ -89,6 +86,25 @@ class PersistMoveServiceTest {
 		@Override
 		protected ContentSpec getContentSpec() {
 			return contentSpec;
+		}
+
+		// the serializer path helpers need the OSGi runtime; the paths are plain strings here
+		final Map<IPersist, Pair<String, String>> filePaths = new HashMap<>();
+		final Map<IPersist, String[]> scriptPaths = new HashMap<>();
+
+		@Override
+		String scopePath(ServoyProject project, String scopeName) {
+			return project.getEditingSolution().getName() + "/" + scopeName + ".js";
+		}
+
+		@Override
+		Pair<String, String> getFilePath(IPersist persist) {
+			return filePaths.get(persist);
+		}
+
+		@Override
+		String[] getScriptPaths(IPersist persist) {
+			return scriptPaths.get(persist);
 		}
 
 		@Override
@@ -152,7 +168,6 @@ class PersistMoveServiceTest {
 	Solution mainSolution, ordersSolution, sharedSolution, otherSolution;
 	ServoyProject[] modules;
 	FlattenedSolution flattened;
-	MockedStatic<SolutionSerializer> serializer;
 	TestService service;
 
 	@BeforeEach
@@ -185,18 +200,7 @@ class PersistMoveServiceTest {
 		when(targets.resolveTargetProject("orders")).thenReturn(ordersProject);
 		when(targets.resolveTargetProject("other")).thenReturn(otherProject);
 
-		serializer = mockStatic(SolutionSerializer.class);
-		for (ServoyProject p : modules) {
-			Solution s = p.getEditingSolution();
-			String path = s.getName() + "/"; // outside when(): calling a mock inside the stubbing is an unfinished stub
-			serializer.when(() -> SolutionSerializer.getRelativePath(s, false)).thenReturn(path);
-		}
 		service = new TestService();
-	}
-
-	@AfterEach
-	void tearDown() {
-		serializer.close();
 	}
 
 	private Solution solution(String name) {
@@ -366,8 +370,8 @@ class PersistMoveServiceTest {
 		String name = form.getName(); // outside when(): no mock call inside a stubbing
 		Pair<String, String> filePath = new Pair<>(solution + "/forms/", name + ".frm");
 		String[] scriptPaths = { solution + "/forms/" + name + ".js" };
-		serializer.when(() -> SolutionSerializer.getFilePath(form, true)).thenReturn(filePath);
-		serializer.when(() -> SolutionSerializer.getScriptPaths(form, true)).thenReturn(scriptPaths);
+		service.filePaths.put(form, filePath);
+		service.scriptPaths.put(form, scriptPaths);
 	}
 
 	@Nested

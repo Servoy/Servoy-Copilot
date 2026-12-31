@@ -196,6 +196,22 @@ public class ServoyDevServer {
 	}
 
 	/**
+	 * Seam over {@link CreateMediaWebAppManifest#createManifest(String)}, so a plain-JUnit test can
+	 * override it instead of mocking the static method. Behaviour-preserving default.
+	 */
+	byte[] createWebAppManifest(String solutionName) {
+		return CreateMediaWebAppManifest.createManifest(solutionName);
+	}
+
+	/**
+	 * Seam over {@link CreateMediaWebAppManifest#getIcon()}, which reads the icon through the UI bundle
+	 * activator (null without OSGi), so a plain-JUnit test can override it. Behaviour-preserving default.
+	 */
+	byte[] getWebAppIcon() throws IOException {
+		return CreateMediaWebAppManifest.getIcon();
+	}
+
+	/**
 	 * Seam over the artifact creation service used by createForm, createRelation and createValueList, so a
 	 * plain-JUnit test can override it with a Mockito-mocked service. Behaviour-preserving default (SVY-21842).
 	 */
@@ -1150,12 +1166,12 @@ public class ServoyDevServer {
 						Media manifestJson = editingSolution.createNewMedia(scriptValidator,
 								CreateMediaWebAppManifest.FILE_NAME);
 						manifestJson.setMimeType("application/json");
-						manifestJson.setPermMediaData(CreateMediaWebAppManifest.createManifest(solutionName));
+						manifestJson.setPermMediaData(createWebAppManifest(solutionName));
 
 						Media webappIcon = editingSolution.createNewMedia(scriptValidator,
 								CreateMediaWebAppManifest.ICON_NAME);
 						webappIcon.setMimeType("image/png");
-						webappIcon.setPermMediaData(CreateMediaWebAppManifest.getIcon());
+						webappIcon.setPermMediaData(getWebAppIcon());
 					} catch (IOException e) {
 						ServoyLog.logWarning("createSolution: could not create manifest/icon", e);
 					}

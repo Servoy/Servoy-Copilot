@@ -208,9 +208,23 @@ public class PersistMoveService {
 		return null;
 	}
 
-	private static String scopePath(ServoyProject project, String scopeName) {
+	/**
+	 * Seam over {@link SolutionSerializer#getRelativePath}, which needs the OSGi runtime, so a plain-JUnit test
+	 * can override it. Behaviour-preserving default.
+	 */
+	String scopePath(ServoyProject project, String scopeName) {
 		return SolutionSerializer.getRelativePath(project.getEditingSolution(), false) + scopeName
 				+ SolutionSerializer.JS_FILE_EXTENSION;
+	}
+
+	/** Seam over {@link SolutionSerializer#getFilePath}, with the old names. Behaviour-preserving default. */
+	Pair<String, String> getFilePath(IPersist persist) {
+		return SolutionSerializer.getFilePath(persist, true);
+	}
+
+	/** Seam over {@link SolutionSerializer#getScriptPaths}, with the old names. Behaviour-preserving default. */
+	String[] getScriptPaths(IPersist persist) {
+		return SolutionSerializer.getScriptPaths(persist, true);
 	}
 
 	private static Media findMedia(Solution solution, String name) {
@@ -500,8 +514,8 @@ public class PersistMoveService {
 	private void movePersistAndFiles(IPersist editingNode, ServoyProject sourceProject, ServoyProject destProject,
 			boolean isForm, MoveResult result) throws RepositoryException, java.io.IOException {
 		// paths from the old names/location, before anything changes (getFilePath/getScriptPaths with useOldName)
-		Pair<String, String> fileFrom = SolutionSerializer.getFilePath(editingNode, true);
-		String[] scriptsFrom = SolutionSerializer.getScriptPaths(editingNode, true);
+		Pair<String, String> fileFrom = getFilePath(editingNode);
+		String[] scriptsFrom = getScriptPaths(editingNode);
 
 		Map<String, String> uuidMap = resetUUIDs(editingNode);
 		updateReferences(editingNode, sourceProject, uuidMap, result);

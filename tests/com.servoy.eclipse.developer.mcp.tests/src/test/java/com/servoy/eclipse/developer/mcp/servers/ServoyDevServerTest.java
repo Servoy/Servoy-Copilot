@@ -28,7 +28,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -56,7 +55,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.developer.mcp.annotations.McpServer;
@@ -72,7 +70,6 @@ import com.servoy.eclipse.developer.mcp.services.ServoyScriptResolver;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.nature.ServoyResourcesProject;
 import com.servoy.eclipse.model.repository.EclipseRepository;
-import com.servoy.eclipse.ui.views.solutionexplorer.actions.CreateMediaWebAppManifest;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Solution;
@@ -261,6 +258,20 @@ class ServoyDevServerTest
 			{
 				return repository;
 			}
+
+			// the icon is read through com.servoy.eclipse.ui.Activator, which is null in the plain
+			// surefire run (no OSGi); the media are mocks anyway
+			@Override
+			byte[] createWebAppManifest(String solutionName)
+			{
+				return new byte[0];
+			}
+
+			@Override
+			byte[] getWebAppIcon()
+			{
+				return new byte[0];
+			}
 		}
 
 		private IDeveloperServoyModel model;
@@ -298,17 +309,10 @@ class ServoyDevServerTest
 			Solution created = mock(Solution.class);
 			when(repository.createNewRootObject(anyString(), eq(IRepository.SOLUTIONS))).thenReturn(created);
 
-			// CreateMediaWebAppManifest.getIcon() reads the icon through com.servoy.eclipse.ui.Activator, which is
-			// null in the plain surefire run (no OSGi), so its statics are mocked too (the media are mocks anyway)
 			ModelServer server = new ModelServer(model);
 			server.workspace = workspace;
 			server.repository = repository;
-			try (MockedStatic<CreateMediaWebAppManifest> webAppManifest = mockStatic(CreateMediaWebAppManifest.class))
-			{
-				webAppManifest.when(CreateMediaWebAppManifest::getIcon).thenReturn(new byte[0]);
-				webAppManifest.when(() -> CreateMediaWebAppManifest.createManifest(anyString())).thenReturn(new byte[0]);
-				return server.createSolution("sol_under_test", solutionType, "false", addDefaultTheme, null);
-			}
+			return server.createSolution("sol_under_test", solutionType, "false", addDefaultTheme, null);
 		}
 
 		@ParameterizedTest
