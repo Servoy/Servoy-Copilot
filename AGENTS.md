@@ -444,9 +444,9 @@ Notes:
 
 ---
 
-## 2. Prioritize Eclipse MCP Tools Over Standard Tools
+## 2. Eclipse MCP Tools
 
-Since this workspace is a complex, multi-project Eclipse environment, **always prioritize Eclipse-specific MCP/PDE tools** over standard, general-purpose command-line or filesystem tools. This ensures that the Eclipse index, builder, and classpath are kept in sync.
+Eclipse MCP tool rules (Code Mode via `execute`, studying Java with the JDT tools, `eclipse-coder` for writes, compile and quick-fix loop, `eclipse-git` usage, build/log/console, running tests, navigation): `servoy-eclipse/opencode_instructions/eclipse-tools.md`, loaded via `/install-skills`; read it if it is not in your instructions. What follows is specific to this repo.
 
 > **Exception — the Angular frontend (`com.servoy.eclipse.opencode/webui/`):** this subtree is a standalone Angular project, not Java/JDT/OSGi. The Eclipse tools below do **not** apply there. Use the `angular-cli_*` MCP tools, the generic `read`/`write`/`edit`/`grep`/`glob` file tools, and `pnpm`/`vitest`/`ng` via `bash` instead. Everything in this section is about the Java bundles.
 
@@ -454,67 +454,7 @@ Since this workspace is a complex, multi-project Eclipse environment, **always p
 
 > **Writing an MCP tool that returns an image (not just text):** `@Tool` methods normally return a `String`, which `McpServerFactory` wraps in a single `TextContent`. To also attach an image, return an `com.servoy.eclipse.developer.mcp.McpToolResult` (`{ text, imageData(base64), imageMimeType }`, via `McpToolResult.withImage(...)`) — the factory expands it into a `TextContent` **plus** an `ImageContent`. Any other return type keeps the original single-`TextContent` path, so this is backward-compatible. The `servoy-form_getFormLayout` tool uses this to attach a rendered-form screenshot (captured via `IBrowser.captureScreenshot()` — which, unlike `IBrowser.evaluate()`, must run **off** the SWT display thread). Whether the model receives the image depends on the MCP client forwarding `ImageContent`; the custom Angular chat UI does not yet render image tool-parts inline.
 
-### How to call the Eclipse tools: Code Mode only
-
-`eclipse-ide`, `eclipse-coder`, `eclipse-git`, `eclipse-pde`, `eclipse-context` (and `eclipse-runner`, `time`, `angular-cli`) are **Code Mode only**. They are NOT normal tool calls: you reach them from inside an `execute` script as `tools["eclipse-ide"].getCompilationErrors({ ... })`. Only `memory_*` is a normal direct tool. Every `eclipse-ide_foo` / `eclipse-coder_foo` name in this file means `tools["eclipse-ide"].foo` / `tools["eclipse-coder"].foo` inside `execute`.
-
-Code Mode is the reason to prefer these tools, not an obstacle: one script can call several tools, filter the result in JavaScript and return only what matters, so the context stays small.
-
-```js
-// edit + verify in ONE call; only the compile result comes back
-await tools["eclipse-coder"].replaceString({ projectName, filePath, oldString, newString });
-return await tools["eclipse-ide"].getCompilationErrors({ projectName, resourcePath: filePath });
-```
-
-Finding a tool: the catalog lists namespaces, not every tool. Call `search("findReferences")` inside `execute` to get the exact signature, and never guess names or parameters (most parameters are typed `string`, e.g. `maxDepth: "3"`).
-
-**Use this instead of the built-in tool, for Java (not `webui/`):**
-
-| Instead of | Use |
-|---|---|
-| `read` | `tools["eclipse-ide"].readProjectResource` (`projectName`, `resourcePath`, `startLine`, `endLine`) |
-| `write` | `tools["eclipse-coder"].createFile` / `replaceFileContent` |
-| `edit` | `tools["eclipse-coder"].applyPatch` / `replaceString` / `insertIntoFile` / `deleteLinesInFile` |
-| `grep` for a symbol | `findReferences` (all usages), `getMethodCallHierarchy` (callers/callees), `getTypeHierarchy` (super/subtypes) |
-| `glob` / `grep` for a class or method | `searchTypes` / `searchMethods`; orientation: `getWorkspaceOverview` / `getPackageSummary` |
-| shell `git` | `tools["eclipse-git"].*` |
-| shell test commands | `eclipse-ide` `runJUnitTests` (`className` / `methodName`); `eclipse-pde` `runJUnitPluginTests`; poll with `getOperationStatus` |
-| Maven run only to see coverage of a class | `runJUnitTests` / `runJUnitPluginTests` with `withCoverage: "true"` (per-file uncovered lines) |
-| manual rename | `tools["eclipse-coder"].refactorRename*` / `refactorMoveJavaType` |
-
-Rules of thumb:
-- `grep` is for plain text, config values and non-Java files. A question about a Java symbol ("who calls this", "where is this used") goes to `findReferences` or `getMethodCallHierarchy` first, because they answer it exactly and in one call.
-- After every Java change, run `getCompilationErrors` in the **same script** as the edit, and apply `executeQuickFix` when it fits (section 4).
-- At the start of a session call `memory_listMemories`.
-
-### Build, problems, logs and test runs (`eclipse-ide`)
-
-- **Build:** `buildWorkspace` (`buildKind`, optional `refreshBeforeBuild`) builds the workspace and reports problems; `cleanProjects` cleans and rebuilds the named projects.
-- **Only the new problems:** call `markProblems` before your change, then `getCompilationErrors` with `sinceMark: true` to see just the problems introduced since the mark.
-- **Eclipse error log:** `getErrorLogStatus`, `markErrorLog` then `getErrorLog` with `sinceMark: true` (`severity`, `includeStack` filter), `clearErrorLog`. Mark before launching or testing, then read the log to catch exceptions the Developer logged.
-- **Console:** `getConsoleOutput` (`consoleName`, `maxLines`, `includeAllConsoles`) reads console output of launched applications and Maven builds.
-- **Past test runs:** `listTestRuns` and `getTestRunResults` (`runId` or `file`) re-read the results of earlier runs without re-running. `findTestNGTests`/`runTestNGTests` exist but this repo uses JUnit 6 only.
-- **Editor / project state:** `getCurrentlyOpenedFile`, `getEditorSelection`, `openFile` (open a file at a line/column), `listProjects`, `openProject`, `closeProject`, `deleteProject` (destructive: ask first). `exportJar` (`projectNames`, `outputPath`) exports projects to a jar.
-- **Git:** `eclipse-git` also has `gitRemove` (stage a deletion).
-
-### Edit safety parameters (`eclipse-coder`)
-
-`replaceString`, `applyPatch`, `applyTextEdits`, `insertIntoFile`, `deleteLinesInFile`, `replaceFileContent` and `normalizeLineDelimiters` accept `preview` (show the result without writing it) and `expectedModificationStamp` (the edit is rejected if the file changed since you read it, so it will not overwrite a concurrent edit by the user or another tool). `applyPatch` also accepts `showDialog`. When `oldString` of `replaceString` occurs more than once, narrow it with `startLine`/`endLine` or pick a match with `occurrence`/`occurrenceIndex`. `refactorRenameJavaElement` locates the element by `filePath` + `line` + `column` and has `updateReferences`, `updateTextualOccurrences` and `updateGettersAndSetters`; `refactorChangeMethodSignature` can also rename the method, change `visibility`, add or remove exceptions and keep the old method as a delegate.
-
-### Refactoring
-- **Use `eclipse-coder_refactorRenameJavaType`** to rename classes, interfaces, enums, or records — this updates all references across the workspace.
-- **Use `eclipse-coder_refactorRenamePackage`** to rename packages — updates all package declarations and references.
-- **Use `eclipse-coder_refactorMoveJavaType`** to move types between packages.
-- **For method, field, and variable renames:** use `eclipse-ide_findReferences` first to find all usages, then apply the rename consistently. Prefer Eclipse refactor tools over manual find-and-replace to ensure all references are updated correctly.
-
-### Navigation & Discovery Tools
-
-For quick codebase orientation and type/method lookup, use the JDT-powered search tools:
-
-- **`eclipse-ide_searchTypes`** — Fuzzy type search via JDT SearchEngine. Supports wildcards (`*Payment*`), CamelCase (`PS` → `PaymentService`), prefix, and package-qualified patterns. Equivalent to Eclipse's Open Type (Ctrl+Shift+T). Use this instead of grep/glob when looking for a class by partial name.
-- **`eclipse-ide_searchMethods`** — Method name search with the same pattern support, plus optional declaring type filter. Use when you need to find where a method is defined without knowing the full class name.
-- **`eclipse-ide_getPackageSummary`** — Returns each type's name, kind, Javadoc first sentence, method/field counts, and interfaces for a package — a table-of-contents in one call. Use to quickly understand what a package contains.
-- **`eclipse-ide_getWorkspaceOverview`** — High-level architectural map of projects → packages → type names for immediate orientation. Use as the first step when exploring an unfamiliar part of the codebase.
+At the start of a session call `memory_listMemories`.
 
 ### Browser Abstraction — never depend on Chromium directly
 
@@ -536,12 +476,7 @@ To maintain clarity and transparency about the origin of codebase changes, any G
 
 ## 4. Post-Modification Compilation & Quick-Fix Loop
 
-After making any code modifications or creating files using the Eclipse MCP tools, you must execute a self-verification compile loop:
-
-1. **Check for errors:** Call `eclipse-ide_getCompilationErrors()` immediately to check the build state. Pair it with an earlier `markProblems` and `sinceMark: true` to isolate your own errors.
-2. **Review quick fixes:** If any compilation errors are introduced or identified, look at the returned quick fixes list.
-3. **Apply quick fixes:** If a quick fix is applicable and safe, immediately apply it using `eclipse-ide_executeQuickFix` by passing the corresponding `markerId` and `proposalIndex`.
-4. **Re-check:** Verify compilation again to ensure the workspace is clean.
+After any code change, run the compile and quick-fix loop from the shared Eclipse MCP rules (see section 2).
 
 ---
 
